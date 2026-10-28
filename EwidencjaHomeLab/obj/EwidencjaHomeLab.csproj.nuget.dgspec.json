@@ -66,6 +66,14 @@
             "AvaloniaUI.DiagnosticsSupport": {
               "target": "Package",
               "version": "[2.2.3, )"
+            },
+            "CommunityToolkit.Mvvm": {
+              "target": "Package",
+              "version": "[8.4.2, )"
+            },
+            "NpgsqlYugabyteDB": {
+              "target": "Package",
+              "version": "[9.0.2.2, )"
             }
           },
           "imports": [

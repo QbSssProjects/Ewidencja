@@ -1,0 +1,73 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:viewModels="clr-namespace:EwidencjaHomeLab.ViewModels"
+        x:Class="EwidencjaHomeLab.Views.UstawieniaBazyWindow"
+        x:DataType="viewModels:UstawieniaBazyViewModel"
+        Title="Ustawienia bazy danych"
+        Width="500"
+        SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <StackPanel Margin="20" Spacing="12">
+        <TextBlock Text="Konfiguracja połączenia z bazą danych"
+                   FontSize="18"
+                   FontWeight="SemiBold" />
+
+        <Grid ColumnDefinitions="140,*"
+              RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+              ColumnSpacing="10"
+              RowSpacing="8"
+              IsEnabled="{Binding Wolny}">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Serwer" VerticalAlignment="Center" />
+            <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Host}" PlaceholderText="localhost" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Port" VerticalAlignment="Center" />
+            <NumericUpDown Grid.Row="1"
+                           Grid.Column="1"
+                           Value="{Binding Port}"
+                           Minimum="1"
+                           Maximum="65535"
+                           FormatString="0" />
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Nazwa bazy" VerticalAlignment="Center" />
+            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Database}" />
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="Użytkownik" VerticalAlignment="Center" />
+            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Username}" />
+
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="Hasło" VerticalAlignment="Center" />
+            <TextBox Grid.Row="4"
+                     Grid.Column="1"
+                     Text="{Binding Password}"
+                     PasswordChar="●" />
+
+            <TextBlock Grid.Row="5" Grid.Column="0" Text="Tryb SSL" VerticalAlignment="Center" />
+            <ComboBox Grid.Row="5"
+                      Grid.Column="1"
+                      ItemsSource="{Binding TrybySsl}"
+                      SelectedItem="{Binding TrybSsl}" />
+        </Grid>
+
+        <CheckBox Content="Zapamiętaj hasło"
+                  IsChecked="{Binding ZapamietajHaslo}"
+                  IsEnabled="{Binding Wolny}" />
+
+        <TextBlock Text="{Binding Status}"
+                   TextWrapping="Wrap" />
+
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+            <Button Content="Testuj połączenie"
+                    Command="{Binding TestujCommand}"
+                    IsEnabled="{Binding Wolny}" />
+            <Button Content="Zapisz"
+                    Command="{Binding ZapiszCommand}"
+                    IsEnabled="{Binding Wolny}"
+                    IsDefault="True" />
+            <Button Content="Anuluj"
+                    Command="{Binding AnulujCommand}"
+                    IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

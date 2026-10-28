@@ -9,7 +9,12 @@ build_property.AvaloniaNameGeneratorAttachDevTools = true
 build_property.AvaloniaUseCompiledBindingsByDefault = true
 build_property.AvaloniaMainPackageVersion = 12.1.4
 build_property.AvaloniaPreviewerNetCoreToolPath = C:\Users\kubek\.nuget\packages\avalonia\12.1.4\buildTransitive\\..\tools\net8.0\designer\Avalonia.Designer.HostApp.dll
-build_property.AvaloniaResourcePaths = F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\App.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\MainWindow.axaml
+build_property.AvaloniaResourcePaths = F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\App.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\MainWindow.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\ParametryEditor.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\UstawieniaBazyWindow.axaml
+build_property.MvvmToolkitEnableINotifyPropertyChangingSupport = true
+build_property._MvvmToolkitIsUsingWindowsRuntimePack = false
+build_property.CsWinRTComponent = 
+build_property.CsWinRTAotOptimizerEnabled = 
+build_property.CsWinRTAotWarningLevel = 
 build_property.TargetFramework = net10.0
 build_property.TargetFrameworkIdentifier = .NETCoreApp
 build_property.TargetFrameworkVersion = v10.0
@@ -31,5 +36,11 @@ build_property.EnableCodeStyleSeverity =
 [F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/App.axaml]
 build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
 
-[F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/MainWindow.axaml]
+[F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/Views/MainWindow.axaml]
+build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
+
+[F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/Views/ParametryEditor.axaml]
+build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
+
+[F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/Views/UstawieniaBazyWindow.axaml]
 build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml

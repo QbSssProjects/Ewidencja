@@ -1,0 +1,206 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:EwidencjaHomeLab.Views"
+        xmlns:vm="using:EwidencjaHomeLab.ViewModels"
+        xmlns:m="clr-namespace:EwidencjaHomeLab.Models"
+        xmlns:viewModels="clr-namespace:EwidencjaHomeLab.ViewModels"
+        x:DataType="viewModels:MainWindowViewModel"
+        x:Class="EwidencjaHomeLab.Views.MainWindow"
+        Title="Inwentarz sprzętu" Width="1150" Height="740">
+
+  <DockPanel>
+
+    <Menu DockPanel.Dock="Top">
+      <MenuItem Header="_Plik">
+        <MenuItem Header="_Ustawienia bazy danych…" Click="OtworzUstawienia" />
+        <Separator />
+        <MenuItem Header="_Zakończ" Click="Zakoncz" />
+      </MenuItem>
+    </Menu>
+
+    <Border DockPanel.Dock="Bottom" Padding="8,4" BorderThickness="0,1,0,0" BorderBrush="Gray">
+      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+    </Border>
+
+    <TabControl Margin="8">
+
+      <!-- ===================== URZĄDZENIA ===================== -->
+      <TabItem Header="Urządzenia (U)">
+        <Grid DataContext="{Binding Urzadzenia}" x:DataType="viewModels:UrzadzeniaViewModel"
+              ColumnDefinitions="320,16,*">
+
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+              <Button Content="Nowe" Command="{Binding NowyCommand}" />
+              <Button Content="Odśwież" Command="{Binding OdswiezCommand}" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Lista}" SelectedItem="{Binding Wybrane}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="m:Urzadzenie">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Nazwa}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Id}" FontSize="12" Opacity="0.6" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+
+          <Grid Grid.Column="2" RowDefinitions="Auto,Auto,Auto,*,Auto">
+            <TextBlock Text="{Binding Wybrane.Id, FallbackValue='Nowe urządzenie'}"
+                       FontSize="18" FontWeight="Bold" Margin="0,0,0,8" />
+
+            <Grid Grid.Row="1" ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+                  RowSpacing="6" ColumnSpacing="8">
+              <TextBlock Text="Nazwa" VerticalAlignment="Center" />
+              <TextBox Grid.Column="1" Text="{Binding Nazwa}" />
+
+              <TextBlock Grid.Row="1" Text="Producent" VerticalAlignment="Center" />
+              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Producent}" />
+
+              <TextBlock Grid.Row="2" Text="Model" VerticalAlignment="Center" />
+              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Model}" />
+
+              <TextBlock Grid.Row="3" Text="Numer seryjny" VerticalAlignment="Center" />
+              <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding NumerSeryjny}" />
+
+              <TextBlock Grid.Row="4" Text="Zestaw" VerticalAlignment="Center" />
+              <ComboBox Grid.Row="4" Grid.Column="1" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding ZestawyDoWyboru}"
+                        SelectedItem="{Binding WybranyZestaw}" />
+            </Grid>
+
+            <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,10">
+              <Button Content="Zapisz" Command="{Binding ZapiszCommand}" />
+              <Button Content="Usuń" Command="{Binding UsunCommand}" />
+            </StackPanel>
+
+            <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="Gray" Padding="0,8,0,0">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Parametry" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <views:ParametryEditor DataContext="{Binding Parametry}" />
+              </DockPanel>
+            </Border>
+
+            <TextBlock Grid.Row="4" Text="{Binding Status}" Margin="0,8,0,0" />
+          </Grid>
+        </Grid>
+      </TabItem>
+
+      <!-- ===================== ZESTAWY ===================== -->
+      <TabItem Header="Zestawy (Z)">
+        <Grid DataContext="{Binding Zestawy}" x:DataType="viewModels:ZestawyViewModel"
+              ColumnDefinitions="320,16,*">
+
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+              <Button Content="Nowy" Command="{Binding NowyCommand}" />
+              <Button Content="Odśwież" Command="{Binding OdswiezCommand}" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Lista}" SelectedItem="{Binding Wybrany}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="m:Zestaw">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Nazwa}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Id}" FontSize="12" Opacity="0.6" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+
+          <Grid Grid.Column="2" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+            <TextBlock Text="{Binding Wybrany.Id, FallbackValue='Nowy zestaw'}"
+                       FontSize="18" FontWeight="Bold" Margin="0,0,0,8" />
+
+            <Grid Grid.Row="1" ColumnDefinitions="140,*" RowDefinitions="Auto,Auto"
+                  RowSpacing="6" ColumnSpacing="8">
+              <TextBlock Text="Nazwa" VerticalAlignment="Center" />
+              <TextBox Grid.Column="1" Text="{Binding Nazwa}" />
+
+              <TextBlock Grid.Row="1" Text="Opis" VerticalAlignment="Top" />
+              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Opis}"
+                       AcceptsReturn="True" Height="70" TextWrapping="Wrap" />
+            </Grid>
+
+            <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,10">
+              <Button Content="Zapisz" Command="{Binding ZapiszCommand}" />
+              <Button Content="Usuń" Command="{Binding UsunCommand}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" Margin="0,0,0,8">
+              <TextBlock Text="Urządzenia w zestawie" FontWeight="SemiBold" Margin="0,0,0,4" />
+              <ListBox ItemsSource="{Binding Czlonkowie}" MaxHeight="110" />
+            </StackPanel>
+
+            <Border Grid.Row="4" BorderThickness="0,1,0,0" BorderBrush="Gray" Padding="0,8,0,0">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Parametry zestawu" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <views:ParametryEditor DataContext="{Binding Parametry}" />
+              </DockPanel>
+            </Border>
+
+            <TextBlock Grid.Row="5" Text="{Binding Status}" Margin="0,8,0,0" />
+          </Grid>
+        </Grid>
+      </TabItem>
+
+      <!-- ===================== DEFINICJE PARAMETRÓW ===================== -->
+      <TabItem Header="Definicje parametrów">
+        <Grid DataContext="{Binding Definicje}" x:DataType="viewModels:DefinicjeViewModel"
+              ColumnDefinitions="360,16,*">
+
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+              <Button Content="Odśwież" Command="{Binding OdswiezCommand}" />
+              <Button Content="Usuń zaznaczoną" Command="{Binding UsunCommand}" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Lista}" SelectedItem="{Binding Wybrana}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="m:DefinicjaParametru">
+                  <TextBlock Text="{Binding Etykieta}" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+
+          <StackPanel Grid.Column="2" Spacing="14">
+
+            <StackPanel Spacing="6">
+              <TextBlock Text="Nowy parametr" FontSize="18" FontWeight="Bold" />
+              <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+                <TextBlock Text="Nazwa" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Text="{Binding NowaNazwa}" Watermark="np. RAM, CPU, Typ dysku" />
+
+                <TextBlock Grid.Row="1" Text="Typ" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding Typy}" SelectedItem="{Binding NowyTyp}" />
+
+                <TextBlock Grid.Row="2" Text="Jednostka" VerticalAlignment="Center"
+                           IsVisible="{Binding JednostkaWidoczna}" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding NowaJednostka}"
+                         Watermark="np. MHz, W, °C" IsVisible="{Binding JednostkaWidoczna}" />
+              </Grid>
+              <Button Content="Dodaj parametr" Command="{Binding DodajCommand}" />
+            </StackPanel>
+
+            <Border IsVisible="{Binding OpcjeWidoczne}" BorderThickness="0,1,0,0" BorderBrush="Gray" Padding="0,10,0,0">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Opcje listy rozwijanej" FontWeight="SemiBold" />
+                <ListBox ItemsSource="{Binding Opcje}" SelectedItem="{Binding WybranaOpcja}" MaxHeight="200" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                  <TextBox Text="{Binding NowaOpcja}" Watermark="Nowa opcja, np. SSD" />
+                  <Button Grid.Column="1" Content="Dodaj" Command="{Binding DodajOpcjeCommand}" />
+                  <Button Grid.Column="2" Content="Usuń zaznaczoną" Command="{Binding UsunOpcjeCommand}" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Grid>
+      </TabItem>
+
+    </TabControl>
+  </DockPanel>
+</Window>

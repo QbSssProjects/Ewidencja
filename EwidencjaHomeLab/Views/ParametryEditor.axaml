@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:EwidencjaHomeLab.ViewModels"
+             xmlns:viewModels="clr-namespace:EwidencjaHomeLab.ViewModels"
+             x:Class="EwidencjaHomeLab.Views.ParametryEditor"
+             x:DataType="viewModels:ParametryEditorViewModel">
+
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+      <Button Content="Zapisz parametry" Command="{Binding ZapiszCommand}" />
+      <TextBlock Text="{Binding Status}" VerticalAlignment="Center" />
+    </StackPanel>
+
+    <ScrollViewer>
+      <ItemsControl ItemsSource="{Binding Pola}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Grid ColumnDefinitions="200,*" Margin="0,3">
+              <TextBlock Text="{Binding Etykieta}" VerticalAlignment="Center" />
+
+              <!-- Jeden edytor widoczny naraz, zależnie od typu parametru -->
+              <Panel Grid.Column="1">
+                <TextBox Text="{Binding Tekst}" IsVisible="{Binding JestTekst}" />
+
+                <NumericUpDown Value="{Binding Liczba}" FormatString="0.##"
+                               IsVisible="{Binding JestLiczba}" />
+
+                <Grid ColumnDefinitions="*,90" IsVisible="{Binding JestPojemnosc}">
+                  <NumericUpDown Value="{Binding Pojemnosc}" Minimum="0" FormatString="0.##" />
+                  <ComboBox Grid.Column="1" Margin="6,0,0,0" HorizontalAlignment="Stretch"
+                            ItemsSource="{x:Static viewModels:ParametrWartoscViewModel.Jednostki}"
+                            SelectedItem="{Binding PojemnoscJednostka}" />
+                </Grid>
+
+                <CheckBox IsThreeState="True" IsChecked="{Binding Tak}"
+                          IsVisible="{Binding JestTakNie}" />
+
+                <CalendarDatePicker SelectedDate="{Binding Data}"
+                                    IsVisible="{Binding JestData}" />
+
+                <ComboBox ItemsSource="{Binding Opcje}" SelectedItem="{Binding Opcja}"
+                          HorizontalAlignment="Stretch" IsVisible="{Binding JestWybor}" />
+              </Panel>
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>
