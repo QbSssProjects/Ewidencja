@@ -18,5 +18,8 @@
         </PackageReference>
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageReference Include="NpgsqlYugabyteDB" Version="9.0.2.2" />
+        <PackageReference Include="QuestPDF" Version="2026.9.1" />
+        <PackageReference Include="QuestPDF.Markdown" Version="1.52.0" />
+        <PackageReference Include="ZXing.Net" Version="0.16.11" />
     </ItemGroup>
 </Project>

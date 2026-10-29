@@ -1,0 +1,128 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:EwidencjaHomeLab.ViewModels"
+        xmlns:m="using:EwidencjaHomeLab.Models"
+        x:Class="EwidencjaHomeLab.Views.WyszukiwanieWindow"
+        x:DataType="vm:WyszukiwanieViewModel"
+        Title="Wyszukiwanie zaawansowane"
+        Width="940" Height="700" WindowStartupLocation="CenterOwner">
+
+  <Grid Margin="12" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="10">
+
+    <!-- Zapisane wyszukiwania -->
+    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+      <TextBlock Text="Zapisane:" VerticalAlignment="Center" />
+      <ComboBox Width="220" ItemsSource="{Binding Zapisane}" SelectedItem="{Binding WybraneZapisane}" />
+      <Button Content="Wczytaj" Command="{Binding WczytajZapisaneCommand}" />
+      <Button Content="Usuń" Command="{Binding UsunZapisaneCommand}" />
+      <TextBox Width="190" Margin="16,0,0,0" Text="{Binding NazwaZapisu}" Watermark="nazwa do zapisu" />
+      <Button Content="Zapisz bieżące" Command="{Binding ZapiszCommand}" />
+    </StackPanel>
+
+    <!-- Zakres i łącznik -->
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+      <TextBlock Text="Szukaj w:" VerticalAlignment="Center" />
+      <ComboBox Width="190" SelectedIndex="{Binding ZakresIndeks}">
+        <ComboBoxItem>Urządzenia i zestawy</ComboBoxItem>
+        <ComboBoxItem>Tylko urządzenia</ComboBoxItem>
+        <ComboBoxItem>Tylko zestawy</ComboBoxItem>
+      </ComboBox>
+      <TextBlock Text="Pasują:" VerticalAlignment="Center" Margin="16,0,0,0" />
+      <ComboBox Width="230" SelectedIndex="{Binding LacznikIndeks}">
+        <ComboBoxItem>wszystkie kryteria (AND)</ComboBoxItem>
+        <ComboBoxItem>dowolne kryterium (OR)</ComboBoxItem>
+      </ComboBox>
+    </StackPanel>
+
+    <!-- Kryteria -->
+    <StackPanel Grid.Row="2" Spacing="6">
+      <TextBlock Text="Kryteria" FontWeight="SemiBold" />
+
+      <Border BorderThickness="1" BorderBrush="Gray" CornerRadius="4" Padding="6">
+        <ScrollViewer MaxHeight="230">
+          <ItemsControl ItemsSource="{Binding Kryteria}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:KryteriumViewModel">
+                <Grid ColumnDefinitions="Auto,130,*,Auto" ColumnSpacing="6" Margin="0,3">
+
+                  <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+                    <ComboBox Width="150"
+                              ItemsSource="{x:Static vm:KryteriumViewModel.WszystkiePola}"
+                              SelectedItem="{Binding Pole}" />
+                    <ComboBox Width="170" ItemsSource="{Binding Parametry}"
+                              SelectedItem="{Binding Parametr}" IsVisible="{Binding JestParametr}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="m:DefinicjaParametru">
+                          <TextBlock Text="{Binding Nazwa}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                  </StackPanel>
+
+                  <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                            ItemsSource="{Binding Operatory}" SelectedItem="{Binding Operator}" />
+
+                  <!-- Jeden edytor wartości widoczny naraz, zależnie od typu -->
+                  <Panel Grid.Column="2">
+                    <TextBox Text="{Binding Tekst}" IsVisible="{Binding JestTekst}" />
+
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding JestLiczba}">
+                      <NumericUpDown Value="{Binding Liczba}" FormatString="0.##" />
+                      <TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center"
+                                 Text="{Binding Parametr.JednostkaDomyslna}" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,90" IsVisible="{Binding JestPojemnosc}">
+                      <NumericUpDown Value="{Binding Liczba}" Minimum="0" FormatString="0.##" />
+                      <ComboBox Grid.Column="1" Margin="6,0,0,0" HorizontalAlignment="Stretch"
+                                ItemsSource="{Binding Jednostki}" SelectedItem="{Binding Jednostka}" />
+                    </Grid>
+
+                    <ComboBox ItemsSource="{Binding Opcje}" SelectedItem="{Binding Opcja}"
+                              HorizontalAlignment="Stretch" IsVisible="{Binding JestWybor}" />
+
+                    <CheckBox Content="tak" IsChecked="{Binding Tak}" IsVisible="{Binding JestTakNie}" />
+
+                    <CalendarDatePicker SelectedDate="{Binding Data}" IsVisible="{Binding JestData}" />
+                  </Panel>
+
+                  <Button Grid.Column="3" Content="✕" Command="{Binding UsunCommand}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Border>
+
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="+ Dodaj kryterium" Command="{Binding DodajKryteriumCommand}" />
+        <Button Content="Szukaj" Command="{Binding SzukajCommand}" />
+        <Button Content="Wyczyść" Command="{Binding WyczyscCommand}" />
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Wyniki -->
+    <DockPanel Grid.Row="3">
+      <TextBlock DockPanel.Dock="Top" Text="Wyniki (dwuklik otwiera pozycję)" FontWeight="SemiBold" Margin="0,0,0,4" />
+      <ListBox ItemsSource="{Binding Wyniki}" SelectedItem="{Binding WybranyWynik}"
+               DoubleTapped="WynikDwuklik">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="m:WynikWyszukiwania">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="{Binding Rodzaj}" Width="90" Opacity="0.7" />
+              <TextBlock Text="{Binding Nazwa}" Width="280" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding Id}" Opacity="0.7" />
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- Pasek dolny -->
+    <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+      <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextWrapping="Wrap" />
+      <Button Grid.Column="1" Content="Pokaż zaznaczony" Command="{Binding PokazCommand}" />
+      <Button Grid.Column="2" Content="Zamknij" Command="{Binding AnulujCommand}" />
+    </Grid>
+  </Grid>
+</Window>

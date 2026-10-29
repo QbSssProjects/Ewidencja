@@ -1,0 +1,16 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="EwidencjaHomeLab.Views.PytanieWindow"
+        Width="440" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+
+    <StackPanel Margin="20" Spacing="16">
+        <TextBlock x:Name="Tresc" TextWrapping="Wrap" />
+
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button Content="Tak" IsDefault="True" Click="Tak" />
+            <Button Content="Nie" Click="Nie" />
+            <Button Content="Anuluj" IsCancel="True" Click="Anuluj" />
+        </StackPanel>
+    </StackPanel>
+</Window>

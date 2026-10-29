@@ -36,15 +36,27 @@ public sealed record Zestaw(string Id, string Nazwa, string? Opis)
     public override string ToString() => Etykieta;
 }
 
-public sealed record Urzadzenie(
-    string Id, string Nazwa, string? Producent, string? Model, string? NumerSeryjny, string? ZestawId)
+public sealed record RodzajUrzadzenia(long Id, string Nazwa, bool Wbudowany = false)
 {
-    public override string ToString() => $"{Id}  {Nazwa}";
+    /// <summary>Pozycja "bez rodzaju" w liście rozwijanej (Id 0 = NULL w bazie).</summary>
+    public static readonly RodzajUrzadzenia Brak = new(0, "(brak rodzaju)");
+
+    public override string ToString() => Wbudowany ? $"{Nazwa} (wbudowany)" : Nazwa;
 }
 
-public sealed record DefinicjaParametru(long Id, string Nazwa, TypParametru Typ, string? Jednostka)
+public sealed record Urzadzenie(
+    string Id, string Nazwa, string? Producent, string? Model, string? NumerSeryjny,
+    string? ZestawId, long? RodzajId, string? RodzajNazwa)
 {
-    public string Etykieta => Jednostka is null ? $"{Nazwa} ({Typ})" : $"{Nazwa} [{Jednostka}] ({Typ})";
+    public override string ToString() =>
+        RodzajNazwa is null ? $"{Id}  {Nazwa}" : $"{Id}  {Nazwa} ({RodzajNazwa})";
+}
+
+public sealed record DefinicjaParametru(long Id, string Nazwa, TypParametru Typ, string? JednostkaDomyslna)
+{
+    public string Etykieta => JednostkaDomyslna is null
+        ? $"{Nazwa} ({Typ})"
+        : $"{Nazwa} [{JednostkaDomyslna}] ({Typ})";
 }
 
 public sealed record OpcjaParametru(long Id, long ParametrId, string Wartosc)
@@ -52,10 +64,28 @@ public sealed record OpcjaParametru(long Id, long ParametrId, string Wartosc)
     public override string ToString() => Wartosc;
 }
 
+/// <summary>Jednostka z katalogu. Mnożnik przelicza ją na jednostkę bazową swojej grupy.</summary>
+public sealed record Jednostka(long Id, string Symbol, string? Nazwa, string? Grupa, decimal Mnoznik)
+{
+    public string Etykieta =>
+        Symbol
+        + (Nazwa is null ? "" : $" — {Nazwa}")
+        + (Grupa is null ? "" : $"   [{Grupa}, ×{Mnoznik:G29}]");
+
+    public override string ToString() => Etykieta;
+}
+
+/// <summary>Jednostka dozwolona dla konkretnego parametru.</summary>
+public sealed record JednostkaParametru(long ParametrId, long JednostkaId, string Symbol, decimal Mnoznik, bool Domyslna)
+{
+    public string Etykieta => Domyslna ? $"{Symbol}  (domyślna)" : Symbol;
+    public override string ToString() => Symbol;
+}
+
 /// <summary>Wiersz "definicja + aktualna wartość" dla jednego obiektu (urządzenia lub zestawu).</summary>
 public sealed record WartoscRow(
-    long ParametrId, string Nazwa, TypParametru Typ, string? Jednostka,
-    string? Tekst, decimal? Liczba, long? Bajty, bool? Bool, DateOnly? Data, long? OpcjaId)
+    long ParametrId, string Nazwa, TypParametru Typ,
+    string? Tekst, decimal? Liczba, long? Bajty, bool? Bool, DateOnly? Data, long? OpcjaId, long? JednostkaId)
 {
     public bool MaWartosc =>
         Tekst is not null || Liczba.HasValue || Bajty.HasValue ||

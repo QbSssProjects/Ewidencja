@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
-using EwidencjaHomeLab.ViewModels;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -11,8 +10,10 @@ public partial class ParametryEditorViewModel : ViewModelBase
     private readonly InwentarzRepository _repo;
     private readonly bool _dlaUrzadzenia;
     private string? _obiektId;
+    private long? _rodzajId;
+    private int _wersja;
 
-    public ObservableCollection<EwidencjaHomeLab.ViewModels.ParametrWartoscViewModel> Pola { get; } = new();
+    public ObservableCollection<ParametrWartoscViewModel> Pola { get; } = new();
 
     public ParametryEditorViewModel(InwentarzRepository repo, bool dlaUrzadzenia)
     {
@@ -20,11 +21,15 @@ public partial class ParametryEditorViewModel : ViewModelBase
         _dlaUrzadzenia = dlaUrzadzenia;
     }
 
-    public Task PrzeladujAsync() => WczytajAsync(_obiektId);
+    public Task PrzeladujAsync() => WczytajAsync(_obiektId, _rodzajId);
 
-    public async Task WczytajAsync(string? obiektId)
+    /// <summary>rodzajId zawęża listę do parametrów rodzaju (null = pokaż wszystkie).</summary>
+    public async Task WczytajAsync(string? obiektId, long? rodzajId = null)
     {
         _obiektId = obiektId;
+        _rodzajId = rodzajId;
+        var wersja = ++_wersja;
+
         Pola.Clear();
         Status = "";
         if (obiektId is null) return;
@@ -32,9 +37,13 @@ public partial class ParametryEditorViewModel : ViewModelBase
         await RunAsync(async () =>
         {
             var opcje = await _repo.OpcjeAsync();
-            var wiersze = await _repo.WartosciAsync(obiektId, _dlaUrzadzenia);
+            var jednostki = await _repo.JednostkiParametrowAsync();
+            var wiersze = await _repo.WartosciAsync(obiektId, _dlaUrzadzenia, rodzajId);
+
+            if (wersja != _wersja) return; // w międzyczasie wystartowało nowsze wczytanie
+
             foreach (var w in wiersze)
-                Pola.Add(new EwidencjaHomeLab.ViewModels.ParametrWartoscViewModel(w, opcje));
+                Pola.Add(new ParametrWartoscViewModel(w, opcje, jednostki));
         });
     }
 

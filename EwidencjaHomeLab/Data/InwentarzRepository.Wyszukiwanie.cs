@@ -1,0 +1,225 @@
+using System.Globalization;
+using EwidencjaHomeLab.Models;
+using YBNpgsql;
+
+
+namespace EwidencjaHomeLab.Data;
+
+public sealed partial class InwentarzRepository
+{
+    private static readonly string[] Jednostki = { "B", "KB", "MB", "GB", "TB" };
+
+    /// <summary>Zamienia tekst użytkownika na wzorzec LIKE z zescape'owanymi znakami % i _.</summary>
+    private static string Like(string s) =>
+        "%" + s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+
+    private static WynikWyszukiwania MapWynik(NpgsqlDataReader r) =>
+        new(r.GetString(0), r.GetString(1), r.GetString(2), Str(r, 3));
+
+    private async Task<List<T>> QueryCtAsync<T>(
+        string sql, Func<NpgsqlDataReader, T> map, IEnumerable<NpgsqlParameter> ps, CancellationToken ct)
+    {
+        await using var cmd = Ds.CreateCommand(sql);
+        foreach (var p in ps) cmd.Parameters.Add(p);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        var list = new List<T>();
+        while (await r.ReadAsync(ct)) list.Add(map(r));
+        return list;
+    }
+
+    // ---------- szybkie wyszukiwanie (jedno pole tekstowe) ----------
+
+    public Task<List<WynikWyszukiwania>> SzukajSzybkoAsync(string tekst, CancellationToken ct)
+    {
+        tekst = tekst.Trim();
+
+        const string sql = """
+            (SELECT u.id, 'U'::text AS typ, u.nazwa,
+                    COALESCE(
+                        CASE WHEN u.id ILIKE @qid OR u.id ILIKE @q THEN 'ID' END,
+                        CASE WHEN u.nazwa ILIKE @q THEN 'nazwa' END,
+                        CASE WHEN u.numer_seryjny ILIKE @q THEN 'S/N: ' || u.numer_seryjny END,
+                        CASE WHEN u.producent ILIKE @q THEN 'producent: ' || u.producent END,
+                        CASE WHEN u.model ILIKE @q THEN 'model: ' || u.model END,
+                        (SELECT p.parametr || ' = ' || p.wartosc FROM v_parametry p
+                          WHERE p.obiekt_id = u.id AND p.wartosc ILIKE @q LIMIT 1)
+                    ) AS dopasowanie,
+                    CASE WHEN lower(u.id) = lower(@raw)
+                           OR lower(coalesce(u.numer_seryjny, '')) = lower(@raw) THEN 0
+                         WHEN u.nazwa ILIKE @q THEN 1
+                         ELSE 2 END AS ranga
+             FROM urzadzenia u
+             WHERE u.id ILIKE @qid OR u.id ILIKE @q OR u.nazwa ILIKE @q
+                OR u.numer_seryjny ILIKE @q OR u.producent ILIKE @q OR u.model ILIKE @q
+                OR EXISTS (SELECT 1 FROM v_parametry p
+                            WHERE p.obiekt_id = u.id AND p.wartosc ILIKE @q))
+            UNION ALL
+            (SELECT z.id, 'Z'::text, z.nazwa,
+                    COALESCE(
+                        CASE WHEN z.id ILIKE @qid OR z.id ILIKE @q THEN 'ID' END,
+                        CASE WHEN z.nazwa ILIKE @q THEN 'nazwa' END,
+                        CASE WHEN z.opis ILIKE @q THEN 'opis' END,
+                        (SELECT p.parametr || ' = ' || p.wartosc FROM v_parametry p
+                          WHERE p.obiekt_id = z.id AND p.wartosc ILIKE @q LIMIT 1)
+                    ),
+                    CASE WHEN lower(z.id) = lower(@raw) THEN 0
+                         WHEN z.nazwa ILIKE @q THEN 1
+                         ELSE 2 END
+             FROM zestawy z
+             WHERE z.id ILIKE @qid OR z.id ILIKE @q OR z.nazwa ILIKE @q OR z.opis ILIKE @q
+                OR EXISTS (SELECT 1 FROM v_parametry p
+                            WHERE p.obiekt_id = z.id AND p.wartosc ILIKE @q))
+            ORDER BY ranga, nazwa
+            LIMIT 50
+            """;
+
+        var ps = new[]
+        {
+            P("q", Like(tekst)),
+            P("qid", Like(tekst.Replace('.', '/'))), // "26.10.2026" trafia w ID "U/1/26/10/2026"
+            P("raw", tekst)
+        };
+
+        return QueryCtAsync(sql, MapWynik, ps, ct);
+    }
+
+    // ---------- wyszukiwanie zaawansowane ----------
+
+    public Task<List<WynikWyszukiwania>> SzukajAsync(DefinicjaWyszukiwania def, CancellationToken ct)
+    {
+        var ps = new List<NpgsqlParameter>();
+        var czesci = new List<string>();
+
+        if (def.Zakres != ZakresWyszukiwania.Zestawy)
+            czesci.Add(Zapytanie(def, "urzadzenia", "u", "urzadzenie_id", ps));
+        if (def.Zakres != ZakresWyszukiwania.Urzadzenia)
+            czesci.Add(Zapytanie(def, "zestawy", "z", "zestaw_id", ps));
+
+        var sql = string.Join(" UNION ALL ", czesci) + " ORDER BY nazwa, id LIMIT 500";
+        return QueryCtAsync(sql, MapWynik, ps, ct);
+    }
+
+    private static string Zapytanie(
+        DefinicjaWyszukiwania def, string tabela, string a, string kolumnaWartosci, List<NpgsqlParameter> ps)
+    {
+        var typ = tabela == "urzadzenia" ? "U" : "Z";
+        var warunki = def.Kryteria.Select(k => Warunek(k, a, tabela, kolumnaWartosci, ps)).ToList();
+        var spoj = def.Wszystkie ? " AND " : " OR ";
+        var where = warunki.Count == 0 ? "TRUE" : string.Join(spoj, warunki.Select(w => $"({w})"));
+
+        return $"(SELECT {a}.id, '{typ}'::text AS typ, {a}.nazwa, NULL::text AS dopasowanie FROM {tabela} {a} WHERE {where})";
+    }
+
+    /// <summary>
+    /// Buduje fragment WHERE dla jednego kryterium. Nazwy kolumn i operatory pochodzą wyłącznie
+    /// z list dozwolonych poniżej, a wartości użytkownika zawsze trafiają jako parametry SQL.
+    /// </summary>
+    private static string Warunek(Kryterium k, string a, string tabela, string kolWart, List<NpgsqlParameter> ps)
+    {
+        string Param(object wartosc)
+        {
+            var nazwa = "p" + ps.Count;
+            ps.Add(P(nazwa, wartosc));
+            return "@" + nazwa;
+        }
+
+        // --- pola zwykłe (ID, nazwa, producent, model, S/N, opis) ---
+        if (k.Pole != PoleWyszukiwania.Parametr)
+        {
+            var kolumna = Kolumna(k.Pole, tabela);
+            if (kolumna is null) return "FALSE"; // pole nie istnieje dla tego typu obiektu
+
+            var wartosc = k.Pole == PoleWyszukiwania.Id ? k.Wartosc.Replace('.', '/') : k.Wartosc;
+            return k.Operator == OperatorWyszukiwania.Rowna
+                ? $"lower({a}.{kolumna}) = lower({Param(wartosc)})"
+                : $"{a}.{kolumna} ILIKE {Param(Like(wartosc))}";
+        }
+
+        // --- parametry (typowane) ---
+        if (k.ParametrId is not { } pid) return "FALSE";
+
+        string cond;
+        switch (k.ParametrTyp)
+        {
+            case TypParametru.Tekst:
+                cond = k.Operator == OperatorWyszukiwania.Rowna
+                    ? $"lower(w.w_tekst) = lower({Param(k.Wartosc)})"
+                    : $"w.w_tekst ILIKE {Param(Like(k.Wartosc))}";
+                break;
+
+            case TypParametru.Liczba:
+                if (!decimal.TryParse(k.Wartosc, NumberStyles.Any, CultureInfo.InvariantCulture, out var liczba))
+                    return "FALSE";
+                // wartość kryterium jest w jednostce domyślnej parametru; porównujemy w jednostce bazowej grupy
+                cond = $"w.w_liczba * COALESCE(ju.mnoznik, 1) {Op(k.Operator)} {Param(liczba)} * COALESCE(" +
+                       "(SELECT jd.mnoznik FROM parametry_jednostki pd JOIN jednostki jd ON jd.id = pd.jednostka_id " +
+                       $"WHERE pd.parametr_id = {Param(pid)} AND pd.domyslna), 1)";
+                break;
+
+            case TypParametru.Pojemnosc:
+                if (!decimal.TryParse(k.Wartosc, NumberStyles.Any, CultureInfo.InvariantCulture, out var ilosc))
+                    return "FALSE";
+                var idx = Math.Max(0, Array.IndexOf(Jednostki, k.Jednostka));
+                cond = $"w.w_bajty {Op(k.Operator)} {Param((long)(ilosc * (1L << (10 * idx))))}";
+                break;
+
+            case TypParametru.Wybor:
+                if (!long.TryParse(k.Wartosc, out var opcja)) return "FALSE";
+                cond = $"w.w_opcja_id = {Param(opcja)}";
+                break;
+
+            case TypParametru.TakNie:
+                cond = $"w.w_bool = {Param(k.Wartosc == "true")}";
+                break;
+
+            case TypParametru.Data:
+                if (!DateOnly.TryParseExact(k.Wartosc, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out var data))
+                    return "FALSE";
+                cond = $"w.w_data {Op(k.Operator)} {Param(data)}";
+                break;
+
+            default:
+                return "FALSE";
+        }
+
+        return "EXISTS (SELECT 1 FROM wartosci_parametrow w LEFT JOIN jednostki ju ON ju.id = w.w_jednostka_id " +
+               $"WHERE w.{kolWart} = {a}.id AND w.parametr_id = {Param(pid)} AND {cond})";
+    }
+
+    private static string? Kolumna(PoleWyszukiwania pole, string tabela) => (pole, tabela) switch
+    {
+        (PoleWyszukiwania.Id, _) => "id",
+        (PoleWyszukiwania.Nazwa, _) => "nazwa",
+        (PoleWyszukiwania.Producent, "urzadzenia") => "producent",
+        (PoleWyszukiwania.Model, "urzadzenia") => "model",
+        (PoleWyszukiwania.NumerSeryjny, "urzadzenia") => "numer_seryjny",
+        (PoleWyszukiwania.Opis, "zestawy") => "opis",
+        _ => null
+    };
+
+    private static string Op(OperatorWyszukiwania o) => o switch
+    {
+        OperatorWyszukiwania.Wieksze => ">",
+        OperatorWyszukiwania.WiekszeRowne => ">=",
+        OperatorWyszukiwania.Mniejsze => "<",
+        OperatorWyszukiwania.MniejszeRowne => "<=",
+        _ => "="
+    };
+
+    // ---------- zapisane wyszukiwania ----------
+
+    public Task<List<ZapisaneWyszukiwanie>> ZapisaneAsync() => QueryAsync(
+        "SELECT id, nazwa, definicja::text FROM zapisane_wyszukiwania ORDER BY nazwa",
+        r => new ZapisaneWyszukiwanie(r.GetInt64(0), r.GetString(1), r.GetString(2)));
+
+    public Task<int> ZapiszWyszukiwanieAsync(string nazwa, string json) => ExecAsync(
+        """
+        INSERT INTO zapisane_wyszukiwania (nazwa, definicja) VALUES (@n, @d::jsonb)
+        ON CONFLICT (nazwa) DO UPDATE SET definicja = EXCLUDED.definicja
+        """,
+        P("n", nazwa), P("d", json));
+
+    public Task<int> UsunWyszukiwanieAsync(long id) => ExecAsync(
+        "DELETE FROM zapisane_wyszukiwania WHERE id = @id", P("id", id));
+}

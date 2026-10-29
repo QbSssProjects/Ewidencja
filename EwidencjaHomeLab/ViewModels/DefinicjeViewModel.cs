@@ -3,64 +3,88 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
-using EwidencjaHomeLab.ViewModels;
 
 namespace EwidencjaHomeLab.ViewModels;
 
-/// <summary>Tworzenie własnych parametrów, ich typów oraz opcji list rozwijanych.</summary>
+/// <summary>Własne parametry, ich typy, opcje list rozwijanych i dozwolone jednostki.</summary>
 public partial class DefinicjeViewModel : ViewModelBase
 {
     private readonly InwentarzRepository _repo;
 
     public ObservableCollection<DefinicjaParametru> Lista { get; } = new();
     public ObservableCollection<OpcjaParametru> Opcje { get; } = new();
+    public ObservableCollection<JednostkaParametru> JednostkiParametru { get; } = new();
+    public ObservableCollection<Jednostka> Katalog { get; } = new();
     public TypParametru[] Typy { get; } = Enum.GetValues<TypParametru>();
 
     public event Action? Zmieniono;
 
     [ObservableProperty] private string _nowaNazwa = "";
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(JednostkaWidoczna))]
-    private TypParametru _nowyTyp = TypParametru.Tekst;
-
-    [ObservableProperty] private string _nowaJednostka = "";
+    [ObservableProperty] private TypParametru _nowyTyp = TypParametru.Tekst;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OpcjeWidoczne))]
+    [NotifyPropertyChangedFor(nameof(JednostkiWidoczne))]
     private DefinicjaParametru? _wybrana;
 
     [ObservableProperty] private string _nowaOpcja = "";
     [ObservableProperty] private OpcjaParametru? _wybranaOpcja;
+    [ObservableProperty] private Jednostka? _wybranaZKatalogu;
+    [ObservableProperty] private JednostkaParametru? _wybranaJednostkaParametru;
 
-    public bool JednostkaWidoczna => NowyTyp == TypParametru.Liczba;
     public bool OpcjeWidoczne => Wybrana?.Typ == TypParametru.Wybor;
+    public bool JednostkiWidoczne => Wybrana?.Typ == TypParametru.Liczba;
+    public object Definicje { get; }
 
     public DefinicjeViewModel(InwentarzRepository repo) => _repo = repo;
 
-    partial void OnWybranaChanged(DefinicjaParametru? value) => _ = LadujOpcjeAsync();
+    partial void OnWybranaChanged(DefinicjaParametru? value) => _ = LadujSzczegolyAsync();
 
-    private Task LadujOpcjeAsync() => RunAsync(async () =>
+    private Task LadujSzczegolyAsync() => RunAsync(async () =>
     {
         var def = Wybrana;
+
         var opcje = def is null
             ? new List<OpcjaParametru>()
             : (await _repo.OpcjeAsync()).Where(o => o.ParametrId == def.Id).ToList();
 
+        var jednostki = def is null
+            ? new List<JednostkaParametru>()
+            : (await _repo.JednostkiParametrowAsync()).Where(j => j.ParametrId == def.Id).ToList();
+
         Opcje.Clear();
         foreach (var o in opcje) Opcje.Add(o);
+
+        JednostkiParametru.Clear();
+        foreach (var j in jednostki) JednostkiParametru.Add(j);
     });
 
-    public Task OdswiezAsync() => RunAsync(async () =>
+    public Task OdswiezAsync(long? wybierzId = null) => RunAsync(async () =>
     {
         var definicje = await _repo.DefinicjeAsync();
+        var katalog = await _repo.JednostkiAsync();
 
         Lista.Clear();
         foreach (var d in definicje) Lista.Add(d);
+
+        Katalog.Clear();
+        foreach (var j in katalog) Katalog.Add(j);
+
+        Wybrana = wybierzId is null ? null : Lista.FirstOrDefault(d => d.Id == wybierzId);
+        await LadujSzczegolyAsync();
+    });
+
+    /// <summary>Po zmianie katalogu jednostek (zakładka Jednostki).</summary>
+    public Task OdswiezKatalogAsync() => RunAsync(async () =>
+    {
+        var katalog = await _repo.JednostkiAsync();
+
+        Katalog.Clear();
+        foreach (var j in katalog) Katalog.Add(j);
     });
 
     [RelayCommand]
-    private Task Odswiez() => OdswiezAsync();
+    private Task Odswiez() => OdswiezAsync(Wybrana?.Id);
 
     [RelayCommand]
     private Task Dodaj() => RunAsync(async () =>
@@ -71,9 +95,8 @@ public partial class DefinicjeViewModel : ViewModelBase
             return;
         }
 
-        await _repo.DodajDefinicjeAsync(NowaNazwa.Trim(), NowyTyp, Nz(NowaJednostka));
+        await _repo.DodajDefinicjeAsync(NowaNazwa.Trim(), NowyTyp);
         NowaNazwa = "";
-        NowaJednostka = "";
         await OdswiezAsync();
         Zmieniono?.Invoke();
         Status = "Dodano definicję parametru.";
@@ -91,6 +114,8 @@ public partial class DefinicjeViewModel : ViewModelBase
         Status = "Usunięto definicję.";
     });
 
+    // ----- opcje list rozwijanych -----
+
     [RelayCommand]
     private Task DodajOpcje() => RunAsync(async () =>
     {
@@ -98,7 +123,7 @@ public partial class DefinicjeViewModel : ViewModelBase
 
         await _repo.DodajOpcjeAsync(Wybrana.Id, NowaOpcja.Trim());
         NowaOpcja = "";
-        await LadujOpcjeAsync();
+        await LadujSzczegolyAsync();
         Zmieniono?.Invoke();
     });
 
@@ -108,7 +133,41 @@ public partial class DefinicjeViewModel : ViewModelBase
         if (WybranaOpcja is null) return;
 
         await _repo.UsunOpcjeAsync(WybranaOpcja.Id);
-        await LadujOpcjeAsync();
+        await LadujSzczegolyAsync();
+        Zmieniono?.Invoke();
+    });
+
+    // ----- jednostki parametru -----
+
+    [RelayCommand]
+    private Task DodajJednostke() => RunAsync(async () =>
+    {
+        if (Wybrana is not { Typ: TypParametru.Liczba } def || WybranaZKatalogu is null) return;
+
+        await _repo.DodajJednostkeParametruAsync(def.Id, WybranaZKatalogu.Id);
+        await OdswiezAsync(def.Id);
+        Zmieniono?.Invoke();
+    });
+
+    [RelayCommand]
+    private Task UsunJednostke() => RunAsync(async () =>
+    {
+        if (Wybrana is null || WybranaJednostkaParametru is null) return;
+
+        var id = Wybrana.Id;
+        await _repo.UsunJednostkeParametruAsync(id, WybranaJednostkaParametru.JednostkaId);
+        await OdswiezAsync(id);
+        Zmieniono?.Invoke();
+    });
+
+    [RelayCommand]
+    private Task UstawDomyslna() => RunAsync(async () =>
+    {
+        if (Wybrana is null || WybranaJednostkaParametru is null) return;
+
+        var id = Wybrana.Id;
+        await _repo.UstawDomyslnaJednostkeAsync(id, WybranaJednostkaParametru.JednostkaId);
+        await OdswiezAsync(id);
         Zmieniono?.Invoke();
     });
 }

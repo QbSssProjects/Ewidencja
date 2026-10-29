@@ -1,19 +1,27 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using EwidencjaHomeLab.Data;
+using EwidencjaHomeLab.Models;
 using EwidencjaHomeLab.Settings;
-using EwidencjaHomeLab.ViewModels;
 
 namespace EwidencjaHomeLab.ViewModels;
 
-public sealed class MainWindowViewModel : ViewModelBase
+public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private readonly InwentarzRepository _repo;
     private readonly DbSettingsStore _store;
 
     public UrzadzeniaViewModel Urzadzenia { get; }
     public ZestawyViewModel Zestawy { get; }
-    public EwidencjaHomeLab.ViewModels.DefinicjeViewModel Definicje { get; }
+    public RodzajeViewModel Rodzaje { get; }
+    public DefinicjeViewModel Definicje { get; }
+    public JednostkiViewModel Jednostki { get; }
+    public SzybkieWyszukiwanieViewModel Szybkie { get; }
+    public WyszukiwanieViewModel Wyszukiwanie { get; }
 
     public DbSettings Ustawienia { get; private set; } = new();
+
+    /// <summary>Indeks aktywnej zakładki: 0 = urządzenia, 1 = zestawy (dalej rodzaje, definicje, jednostki).</summary>
+    [ObservableProperty] private int _aktywnaZakladka;
 
     /// <summary>true, gdy udało się nawiązać połączenie z bazą.</summary>
     public bool Skonfigurowane => _repo.JestSkonfigurowane;
@@ -28,12 +36,30 @@ public sealed class MainWindowViewModel : ViewModelBase
 
         Urzadzenia = new UrzadzeniaViewModel(repo);
         Zestawy = new ZestawyViewModel(repo);
-        Definicje = new EwidencjaHomeLab.ViewModels.DefinicjeViewModel(repo);
+        Rodzaje = new RodzajeViewModel(repo);
+        Definicje = new DefinicjeViewModel(repo);
+        Jednostki = new JednostkiViewModel(repo);
+        Szybkie = new SzybkieWyszukiwanieViewModel(repo);
+        Wyszukiwanie = new WyszukiwanieViewModel(repo);
 
-        // Zmiana definicji parametrów -> edytory parametrów muszą zobaczyć nowe pola.
+        // Wybór wyniku w szybkim wyszukiwaniu -> przejście do pozycji w odpowiedniej zakładce.
+        Szybkie.Wybrano += wynik => _ = PokazAsync(wynik);
+
+        // Zmiana definicji parametrów, opcji lub jednostek parametru -> edytory i lista rodzajów muszą to zobaczyć.
         Definicje.Zmieniono += () =>
         {
             _ = Urzadzenia.Parametry.PrzeladujAsync();
+            _ = Zestawy.Parametry.PrzeladujAsync();
+            _ = Rodzaje.PrzeladujParametryAsync();
+        };
+
+        // Zmiana katalogu jednostek -> lista do wyboru w definicjach.
+        Jednostki.Zmieniono += () => _ = Definicje.OdswiezKatalogAsync();
+
+        // Zmiana rodzajów -> lista rodzajów w formularzu urządzenia i jego parametry.
+        Rodzaje.Zmieniono += () =>
+        {
+            _ = Urzadzenia.OdswiezAsync(Urzadzenia.Wybrane?.Id);
             _ = Zestawy.Parametry.PrzeladujAsync();
         };
 
@@ -46,6 +72,35 @@ public sealed class MainWindowViewModel : ViewModelBase
         Inicjalizacja = InicjalizujAsync();
     }
 
+    /// <summary>Przełącza zakładkę i zaznacza znalezioną pozycję.</summary>
+    public Task PokazAsync(WynikWyszukiwania wynik) => RunAsync(async () =>
+    {
+        if (wynik.Typ == "U")
+        {
+            AktywnaZakladka = 0;
+            await Urzadzenia.OdswiezAsync(wynik.Id);
+        }
+        else
+        {
+            AktywnaZakladka = 1;
+            await Zestawy.OdswiezAsync(wynik.Id);
+        }
+    });
+    
+    /// <summary>Zbiera dane do PDF-a (zapytania do bazy); sam plik tworzy okno, bo potrzebuje okna zapisu.</summary>
+    public async Task<KartaDane?> PrzygotujKarteAsync(string id, bool urzadzenie, bool szczegoly = false)
+    {
+        KartaDane? wynik = null;
+
+        await RunAsync(async () =>
+        {
+            wynik = urzadzenie
+                ? await _repo.KartaUrzadzeniaAsync(id)
+                : await _repo.KartaZestawuAsync(id, szczegoly);
+        });
+
+        return wynik;
+    }
     private async Task InicjalizujAsync()
     {
         Ustawienia = _store.Load();
@@ -76,6 +131,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         _repo.Konfiguruj(connectionString);
 
         await Definicje.OdswiezAsync();
+        await Jednostki.OdswiezAsync();
+        await Rodzaje.OdswiezAsync();
         await Zestawy.OdswiezAsync();
         await Urzadzenia.OdswiezAsync();
 

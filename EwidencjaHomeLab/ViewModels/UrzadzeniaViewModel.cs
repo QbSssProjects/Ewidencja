@@ -3,17 +3,18 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
-using EwidencjaHomeLab.ViewModels;
 
 namespace EwidencjaHomeLab.ViewModels;
 
 public partial class UrzadzeniaViewModel : ViewModelBase
 {
     private readonly InwentarzRepository _repo;
+    private bool _wypelnianie; // true, gdy formularz jest wypełniany programowo (nie przez użytkownika)
 
     public ObservableCollection<Urzadzenie> Lista { get; } = new();
     public ObservableCollection<Zestaw> ZestawyDoWyboru { get; } = new();
-    public EwidencjaHomeLab.ViewModels.ParametryEditorViewModel Parametry { get; }
+    public ObservableCollection<RodzajUrzadzenia> RodzajeDoWyboru { get; } = new();
+    public ParametryEditorViewModel Parametry { get; }
 
     public event Action? Zmieniono;
 
@@ -23,39 +24,70 @@ public partial class UrzadzeniaViewModel : ViewModelBase
     [ObservableProperty] private string _model = "";
     [ObservableProperty] private string _numerSeryjny = "";
     [ObservableProperty] private Zestaw? _wybranyZestaw = Zestaw.Brak;
+    [ObservableProperty] private RodzajUrzadzenia? _wybranyRodzaj = RodzajUrzadzenia.Brak;
 
     public UrzadzeniaViewModel(InwentarzRepository repo)
     {
         _repo = repo;
-        Parametry = new EwidencjaHomeLab.ViewModels.ParametryEditorViewModel(repo, dlaUrzadzenia: true);
+        Parametry = new ParametryEditorViewModel(repo, dlaUrzadzenia: true);
     }
 
     partial void OnWybraneChanged(Urzadzenie? value)
     {
         Wypelnij(value);
-        _ = Parametry.WczytajAsync(value?.Id);
+        _ = Parametry.WczytajAsync(value?.Id, value?.RodzajId);
+    }
+
+    /// <summary>Zmiana rodzaju w formularzu od razu przefiltrowuje listę parametrów (zapisane wartości zostają).</summary>
+    partial void OnWybranyRodzajChanged(RodzajUrzadzenia? value)
+    {
+        if (_wypelnianie || Wybrane is null) return;
+
+        _ = Parametry.WczytajAsync(Wybrane.Id, value is { Id: > 0 } ? value.Id : null);
     }
 
     private void Wypelnij(Urzadzenie? u)
     {
-        Nazwa = u?.Nazwa ?? "";
-        Producent = u?.Producent ?? "";
-        Model = u?.Model ?? "";
-        NumerSeryjny = u?.NumerSeryjny ?? "";
-        WybranyZestaw = ZestawyDoWyboru.FirstOrDefault(z => z.Id == (u?.ZestawId ?? "")) ?? Zestaw.Brak;
+        _wypelnianie = true;
+        try
+        {
+            Nazwa = u?.Nazwa ?? "";
+            Producent = u?.Producent ?? "";
+            Model = u?.Model ?? "";
+            NumerSeryjny = u?.NumerSeryjny ?? "";
+            WybranyZestaw = ZestawyDoWyboru.FirstOrDefault(z => z.Id == (u?.ZestawId ?? "")) ?? Zestaw.Brak;
+            WybranyRodzaj = RodzajeDoWyboru.FirstOrDefault(r => r.Id == (u?.RodzajId ?? 0)) ?? RodzajUrzadzenia.Brak;
+        }
+        finally
+        {
+            _wypelnianie = false;
+        }
     }
 
     public Task OdswiezAsync(string? wybierzId = null) => RunAsync(async () =>
     {
         var zestawy = await _repo.ZestawyAsync();
+        var rodzaje = await _repo.RodzajeAsync(zWbudowanymi: false);
         var urzadzenia = await _repo.UrzadzeniaAsync();
 
-        ZestawyDoWyboru.Clear();
-        ZestawyDoWyboru.Add(Zestaw.Brak);
-        foreach (var z in zestawy) ZestawyDoWyboru.Add(z);
+        _wypelnianie = true; // czyszczenie list resetuje listy rozwijane, nie chcemy wtedy przeładowywać parametrów
+        try
+        {
+            ZestawyDoWyboru.Clear();
+            ZestawyDoWyboru.Add(Zestaw.Brak);
+            foreach (var z in zestawy) ZestawyDoWyboru.Add(z);
 
-        Lista.Clear();
-        foreach (var u in urzadzenia) Lista.Add(u);
+            RodzajeDoWyboru.Clear();
+            RodzajeDoWyboru.Add(RodzajUrzadzenia.Brak);
+            foreach (var r in rodzaje) RodzajeDoWyboru.Add(r);
+
+            Lista.Clear();
+            foreach (var u in urzadzenia) Lista.Add(u);
+        }
+        finally
+        {
+            _wypelnianie = false;
+        }
 
         Wybrane = wybierzId is null ? null : Lista.FirstOrDefault(u => u.Id == wybierzId);
         Wypelnij(Wybrane); // gdy zaznaczenie się nie zmieniło, formularz i tak odświeżamy
@@ -82,18 +114,19 @@ public partial class UrzadzeniaViewModel : ViewModelBase
         }
 
         var zestawId = WybranyZestaw is { Id.Length: > 0 } z ? z.Id : null;
+        long? rodzajId = WybranyRodzaj is { Id: > 0 } r ? r.Id : null;
         string id;
 
         if (Wybrane is null)
         {
             id = await _repo.DodajUrzadzenieAsync(
-                Nazwa.Trim(), Nz(Producent), Nz(Model), Nz(NumerSeryjny), zestawId);
+                Nazwa.Trim(), Nz(Producent), Nz(Model), Nz(NumerSeryjny), zestawId, rodzajId);
         }
         else
         {
             id = Wybrane.Id;
             await _repo.ZapiszUrzadzenieAsync(
-                id, Nazwa.Trim(), Nz(Producent), Nz(Model), Nz(NumerSeryjny), zestawId);
+                id, Nazwa.Trim(), Nz(Producent), Nz(Model), Nz(NumerSeryjny), zestawId, rodzajId);
         }
 
         await OdswiezAsync(id);

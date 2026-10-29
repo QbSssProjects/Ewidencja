@@ -74,6 +74,18 @@
             "NpgsqlYugabyteDB": {
               "target": "Package",
               "version": "[9.0.2.2, )"
+            },
+            "QuestPDF": {
+              "target": "Package",
+              "version": "[2026.9.1, )"
+            },
+            "QuestPDF.Markdown": {
+              "target": "Package",
+              "version": "[1.52.0, )"
+            },
+            "ZXing.Net": {
+              "target": "Package",
+              "version": "[0.16.11, )"
             }
           },
           "imports": [

@@ -8,6 +8,8 @@ namespace EwidencjaHomeLab.ViewModels;
 
 public partial class ZestawyViewModel : EwidencjaHomeLab.ViewModels.ViewModelBase
 {
+    private long? _rodzajZestawuId; // wbudowany rodzaj "Zestawy" określa, jakie parametry mają zestawy
+    
     private readonly InwentarzRepository _repo;
 
     public ObservableCollection<Zestaw> Lista { get; } = new();
@@ -40,7 +42,7 @@ public partial class ZestawyViewModel : EwidencjaHomeLab.ViewModels.ViewModelBas
 
     private async Task LadujZaleznoscAsync(string? id)
     {
-        await Parametry.WczytajAsync(id);
+        await Parametry.WczytajAsync(id, _rodzajZestawuId);
         await OdswiezCzlonkowAsync();
     }
 
@@ -57,6 +59,7 @@ public partial class ZestawyViewModel : EwidencjaHomeLab.ViewModels.ViewModelBas
     public Task OdswiezAsync(string? wybierzId = null) => RunAsync(async () =>
     {
         var zestawy = await _repo.ZestawyAsync();
+        _rodzajZestawuId = await _repo.RodzajZestawuIdAsync();
 
         Lista.Clear();
         foreach (var z in zestawy) Lista.Add(z);

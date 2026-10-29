@@ -10,13 +10,53 @@
 
   <DockPanel>
 
-    <Menu DockPanel.Dock="Top">
-      <MenuItem Header="_Plik">
-        <MenuItem Header="_Ustawienia bazy danych…" Click="OtworzUstawienia" />
-        <Separator />
-        <MenuItem Header="_Zakończ" Click="Zakoncz" />
-      </MenuItem>
-    </Menu>
+    <DockPanel DockPanel.Dock="Top">
+
+  <Button DockPanel.Dock="Right" Content="Zaawansowane…" Margin="6,2" Click="OtworzWyszukiwanie" />
+
+  <TextBox x:Name="SzukajBox" DockPanel.Dock="Right" Width="320" Margin="0,2"
+           Watermark="Szukaj (Ctrl+F): ID, nazwa, S/N, parametry…"
+           Text="{Binding Szybkie.Tekst}" KeyDown="SzukajKeyDown" />
+
+  <Menu DockPanel.Dock="Left">
+    <MenuItem Header="_Plik">
+      <MenuItem Header="_Ustawienia bazy danych…" Click="OtworzUstawienia" />
+      <Separator />
+      <MenuItem Header="_Zakończ" Click="Zakoncz" />
+    </MenuItem>
+  </Menu>
+
+  <!-- Okienko wyników pod polem wyszukiwania; nie kradnie fokusu, więc można pisać dalej -->
+  <Popup IsOpen="{Binding Szybkie.Otwarte}"
+         PlacementTarget="{Binding #SzukajBox}"
+         Placement="BottomEdgeAlignedRight"
+         IsLightDismissEnabled="True"
+         OverlayInputPassThroughElement="{Binding #SzukajBox}">
+    <Border MinWidth="420" MaxHeight="380" Padding="4" CornerRadius="4"
+            BorderThickness="1" BorderBrush="Gray"
+            Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+      <StackPanel>
+        <TextBlock Text="{Binding Szybkie.Komunikat}" Margin="8,6"
+                   IsVisible="{Binding Szybkie.PokazKomunikat}" />
+        <ListBox ItemsSource="{Binding Szybkie.Wyniki}" SelectedItem="{Binding Szybkie.Wybrany}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="m:WynikWyszukiwania">
+              <StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="{Binding Typ}" FontWeight="Bold" Width="16" />
+                  <TextBlock Text="{Binding Nazwa}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding Id}" Opacity="0.6" />
+                </StackPanel>
+                <TextBlock Text="{Binding Dopasowanie}" FontSize="12" Opacity="0.7"
+                           IsVisible="{Binding MaDopasowanie}" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+    </Border>
+  </Popup>
+</DockPanel>
 
     <Border DockPanel.Dock="Bottom" Padding="8,4" BorderThickness="0,1,0,0" BorderBrush="Gray">
       <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
@@ -50,29 +90,34 @@
             <TextBlock Text="{Binding Wybrane.Id, FallbackValue='Nowe urządzenie'}"
                        FontSize="18" FontWeight="Bold" Margin="0,0,0,8" />
 
-            <Grid Grid.Row="1" ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+            <Grid Grid.Row="1" ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
                   RowSpacing="6" ColumnSpacing="8">
               <TextBlock Text="Nazwa" VerticalAlignment="Center" />
               <TextBox Grid.Column="1" Text="{Binding Nazwa}" />
 
-              <TextBlock Grid.Row="1" Text="Producent" VerticalAlignment="Center" />
-              <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Producent}" />
+              <TextBlock Grid.Row="1" Text="Rodzaj" VerticalAlignment="Center" />
+              <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding RodzajeDoWyboru}" SelectedItem="{Binding WybranyRodzaj}" />
 
-              <TextBlock Grid.Row="2" Text="Model" VerticalAlignment="Center" />
-              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Model}" />
+              <TextBlock Grid.Row="2" Text="Producent" VerticalAlignment="Center" />
+              <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Producent}" />
 
-              <TextBlock Grid.Row="3" Text="Numer seryjny" VerticalAlignment="Center" />
-              <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding NumerSeryjny}" />
+              <TextBlock Grid.Row="3" Text="Model" VerticalAlignment="Center" />
+              <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Model}" />
 
-              <TextBlock Grid.Row="4" Text="Zestaw" VerticalAlignment="Center" />
-              <ComboBox Grid.Row="4" Grid.Column="1" HorizontalAlignment="Stretch"
-                        ItemsSource="{Binding ZestawyDoWyboru}"
-                        SelectedItem="{Binding WybranyZestaw}" />
+              <TextBlock Grid.Row="4" Text="Numer seryjny" VerticalAlignment="Center" />
+              <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding NumerSeryjny}" />
+
+              <TextBlock Grid.Row="5" Text="Zestaw" VerticalAlignment="Center" />
+              <ComboBox Grid.Row="5" Grid.Column="1" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding ZestawyDoWyboru}" SelectedItem="{Binding WybranyZestaw}" />
             </Grid>
 
             <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,10">
               <Button Content="Zapisz" Command="{Binding ZapiszCommand}" />
               <Button Content="Usuń" Command="{Binding UsunCommand}" />
+              <Button Content="Generuj PDF" Click="PdfUrzadzenia"
+                      IsEnabled="{Binding Wybrane, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </StackPanel>
 
             <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="Gray" Padding="0,8,0,0">
@@ -126,6 +171,8 @@
             <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,10">
               <Button Content="Zapisz" Command="{Binding ZapiszCommand}" />
               <Button Content="Usuń" Command="{Binding UsunCommand}" />
+              <Button Content="Generuj PDF" Click="PdfZestaw"
+                      IsEnabled="{Binding Wybrany, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </StackPanel>
 
             <StackPanel Grid.Row="3" Margin="0,0,0,8">
@@ -145,61 +192,171 @@
         </Grid>
       </TabItem>
 
-      <!-- ===================== DEFINICJE PARAMETRÓW ===================== -->
-      <TabItem Header="Definicje parametrów">
-        <Grid DataContext="{Binding Definicje}" x:DataType="viewModels:DefinicjeViewModel"
-              ColumnDefinitions="360,16,*">
+      <!-- ===================== RODZAJE URZĄDZEŃ ===================== -->
+<TabItem Header="Rodzaje urządzeń">
+  <Grid DataContext="{Binding Rodzaje}" x:DataType="vm:RodzajeViewModel" ColumnDefinitions="320,16,*">
 
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-              <Button Content="Odśwież" Command="{Binding OdswiezCommand}" />
-              <Button Content="Usuń zaznaczoną" Command="{Binding UsunCommand}" />
-            </StackPanel>
-            <ListBox ItemsSource="{Binding Lista}" SelectedItem="{Binding Wybrana}">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+        <Button Content="Nowy" Command="{Binding NowyCommand}" />
+        <Button Content="Odśwież" Command="{Binding OdswiezCommand}" />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Lista}" SelectedItem="{Binding Wybrany}" />
+    </DockPanel>
+
+    <Grid Grid.Column="2" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8">
+      <TextBlock Text="{Binding Wybrany.Nazwa, FallbackValue='Nowy rodzaj'}"
+                 FontSize="18" FontWeight="Bold" />
+
+      <Grid Grid.Row="1" ColumnDefinitions="140,*" ColumnSpacing="8">
+        <TextBlock Text="Nazwa" VerticalAlignment="Center" />
+        <TextBox Grid.Column="1" Text="{Binding Nazwa}" Watermark="np. RAM, GPU, Zasilacz"
+                 IsReadOnly="{Binding NazwaZablokowana}" />
+        
+      </Grid>
+      
+      
+
+      <TextBlock Grid.Row="2" FontWeight="SemiBold" Margin="0,8,0,0"
+                 Text="Parametry tego rodzaju (zaznacz, które mają się pojawiać w formularzu)" />
+
+      <Border Grid.Row="3" BorderThickness="1" BorderBrush="Gray" CornerRadius="4" Padding="8">
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Parametry}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ParametrPrzypisanieViewModel">
+                <CheckBox Content="{Binding Etykieta}" IsChecked="{Binding Przypisany}" Margin="0,2" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Border>
+
+      <StackPanel Grid.Row="4" Spacing="6">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button Content="Zapisz" Command="{Binding ZapiszCommand}" />
+          <Button Content="Usuń" Command="{Binding UsunCommand}" IsEnabled="{Binding MoznaUsunac}" />
+        </StackPanel>
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</TabItem>
+
+<!-- ===================== DEFINICJE PARAMETRÓW ===================== -->
+<TabItem Header="Definicje parametrów">
+  <Grid DataContext="{Binding Definicje}" x:DataType="vm:DefinicjeViewModel"
+        ColumnDefinitions="360,16,*">
+
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+        <Button Content="Odśwież" Command="{Binding OdswiezCommand}" />
+        <Button Content="Usuń zaznaczoną" Command="{Binding UsunCommand}" />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Lista}" SelectedItem="{Binding Wybrana}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="m:DefinicjaParametru">
+            <TextBlock Text="{Binding Etykieta}" />
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <ScrollViewer Grid.Column="2">
+      <StackPanel Spacing="14">
+
+        <StackPanel Spacing="6">
+          <TextBlock Text="Nowy parametr" FontSize="18" FontWeight="Bold" />
+          <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+            <TextBlock Text="Nazwa" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding NowaNazwa}" Watermark="np. RAM, Napięcie wyjściowe" />
+
+            <TextBlock Grid.Row="1" Text="Typ" VerticalAlignment="Center" />
+            <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding Typy}" SelectedItem="{Binding NowyTyp}" />
+          </Grid>
+          <Button Content="Dodaj parametr" Command="{Binding DodajCommand}" />
+        </StackPanel>
+
+        <!-- Opcje listy rozwijanej (typ "Wybor") -->
+        <Border IsVisible="{Binding OpcjeWidoczne}" BorderThickness="0,1,0,0" BorderBrush="Gray" Padding="0,10,0,0">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Opcje listy rozwijanej" FontWeight="SemiBold" />
+            <ListBox ItemsSource="{Binding Opcje}" SelectedItem="{Binding WybranaOpcja}" MaxHeight="200" />
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+              <TextBox Text="{Binding NowaOpcja}" Watermark="Nowa opcja, np. SSD" />
+              <Button Grid.Column="1" Content="Dodaj" Command="{Binding DodajOpcjeCommand}" />
+              <Button Grid.Column="2" Content="Usuń zaznaczoną" Command="{Binding UsunOpcjeCommand}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- Jednostki dozwolone dla parametru (typ "Liczba") -->
+        <Border IsVisible="{Binding JednostkiWidoczne}" BorderThickness="0,1,0,0" BorderBrush="Gray" Padding="0,10,0,0">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Dozwolone jednostki tego parametru" FontWeight="SemiBold" />
+            <ListBox ItemsSource="{Binding JednostkiParametru}"
+                     SelectedItem="{Binding WybranaJednostkaParametru}" MaxHeight="160">
               <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="m:DefinicjaParametru">
+                <DataTemplate x:DataType="m:JednostkaParametru">
                   <TextBlock Text="{Binding Etykieta}" />
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
-          </DockPanel>
-
-          <StackPanel Grid.Column="2" Spacing="14">
-
-            <StackPanel Spacing="6">
-              <TextBlock Text="Nowy parametr" FontSize="18" FontWeight="Bold" />
-              <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8">
-                <TextBlock Text="Nazwa" VerticalAlignment="Center" />
-                <TextBox Grid.Column="1" Text="{Binding NowaNazwa}" Watermark="np. RAM, CPU, Typ dysku" />
-
-                <TextBlock Grid.Row="1" Text="Typ" VerticalAlignment="Center" />
-                <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
-                          ItemsSource="{Binding Typy}" SelectedItem="{Binding NowyTyp}" />
-
-                <TextBlock Grid.Row="2" Text="Jednostka" VerticalAlignment="Center"
-                           IsVisible="{Binding JednostkaWidoczna}" />
-                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding NowaJednostka}"
-                         Watermark="np. MHz, W, °C" IsVisible="{Binding JednostkaWidoczna}" />
-              </Grid>
-              <Button Content="Dodaj parametr" Command="{Binding DodajCommand}" />
-            </StackPanel>
-
-            <Border IsVisible="{Binding OpcjeWidoczne}" BorderThickness="0,1,0,0" BorderBrush="Gray" Padding="0,10,0,0">
-              <StackPanel Spacing="6">
-                <TextBlock Text="Opcje listy rozwijanej" FontWeight="SemiBold" />
-                <ListBox ItemsSource="{Binding Opcje}" SelectedItem="{Binding WybranaOpcja}" MaxHeight="200" />
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                  <TextBox Text="{Binding NowaOpcja}" Watermark="Nowa opcja, np. SSD" />
-                  <Button Grid.Column="1" Content="Dodaj" Command="{Binding DodajOpcjeCommand}" />
-                  <Button Grid.Column="2" Content="Usuń zaznaczoną" Command="{Binding UsunOpcjeCommand}" />
-                </Grid>
-              </StackPanel>
-            </Border>
-
-            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+              <ComboBox HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding Katalog}" SelectedItem="{Binding WybranaZKatalogu}" />
+              <Button Grid.Column="1" Content="Dodaj" Command="{Binding DodajJednostkeCommand}" />
+              <Button Grid.Column="2" Content="Usuń" Command="{Binding UsunJednostkeCommand}" />
+              <Button Grid.Column="3" Content="Ustaw domyślną" Command="{Binding UstawDomyslnaCommand}" />
+            </Grid>
           </StackPanel>
-        </Grid>
-      </TabItem>
+        </Border>
+
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</TabItem>
+
+<!-- ===================== JEDNOSTKI ===================== -->
+<TabItem Header="Jednostki">
+  <Grid DataContext="{Binding Jednostki}" x:DataType="vm:JednostkiViewModel" ColumnDefinitions="480,16,*">
+
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+        <Button Content="Odśwież" Command="{Binding OdswiezCommand}" />
+        <Button Content="Usuń zaznaczoną" Command="{Binding UsunCommand}" />
+      </StackPanel>
+      <ListBox ItemsSource="{Binding Lista}" SelectedItem="{Binding Wybrana}" />
+    </DockPanel>
+
+    <StackPanel Grid.Column="2" Spacing="8">
+      <TextBlock Text="Nowa jednostka" FontSize="18" FontWeight="Bold" />
+
+      <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+        <TextBlock Text="Symbol" VerticalAlignment="Center" />
+        <TextBox Grid.Column="1" Text="{Binding NowySymbol}" Watermark="np. GHz" />
+
+        <TextBlock Grid.Row="1" Text="Nazwa" VerticalAlignment="Center" />
+        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NowaNazwa}" Watermark="np. gigaherc" />
+
+        <TextBlock Grid.Row="2" Text="Grupa" VerticalAlignment="Center" />
+        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding NowaGrupa}" Watermark="np. częstotliwość" />
+
+        <TextBlock Grid.Row="3" Text="Mnożnik" VerticalAlignment="Center" />
+        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding NowyMnoznik}" />
+      </Grid>
+
+      <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7"
+                 Text="Mnożnik przelicza jednostkę na jednostkę bazową grupy (grupa „częstotliwość”: Hz = 1, kHz = 1000, MHz = 1000000). Jednostki jednego parametru powinny należeć do tej samej grupy, wtedy wyszukiwanie porównuje wartości poprawnie." />
+
+      <Button Content="Dodaj jednostkę" Command="{Binding DodajCommand}" />
+      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+    </StackPanel>
+  </Grid>
+</TabItem>
+   <!--   <TabControl Margin="8" SelectedIndex="{Binding }"></TabControl> -->
 
     </TabControl>
   </DockPanel>

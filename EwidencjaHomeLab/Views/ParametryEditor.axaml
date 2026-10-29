@@ -22,8 +22,12 @@
               <Panel Grid.Column="1">
                 <TextBox Text="{Binding Tekst}" IsVisible="{Binding JestTekst}" />
 
-                <NumericUpDown Value="{Binding Liczba}" FormatString="0.##"
-                               IsVisible="{Binding JestLiczba}" />
+                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding JestLiczba}">
+                  <NumericUpDown Value="{Binding Liczba}" FormatString="0.##" />
+                  <ComboBox Grid.Column="1" Margin="6,0,0,0" MinWidth="90"
+                            ItemsSource="{Binding DostepneJednostki}" SelectedItem="{Binding Jednostka}"
+                            IsVisible="{Binding MaJednostki}" />
+                </Grid>
 
                 <Grid ColumnDefinitions="*,90" IsVisible="{Binding JestPojemnosc}">
                   <NumericUpDown Value="{Binding Pojemnosc}" Minimum="0" FormatString="0.##" />
