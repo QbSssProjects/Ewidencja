@@ -6,7 +6,9 @@
         xmlns:viewModels="clr-namespace:EwidencjaHomeLab.ViewModels"
         x:DataType="viewModels:MainWindowViewModel"
         x:Class="EwidencjaHomeLab.Views.MainWindow"
-        Title="Inwentarz sprzętu" Width="1150" Height="740">
+        Title="Inwentarz sprzętu" Width="1150" Height="740"
+        Icon="/Assets/icon.ico">
+  
 
   <DockPanel>
 

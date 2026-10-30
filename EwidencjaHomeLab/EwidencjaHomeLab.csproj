@@ -22,4 +22,8 @@
         <PackageReference Include="QuestPDF.Markdown" Version="1.52.0" />
         <PackageReference Include="ZXing.Net" Version="0.16.11" />
     </ItemGroup>
+
+    <ItemGroup>
+      <AvaloniaResource Include="Assets\**" />
+    </ItemGroup>
 </Project>
