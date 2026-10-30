@@ -6,7 +6,7 @@ using EwidencjaHomeLab.Models;
 
 namespace EwidencjaHomeLab.ViewModels;
 
-/// <summary>Własne parametry, ich typy, opcje list rozwijanych i dozwolone jednostki.</summary>
+/// <summary>Własne parametry, ich typy, opcje list rozwijanych, typ raportu opcji statusu i dozwolone jednostki.</summary>
 public partial class DefinicjeViewModel : ViewModelBase
 {
     private readonly InwentarzRepository _repo;
@@ -16,6 +16,7 @@ public partial class DefinicjeViewModel : ViewModelBase
     public ObservableCollection<JednostkaParametru> JednostkiParametru { get; } = new();
     public ObservableCollection<Jednostka> Katalog { get; } = new();
     public TypParametru[] Typy { get; } = Enum.GetValues<TypParametru>();
+    public Pozycja[] TypyRaportuStatusu => TypyRaportu.DlaStatusu;
 
     public event Action? Zmieniono;
 
@@ -25,16 +26,18 @@ public partial class DefinicjeViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OpcjeWidoczne))]
     [NotifyPropertyChangedFor(nameof(JednostkiWidoczne))]
+    [NotifyPropertyChangedFor(nameof(TypRaportuWidoczny))]
     private DefinicjaParametru? _wybrana;
 
     [ObservableProperty] private string _nowaOpcja = "";
     [ObservableProperty] private OpcjaParametru? _wybranaOpcja;
+    [ObservableProperty] private Pozycja? _typRaportuOpcji = TypyRaportu.DlaStatusu[^1]; // "Zmiana statusu"
     [ObservableProperty] private Jednostka? _wybranaZKatalogu;
     [ObservableProperty] private JednostkaParametru? _wybranaJednostkaParametru;
 
     public bool OpcjeWidoczne => Wybrana?.Typ == TypParametru.Wybor;
     public bool JednostkiWidoczne => Wybrana?.Typ == TypParametru.Liczba;
-    public object Definicje { get; }
+    public bool TypRaportuWidoczny => Wybrana?.Rola == "status";
 
     public DefinicjeViewModel(InwentarzRepository repo) => _repo = repo;
 
@@ -107,6 +110,12 @@ public partial class DefinicjeViewModel : ViewModelBase
     {
         if (Wybrana is null) return;
 
+        if (Wybrana.Rola is not null)
+        {
+            Status = "Parametru wbudowanego nie można usunąć.";
+            return;
+        }
+
         // ON DELETE RESTRICT: baza nie pozwoli usunąć parametru, który ma wartości.
         await _repo.UsunDefinicjeAsync(Wybrana.Id);
         await OdswiezAsync();
@@ -121,7 +130,10 @@ public partial class DefinicjeViewModel : ViewModelBase
     {
         if (Wybrana is null || Wybrana.Typ != TypParametru.Wybor || string.IsNullOrWhiteSpace(NowaOpcja)) return;
 
-        await _repo.DodajOpcjeAsync(Wybrana.Id, NowaOpcja.Trim());
+        // typ raportu ma sens tylko dla opcji parametru Status
+        var typRaportu = Wybrana.Rola == "status" ? TypRaportuOpcji?.Kod ?? "status" : null;
+
+        await _repo.DodajOpcjeAsync(Wybrana.Id, NowaOpcja.Trim(), typRaportu);
         NowaOpcja = "";
         await LadujSzczegolyAsync();
         Zmieniono?.Invoke();
@@ -133,6 +145,17 @@ public partial class DefinicjeViewModel : ViewModelBase
         if (WybranaOpcja is null) return;
 
         await _repo.UsunOpcjeAsync(WybranaOpcja.Id);
+        await LadujSzczegolyAsync();
+        Zmieniono?.Invoke();
+    });
+
+    /// <summary>Zmienia, jaki raport wywołuje zmiana statusu na zaznaczoną opcję.</summary>
+    [RelayCommand]
+    private Task UstawTypOpcji() => RunAsync(async () =>
+    {
+        if (Wybrana is not { Rola: "status" } || WybranaOpcja is null || TypRaportuOpcji is null) return;
+
+        await _repo.UstawTypOpcjiAsync(WybranaOpcja.Id, TypRaportuOpcji.Kod);
         await LadujSzczegolyAsync();
         Zmieniono?.Invoke();
     });

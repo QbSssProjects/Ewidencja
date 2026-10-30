@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("EwidencjaHomeLab")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+44e4006d0ac0ebb7b029f368bd76bfa32a250ec4")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+58c7afc9cca6d10b9954fbd38f69982e58f3a5d2")]
 [assembly: System.Reflection.AssemblyProductAttribute("EwidencjaHomeLab")]
 [assembly: System.Reflection.AssemblyTitleAttribute("EwidencjaHomeLab")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

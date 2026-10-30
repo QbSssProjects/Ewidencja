@@ -9,6 +9,7 @@ namespace EwidencjaHomeLab.ViewModels;
 public partial class UrzadzeniaViewModel : ViewModelBase
 {
     private readonly InwentarzRepository _repo;
+    private readonly RejestrZmian _rejestr;
     private bool _wypelnianie; // true, gdy formularz jest wypełniany programowo (nie przez użytkownika)
 
     public ObservableCollection<Urzadzenie> Lista { get; } = new();
@@ -26,10 +27,11 @@ public partial class UrzadzeniaViewModel : ViewModelBase
     [ObservableProperty] private Zestaw? _wybranyZestaw = Zestaw.Brak;
     [ObservableProperty] private RodzajUrzadzenia? _wybranyRodzaj = RodzajUrzadzenia.Brak;
 
-    public UrzadzeniaViewModel(InwentarzRepository repo)
+    public UrzadzeniaViewModel(InwentarzRepository repo, RejestrZmian rejestr)
     {
         _repo = repo;
-        Parametry = new ParametryEditorViewModel(repo, dlaUrzadzenia: true);
+        _rejestr = rejestr;
+        Parametry = new ParametryEditorViewModel(repo, rejestr, dlaUrzadzenia: true);
     }
 
     partial void OnWybraneChanged(Urzadzenie? value)
@@ -104,6 +106,33 @@ public partial class UrzadzeniaViewModel : ViewModelBase
         Status = "";
     }
 
+    private string? EtykietaZestawu(string? id) =>
+        id is null ? null : ZestawyDoWyboru.FirstOrDefault(z => z.Id == id)?.Etykieta ?? id;
+
+    private string? NazwaRodzaju(long? id) =>
+        id is null ? null : RodzajeDoWyboru.FirstOrDefault(r => r.Id == id)?.Nazwa;
+
+    /// <summary>Lista zmian pól formularza względem stanu sprzed zapisu.</summary>
+    private List<Zmiana> Roznice(Urzadzenie stare, string? zestawId, long? rodzajId)
+    {
+        var zmiany = new List<Zmiana>();
+
+        void Porownaj(string pole, string? stara, string? nowa)
+        {
+            if (Nz(stara) != Nz(nowa))
+                zmiany.Add(new Zmiana(pole, Nz(stara), Nz(nowa)));
+        }
+
+        Porownaj("Nazwa", stare.Nazwa, Nazwa);
+        Porownaj("Rodzaj", stare.RodzajNazwa, NazwaRodzaju(rodzajId));
+        Porownaj("Producent", stare.Producent, Producent);
+        Porownaj("Model", stare.Model, Model);
+        Porownaj("Numer seryjny", stare.NumerSeryjny, NumerSeryjny);
+        Porownaj("Zestaw", EtykietaZestawu(stare.ZestawId), EtykietaZestawu(zestawId));
+
+        return zmiany;
+    }
+
     [RelayCommand]
     private Task Zapisz() => RunAsync(async () =>
     {
@@ -115,23 +144,28 @@ public partial class UrzadzeniaViewModel : ViewModelBase
 
         var zestawId = WybranyZestaw is { Id.Length: > 0 } z ? z.Id : null;
         long? rodzajId = WybranyRodzaj is { Id: > 0 } r ? r.Id : null;
-        string id;
 
-        if (Wybrane is null)
+        var poprzedni = Wybrane; // stan sprzed zapisu; null przy nowym urządzeniu
+        var zmiany = poprzedni is null ? new List<Zmiana>() : Roznice(poprzedni, zestawId, rodzajId);
+
+        string id;
+        if (poprzedni is null)
         {
             id = await _repo.DodajUrzadzenieAsync(
                 Nazwa.Trim(), Nz(Producent), Nz(Model), Nz(NumerSeryjny), zestawId, rodzajId);
         }
         else
         {
-            id = Wybrane.Id;
+            id = poprzedni.Id;
             await _repo.ZapiszUrzadzenieAsync(
                 id, Nazwa.Trim(), Nz(Producent), Nz(Model), Nz(NumerSeryjny), zestawId, rodzajId);
         }
 
         await OdswiezAsync(id);
         Zmieniono?.Invoke();
-        Status = $"Zapisano {id}.";
+
+        var info = await _rejestr.ZglosAsync(id, "zmiana", zmiany);
+        Status = info ?? $"Zapisano {id}.";
     });
 
     [RelayCommand]

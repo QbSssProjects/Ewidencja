@@ -22,6 +22,7 @@ public partial class ParametrPrzypisanieViewModel : ObservableObject
     }
 }
 
+/// <summary>Rodzaje urządzeń (RAM, GPU, zasilacz…), wbudowany rodzaj "Zestawy" i dobór parametrów do rodzaju.</summary>
 public partial class RodzajeViewModel : ViewModelBase
 {
     private readonly InwentarzRepository _repo;
@@ -63,7 +64,9 @@ public partial class RodzajeViewModel : ViewModelBase
         if (wersja != _wersja) return;
 
         Parametry.Clear();
-        foreach (var d in definicje)
+
+        // parametr wbudowany (Status) jest zawsze włączony, więc nie ma go na liście zaznaczeń
+        foreach (var d in definicje.Where(d => d.Rola is null))
             Parametry.Add(new ParametrPrzypisanieViewModel(d.Id, d.Etykieta, przypisane.Contains(d.Id)));
     });
 

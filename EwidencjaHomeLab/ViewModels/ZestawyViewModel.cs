@@ -10,6 +10,8 @@ public partial class ZestawyViewModel : EwidencjaHomeLab.ViewModels.ViewModelBas
 {
     private long? _rodzajZestawuId; // wbudowany rodzaj "Zestawy" określa, jakie parametry mają zestawy
     
+    private readonly RejestrZmian _rejestr;
+    
     private readonly InwentarzRepository _repo;
 
     public ObservableCollection<Zestaw> Lista { get; } = new();
@@ -25,7 +27,7 @@ public partial class ZestawyViewModel : EwidencjaHomeLab.ViewModels.ViewModelBas
     public ZestawyViewModel(InwentarzRepository repo)
     {
         _repo = repo;
-        Parametry = new EwidencjaHomeLab.ViewModels.ParametryEditorViewModel(repo, dlaUrzadzenia: false);
+        Parametry = new ParametryEditorViewModel(repo, _rejestr, dlaUrzadzenia: false);
     }
 
     partial void OnWybranyChanged(Zestaw? value)
@@ -88,20 +90,33 @@ public partial class ZestawyViewModel : EwidencjaHomeLab.ViewModels.ViewModelBas
             return;
         }
 
+        var poprzedni = Wybrany; // stan sprzed zapisu; null przy nowym zestawie
+        var zmiany = new List<Zmiana>();
+        if (poprzedni is not null)
+        {
+            if (poprzedni.Nazwa != Nazwa.Trim())
+                zmiany.Add(new Zmiana("Nazwa", poprzedni.Nazwa, Nazwa.Trim()));
+
+            if (Nz(poprzedni.Opis) != Nz(Opis))
+                zmiany.Add(new Zmiana("Opis", Nz(poprzedni.Opis), Nz(Opis)));
+        }
+
         string id;
-        if (Wybrany is null)
+        if (poprzedni is null)
         {
             id = await _repo.DodajZestawAsync(Nazwa.Trim(), Nz(Opis));
         }
         else
         {
-            id = Wybrany.Id;
+            id = poprzedni.Id;
             await _repo.ZapiszZestawAsync(id, Nazwa.Trim(), Nz(Opis));
         }
 
         await OdswiezAsync(id);
         Zmieniono?.Invoke();
-        Status = $"Zapisano {id}.";
+
+        var info = await _rejestr.ZglosAsync(id, "zmiana", zmiany);
+        Status = info ?? $"Zapisano {id}.";
     });
 
     [RelayCommand]

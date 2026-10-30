@@ -11,6 +11,8 @@ public partial class ParametrWartoscViewModel : ObservableObject
     public long ParametrId { get; }
     public string Nazwa { get; }
     public TypParametru Typ { get; }
+    public string? Rola { get; }
+    public WartoscRow Oryginal { get; } // stan z bazy sprzed edycji, do listy zmian
     public IReadOnlyList<OpcjaParametru> Opcje { get; }
     public IReadOnlyList<JednostkaParametru> DostepneJednostki { get; }
 
@@ -36,9 +38,11 @@ public partial class ParametrWartoscViewModel : ObservableObject
     public ParametrWartoscViewModel(
         WartoscRow row, IEnumerable<OpcjaParametru> wszystkieOpcje, IEnumerable<JednostkaParametru> wszystkieJednostki)
     {
+        Oryginal = row;
         ParametrId = row.ParametrId;
         Nazwa = row.Nazwa;
         Typ = row.Typ;
+        Rola = row.Rola;
         Opcje = wszystkieOpcje.Where(o => o.ParametrId == row.ParametrId).ToList();
         DostepneJednostki = wszystkieJednostki.Where(j => j.ParametrId == row.ParametrId).ToList();
 

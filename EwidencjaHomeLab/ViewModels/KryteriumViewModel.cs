@@ -3,7 +3,6 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Models;
-using EwidencjaHomeLab.ViewModels;
 
 namespace EwidencjaHomeLab.ViewModels;
 

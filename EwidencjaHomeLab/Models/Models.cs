@@ -54,13 +54,23 @@ public sealed record Urzadzenie(
 
 public sealed record DefinicjaParametru(long Id, string Nazwa, TypParametru Typ, string? JednostkaDomyslna)
 {
-    public string Etykieta => JednostkaDomyslna is null
-        ? $"{Nazwa} ({Typ})"
-        : $"{Nazwa} [{JednostkaDomyslna}] ({Typ})";
+    /// <summary>Rola parametru wbudowanego ("status"); null dla zwykłych parametrów.</summary>
+    public string? Rola { get; init; }
+
+    public string Etykieta =>
+        (JednostkaDomyslna is null ? $"{Nazwa} ({Typ})" : $"{Nazwa} [{JednostkaDomyslna}] ({Typ})")
+        + (Rola is null ? "" : " · wbudowany");
 }
 
 public sealed record OpcjaParametru(long Id, long ParametrId, string Wartosc)
 {
+    /// <summary>Dla opcji parametru statusu: jaki raport wywołuje zmiana na tę opcję; dla zwykłych opcji null.</summary>
+    public string? TypRaportu { get; init; }
+
+    public string Etykieta => TypRaportu is null
+        ? Wartosc
+        : $"{Wartosc}   →   {TypyRaportu.Nazwa(TypRaportu)}";
+
     public override string ToString() => Wartosc;
 }
 
@@ -87,6 +97,9 @@ public sealed record WartoscRow(
     long ParametrId, string Nazwa, TypParametru Typ,
     string? Tekst, decimal? Liczba, long? Bajty, bool? Bool, DateOnly? Data, long? OpcjaId, long? JednostkaId)
 {
+    /// <summary>Rola definicji (np. "status"); null dla zwykłych parametrów.</summary>
+    public string? Rola { get; init; }
+
     public bool MaWartosc =>
         Tekst is not null || Liczba.HasValue || Bajty.HasValue ||
         Bool.HasValue || Data.HasValue || OpcjaId.HasValue;

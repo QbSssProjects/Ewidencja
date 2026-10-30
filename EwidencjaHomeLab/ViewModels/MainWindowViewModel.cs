@@ -9,7 +9,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private readonly InwentarzRepository _repo;
     private readonly DbSettingsStore _store;
-
+    public RejestrZmian Rejestr { get; }
     public UrzadzeniaViewModel Urzadzenia { get; }
     public ZestawyViewModel Zestawy { get; }
     public RodzajeViewModel Rodzaje { get; }
@@ -34,7 +34,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _repo = repo;
         _store = store;
 
-        Urzadzenia = new UrzadzeniaViewModel(repo);
+        Urzadzenia = new UrzadzeniaViewModel(repo, Rejestr);
         Zestawy = new ZestawyViewModel(repo);
         Rodzaje = new RodzajeViewModel(repo);
         Definicje = new DefinicjeViewModel(repo);

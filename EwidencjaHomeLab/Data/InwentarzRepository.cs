@@ -1,13 +1,10 @@
 using EwidencjaHomeLab.Models;
 using YBNpgsql;
 
+
 namespace EwidencjaHomeLab.Data;
 
-/// <summary>
-/// Warstwa danych: czyste zapytania SQL przez Npgsql.
-/// ID (U/1/26/10/2026 itd.) generuje baza przez DEFAULT generuj_id('U'|'Z'),
-/// więc tutaj tylko pobieramy je z RETURNING id.
-/// </summary>
+/// <summary>Warstwa danych: czyste zapytania SQL przez Npgsql. ID (U/Z/R...) generuje baza przez generuj_id().</summary>
 public sealed partial class InwentarzRepository
 {
     private NpgsqlDataSource? _ds;
@@ -17,7 +14,6 @@ public sealed partial class InwentarzRepository
 
     public bool JestSkonfigurowane => _ds is not null;
 
-    /// <summary>Ustawia (lub podmienia) połączenie. Connection string pochodzi z ustawień użytkownika, nie z kodu.</summary>
     public void Konfiguruj(string connectionString)
     {
         var stary = _ds;
@@ -25,7 +21,6 @@ public sealed partial class InwentarzRepository
         stary?.Dispose();
     }
 
-    /// <summary>Sprawdza, czy z podanym connection stringiem da się połączyć (rzuca wyjątek, jeśli nie).</summary>
     public static async Task TestujPolaczenieAsync(string connectionString)
     {
         await using var zrodlo = NpgsqlDataSource.Create(connectionString);
@@ -83,35 +78,26 @@ public sealed partial class InwentarzRepository
     public Task<int> UsunZestawAsync(string id) => ExecAsync(
         "DELETE FROM zestawy WHERE id = @id", P("id", id));
 
-    // ---------- urządzenia ----------
-    
-    
+    // ---------- usuwanie urządzeń, definicji i opcji ----------
+
     public Task<int> UsunUrzadzenieAsync(string id) => ExecAsync(
         "DELETE FROM urzadzenia WHERE id = @id", P("id", id));
 
-    // ---------- definicje parametrów i opcje ----------
-    
     public Task<int> UsunDefinicjeAsync(long id) => ExecAsync(
         "DELETE FROM definicje_parametrow WHERE id = @id", P("id", id));
 
     public Task<List<OpcjaParametru>> OpcjeAsync() => QueryAsync(
-        "SELECT id, parametr_id, wartosc FROM opcje_parametrow ORDER BY wartosc",
-        r => new OpcjaParametru(r.GetInt64(0), r.GetInt64(1), r.GetString(2)));
+        "SELECT id, parametr_id, wartosc, typ_raportu FROM opcje_parametrow ORDER BY wartosc",
+        r => new OpcjaParametru(r.GetInt64(0), r.GetInt64(1), r.GetString(2)) { TypRaportu = Str(r, 3) });
 
-    public Task<int> DodajOpcjeAsync(long parametrId, string wartosc) => ExecAsync(
-        "INSERT INTO opcje_parametrow (parametr_id, wartosc) VALUES (@p, @w)",
-        P("p", parametrId), P("w", wartosc));
+    public Task<int> DodajOpcjeAsync(long parametrId, string wartosc, string? typRaportu = null) => ExecAsync(
+        "INSERT INTO opcje_parametrow (parametr_id, wartosc, typ_raportu) VALUES (@p, @w, @t)",
+        P("p", parametrId), P("w", wartosc), P("t", typRaportu));
+
+    public Task<int> UstawTypOpcjiAsync(long id, string typRaportu) => ExecAsync(
+        "UPDATE opcje_parametrow SET typ_raportu = @t WHERE id = @id",
+        P("id", id), P("t", typRaportu));
 
     public Task<int> UsunOpcjeAsync(long id) => ExecAsync(
         "DELETE FROM opcje_parametrow WHERE id = @id", P("id", id));
-
-    // ---------- wartości parametrów ----------
-
-    /// <summary>
-    /// Zwraca WSZYSTKIE zdefiniowane parametry; dla tych, które obiekt już ma, są wypełnione wartości.
-    /// Dzięki temu formularz zawsze pokazuje pełną listę pól do uzupełnienia.
-    /// </summary>
-
-    /// <summary>Zapis w jednej transakcji: kasuje stare wartości obiektu i wstawia niepuste.</summary>
-   
 }

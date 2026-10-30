@@ -6,7 +6,7 @@ namespace EwidencjaHomeLab.Data;
 
 public sealed partial class InwentarzRepository
 {
-    // ---------- urządzenia (teraz z rodzajem) ----------
+    // ---------- urządzenia (z rodzajem; status to zwykły parametr) ----------
 
     public Task<List<Urzadzenie>> UrzadzeniaAsync(string? zestawId = null) => QueryAsync(
         """
@@ -52,13 +52,24 @@ public sealed partial class InwentarzRepository
         """,
         r => new RodzajUrzadzenia(r.GetInt64(0), r.GetString(1), r.GetBoolean(2)),
         P("w", zWbudowanymi));
+
+    /// <summary>Id wbudowanego rodzaju "Zestawy" (jego parametry obowiązują w zestawach).</summary>
+    public async Task<long?> RodzajZestawuIdAsync()
+    {
+        var wynik = await QueryAsync(
+            "SELECT id FROM rodzaje_urzadzen WHERE wbudowany LIMIT 1",
+            r => (long?)r.GetInt64(0));
+
+        return wynik.FirstOrDefault();
+    }
+
     public Task<long> DodajRodzajAsync(string nazwa) => ScalarAsync<long>(
         "INSERT INTO rodzaje_urzadzen (nazwa) VALUES (@n) RETURNING id", P("n", nazwa));
 
     public Task<int> ZmienRodzajAsync(long id, string nazwa) => ExecAsync(
         "UPDATE rodzaje_urzadzen SET nazwa = @n WHERE id = @id", P("id", id), P("n", nazwa));
 
-    public Task<int> UsunRodzajAsync(long id) => ExecAsync( // urządzenia zostają, ich rodzaj_id -> NULL
+    public Task<int> UsunRodzajAsync(long id) => ExecAsync(
         "DELETE FROM rodzaje_urzadzen WHERE id = @id", P("id", id));
 
     public async Task<HashSet<long>> ParametryRodzajuAsync(long rodzajId) =>
@@ -101,7 +112,6 @@ public sealed partial class InwentarzRepository
     public Task<int> UsunJednostkeAsync(long id) => ExecAsync(
         "DELETE FROM jednostki WHERE id = @id", P("id", id));
 
-    /// <summary>Jednostki dozwolone dla wszystkich parametrów naraz (domyślna na początku listy).</summary>
     public Task<List<JednostkaParametru>> JednostkiParametrowAsync() => QueryAsync(
         """
         SELECT pj.parametr_id, j.id, j.symbol, j.mnoznik, pj.domyslna
@@ -119,20 +129,9 @@ public sealed partial class InwentarzRepository
         ON CONFLICT DO NOTHING
         """,
         P("p", parametrId), P("j", jednostkaId));
-    
-    /// <summary>Id wbudowanego rodzaju "Zestawy" (jego parametry obowiązują w zestawach).</summary>
-    public async Task<long?> RodzajZestawuIdAsync()
-    {
-        var wynik = await QueryAsync(
-            "SELECT id FROM rodzaje_urzadzen WHERE wbudowany LIMIT 1",
-            r => (long?)r.GetInt64(0));
-
-        return wynik.FirstOrDefault();
-    }
 
     public async Task UsunJednostkeParametruAsync(long parametrId, long jednostkaId)
     {
-        // FK z wartosci_parametrow zablokuje usunięcie jednostki, której ktoś już używa
         await ExecAsync(
             "DELETE FROM parametry_jednostki WHERE parametr_id = @p AND jednostka_id = @j",
             P("p", parametrId), P("j", jednostkaId));
@@ -155,18 +154,22 @@ public sealed partial class InwentarzRepository
         """,
         P("p", parametrId), P("j", jednostkaId));
 
-    // ---------- definicje parametrów (jednostki nie są już kolumną definicji) ----------
+    // ---------- definicje parametrów ----------
 
     public Task<List<DefinicjaParametru>> DefinicjeAsync() => QueryAsync(
         """
         SELECT d.id, d.nazwa, d.typ::text,
                (SELECT j.symbol FROM parametry_jednostki pj
                   JOIN jednostki j ON j.id = pj.jednostka_id
-                 WHERE pj.parametr_id = d.id AND pj.domyslna)
+                 WHERE pj.parametr_id = d.id AND pj.domyslna),
+               d.rola
         FROM definicje_parametrow d
         ORDER BY d.nazwa
         """,
-        r => new DefinicjaParametru(r.GetInt64(0), r.GetString(1), TypParametruExt.FromDb(r.GetString(2)), Str(r, 3)));
+        r => new DefinicjaParametru(r.GetInt64(0), r.GetString(1), TypParametruExt.FromDb(r.GetString(2)), Str(r, 3))
+        {
+            Rola = Str(r, 4)
+        });
 
     public Task<int> DodajDefinicjeAsync(string nazwa, TypParametru typ) => ExecAsync(
         "INSERT INTO definicje_parametrow (nazwa, typ) VALUES (@n, @t::typ_parametru)",
@@ -175,27 +178,32 @@ public sealed partial class InwentarzRepository
     // ---------- wartości parametrów ----------
 
     /// <summary>
-    /// Zwraca parametry do wypełnienia: wszystkie, gdy rodzaj jest nieznany (zestawy, urządzenie bez rodzaju);
-    /// w przeciwnym razie te przypisane do rodzaju oraz każdy, który obiekt już ma wypełniony.
+    /// Parametry do wypełnienia: wszystkie, gdy rodzaj jest nieznany (zestawy bez rodzaju, urządzenie bez rodzaju);
+    /// inaczej te przypisane do rodzaju, każdy już wypełniony i zawsze parametr z rolą (Status), na górze listy.
     /// </summary>
     public Task<List<WartoscRow>> WartosciAsync(string obiektId, bool urzadzenie, long? rodzajId = null)
     {
         var kolumna = urzadzenie ? "urzadzenie_id" : "zestaw_id";
         var sql = $"""
             SELECT d.id, d.nazwa, d.typ::text,
-                   w.w_tekst, w.w_liczba, w.w_bajty, w.w_bool, w.w_data, w.w_opcja_id, w.w_jednostka_id
+                   w.w_tekst, w.w_liczba, w.w_bajty, w.w_bool, w.w_data, w.w_opcja_id, w.w_jednostka_id,
+                   d.rola
             FROM definicje_parametrow d
             LEFT JOIN wartosci_parametrow w ON w.parametr_id = d.id AND w.{kolumna} = @id
             WHERE @rodzaj::bigint IS NULL
                OR w.id IS NOT NULL
+               OR d.rola IS NOT NULL
                OR EXISTS (SELECT 1 FROM rodzaje_parametry rp WHERE rp.rodzaj_id = @rodzaj AND rp.parametr_id = d.id)
-            ORDER BY d.nazwa
+            ORDER BY (d.rola IS NULL), d.nazwa
             """;
 
         return QueryAsync(sql, r => new WartoscRow(
             r.GetInt64(0), r.GetString(1), TypParametruExt.FromDb(r.GetString(2)),
             Str(r, 3), Val<decimal>(r, 4), Val<long>(r, 5), Val<bool>(r, 6), Val<DateOnly>(r, 7),
-            Val<long>(r, 8), Val<long>(r, 9)),
+            Val<long>(r, 8), Val<long>(r, 9))
+        {
+            Rola = Str(r, 10)
+        },
             P("id", obiektId), P("rodzaj", rodzajId));
     }
 

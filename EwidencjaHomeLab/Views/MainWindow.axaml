@@ -278,15 +278,31 @@
           <Button Content="Dodaj parametr" Command="{Binding DodajCommand}" />
         </StackPanel>
 
-        <!-- Opcje listy rozwijanej (typ "Wybor") -->
+        <!-- Opcje listy rozwijanej (typ "Wybor"); dla parametru Status także typ raportu -->
         <Border IsVisible="{Binding OpcjeWidoczne}" BorderThickness="0,1,0,0" BorderBrush="Gray" Padding="0,10,0,0">
           <StackPanel Spacing="6">
             <TextBlock Text="Opcje listy rozwijanej" FontWeight="SemiBold" />
-            <ListBox ItemsSource="{Binding Opcje}" SelectedItem="{Binding WybranaOpcja}" MaxHeight="200" />
+
+            <ListBox ItemsSource="{Binding Opcje}" SelectedItem="{Binding WybranaOpcja}" MaxHeight="200">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="m:OpcjaParametru">
+                  <TextBlock Text="{Binding Etykieta}" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
               <TextBox Text="{Binding NowaOpcja}" Watermark="Nowa opcja, np. SSD" />
               <Button Grid.Column="1" Content="Dodaj" Command="{Binding DodajOpcjeCommand}" />
               <Button Grid.Column="2" Content="Usuń zaznaczoną" Command="{Binding UsunOpcjeCommand}" />
+            </Grid>
+
+            <!-- tylko dla parametru Status: jaki raport wywołuje zmiana na daną opcję -->
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsVisible="{Binding TypRaportuWidoczny}">
+              <TextBlock Text="Raport przy zmianie na opcję:" VerticalAlignment="Center" />
+              <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding TypyRaportuStatusu}" SelectedItem="{Binding TypRaportuOpcji}" />
+              <Button Grid.Column="2" Content="Ustaw dla zaznaczonej" Command="{Binding UstawTypOpcjiCommand}" />
             </Grid>
           </StackPanel>
         </Border>

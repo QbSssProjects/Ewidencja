@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
+using EwidencjaHomeLab.Models;
+using EwidencjaHomeLab.ViewModels;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -8,16 +10,20 @@ namespace EwidencjaHomeLab.ViewModels;
 public partial class ParametryEditorViewModel : ViewModelBase
 {
     private readonly InwentarzRepository _repo;
+    private readonly RejestrZmian _rejestr;
     private readonly bool _dlaUrzadzenia;
     private string? _obiektId;
     private long? _rodzajId;
     private int _wersja;
+    private List<OpcjaParametru> _opcje = new();
+    private List<JednostkaParametru> _jednostki = new();
 
     public ObservableCollection<ParametrWartoscViewModel> Pola { get; } = new();
 
-    public ParametryEditorViewModel(InwentarzRepository repo, bool dlaUrzadzenia)
+    public ParametryEditorViewModel(InwentarzRepository repo, RejestrZmian rejestr, bool dlaUrzadzenia)
     {
         _repo = repo;
+        _rejestr = rejestr;
         _dlaUrzadzenia = dlaUrzadzenia;
     }
 
@@ -42,22 +48,52 @@ public partial class ParametryEditorViewModel : ViewModelBase
 
             if (wersja != _wersja) return; // w międzyczasie wystartowało nowsze wczytanie
 
+            _opcje = opcje;
+            _jednostki = jednostki;
+
             foreach (var w in wiersze)
                 Pola.Add(new ParametrWartoscViewModel(w, opcje, jednostki));
         });
     }
 
     [RelayCommand]
-    private Task Zapisz()
+    private Task Zapisz() => RunAsync(async () =>
     {
         if (_obiektId is null)
         {
             Status = "Najpierw zapisz obiekt, potem uzupełnij parametry.";
-            return Task.CompletedTask;
+            return;
         }
 
         var id = _obiektId;
         var wiersze = Pola.Select(p => p.ToRow()).ToList();
-        return RunAsync(() => _repo.ZapiszWartosciAsync(id, _dlaUrzadzenia, wiersze), "Parametry zapisane.");
-    }
+
+        // różnica między stanem z bazy a tym, co wpisano (lista zmian raportu)
+        var zmiany = new List<Zmiana>();
+        foreach (var p in Pola)
+        {
+            var stara = Formatowanie.Wartosc(p.Oryginal, _opcje, _jednostki);
+            var nowa = Formatowanie.Wartosc(p.ToRow(), _opcje, _jednostki);
+
+            if (stara != nowa)
+                zmiany.Add(new Zmiana(p.Nazwa, stara == "—" ? null : stara, nowa == "—" ? null : nowa));
+        }
+
+        // typ raportu: jeśli zmienił się Status, decyduje typ przypisany nowej opcji (naprawa, scrap...),
+        // w przeciwnym razie to zwykła zmiana danych
+        var typ = "zmiana";
+        var statusPole = Pola.FirstOrDefault(p => p.Rola == "status");
+        if (statusPole is not null)
+        {
+            var nowaOpcjaId = statusPole.ToRow().OpcjaId;
+            if (nowaOpcjaId != statusPole.Oryginal.OpcjaId)
+                typ = _opcje.FirstOrDefault(o => o.Id == nowaOpcjaId)?.TypRaportu ?? "status";
+        }
+
+        await _repo.ZapiszWartosciAsync(id, _dlaUrzadzenia, wiersze);
+        await WczytajAsync(id, _rodzajId); // stan z bazy do kolejnych porównań
+
+        var info = await _rejestr.ZglosAsync(id, typ, zmiany);
+        Status = info ?? "Parametry zapisane.";
+    });
 }
