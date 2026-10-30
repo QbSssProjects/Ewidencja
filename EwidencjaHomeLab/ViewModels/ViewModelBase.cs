@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using YBNpgsql;
 
@@ -21,8 +22,25 @@ public abstract partial class ViewModelBase : ObservableObject
         }
         catch (Exception ex)
         {
-            Status = $"Błąd: {ex.Message}";
+            Debug.WriteLine(ex); // pełny stos w oknie Debug/Output IDE
+            Status = $"Błąd: {ex.Message} ({Lokalizacja(ex)})";
         }
+    }
+
+    /// <summary>Typ wyjątku i pierwsze miejsce w naszym kodzie (plik:linia, gdy są symbole debugowania).</summary>
+    private static string Lokalizacja(Exception ex)
+    {
+        var ramki = new StackTrace(ex, fNeedFileInfo: true).GetFrames() ?? Array.Empty<StackFrame>();
+
+        var ramka = ramki.FirstOrDefault(f =>
+            f.GetMethod()?.DeclaringType?.Namespace?.StartsWith("EwidencjaHomelab") == true);
+
+        var plik = ramka?.GetFileName();
+        if (ramka is not null && plik is not null)
+            return $"{ex.GetType().Name} w {Path.GetFileName(plik)}:{ramka.GetFileLineNumber()}";
+
+        var typ = ramka?.GetMethod()?.DeclaringType?.Name;
+        return typ is null ? ex.GetType().Name : $"{ex.GetType().Name} w {typ}";
     }
 
     /// <summary>Pusty/biały tekst -> null (do kolumn opcjonalnych).</summary>

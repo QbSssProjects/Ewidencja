@@ -6,7 +6,7 @@ using ZXing;
 
 namespace EwidencjaHomeLab.Pdf;
 
-public static class KartaPdf
+public static partial class KartaPdf
 {
     static KartaPdf() => QuestPDF.Settings.License = LicenseType.Community;
 

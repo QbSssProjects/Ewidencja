@@ -9,18 +9,20 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private readonly InwentarzRepository _repo;
     private readonly DbSettingsStore _store;
+
     public RejestrZmian Rejestr { get; }
     public UrzadzeniaViewModel Urzadzenia { get; }
     public ZestawyViewModel Zestawy { get; }
     public RodzajeViewModel Rodzaje { get; }
     public DefinicjeViewModel Definicje { get; }
     public JednostkiViewModel Jednostki { get; }
+    public RaportyViewModel Raporty { get; }
     public SzybkieWyszukiwanieViewModel Szybkie { get; }
     public WyszukiwanieViewModel Wyszukiwanie { get; }
 
     public DbSettings Ustawienia { get; private set; } = new();
 
-    /// <summary>Indeks aktywnej zakładki: 0 = urządzenia, 1 = zestawy (dalej rodzaje, definicje, jednostki).</summary>
+    /// <summary>Indeks aktywnej zakładki: 0 = urządzenia, 1 = zestawy (dalej rodzaje, definicje, jednostki, raporty).</summary>
     [ObservableProperty] private int _aktywnaZakladka;
 
     /// <summary>true, gdy udało się nawiązać połączenie z bazą.</summary>
@@ -34,13 +36,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _repo = repo;
         _store = store;
 
+        Rejestr = new RejestrZmian(repo);
         Urzadzenia = new UrzadzeniaViewModel(repo, Rejestr);
-        Zestawy = new ZestawyViewModel(repo);
+        Zestawy = new ZestawyViewModel(repo, Rejestr);
         Rodzaje = new RodzajeViewModel(repo);
         Definicje = new DefinicjeViewModel(repo);
         Jednostki = new JednostkiViewModel(repo);
+        Raporty = new RaportyViewModel(repo);
         Szybkie = new SzybkieWyszukiwanieViewModel(repo);
         Wyszukiwanie = new WyszukiwanieViewModel(repo);
+
+        // Zmieniła się lista raportów (nowy szkic, dopisane zmiany) -> panel raportów.
+        Rejestr.ZmienionoRaporty += () => _ = Raporty.OdswiezAsync();
 
         // Wybór wyniku w szybkim wyszukiwaniu -> przejście do pozycji w odpowiedniej zakładce.
         Szybkie.Wybrano += wynik => _ = PokazAsync(wynik);
@@ -56,7 +63,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         // Zmiana katalogu jednostek -> lista do wyboru w definicjach.
         Jednostki.Zmieniono += () => _ = Definicje.OdswiezKatalogAsync();
 
-        // Zmiana rodzajów -> lista rodzajów w formularzu urządzenia i jego parametry.
+        // Zmiana rodzajów -> lista rodzajów w urządzeniach, a parametry zestawów (rodzaj "Zestawy") w formularzu zestawu.
         Rodzaje.Zmieniono += () =>
         {
             _ = Urzadzenia.OdswiezAsync(Urzadzenia.Wybrane?.Id);
@@ -70,7 +77,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         Urzadzenia.Zmieniono += () => _ = Zestawy.OdswiezCzlonkowAsync();
 
         Inicjalizacja = InicjalizujAsync();
+        _ = PetlaSprzataniaAsync();
     }
+
+    /// <summary>Edytor raportu o podanym id (szkic) dla okna raportu.</summary>
+    public RaportEdycjaViewModel NowyEdytorRaportu(long raportId) => new(_repo, raportId);
 
     /// <summary>Przełącza zakładkę i zaznacza znalezioną pozycję.</summary>
     public Task PokazAsync(WynikWyszukiwania wynik) => RunAsync(async () =>
@@ -86,7 +97,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             await Zestawy.OdswiezAsync(wynik.Id);
         }
     });
-    
+
     /// <summary>Zbiera dane do PDF-a (zapytania do bazy); sam plik tworzy okno, bo potrzebuje okna zapisu.</summary>
     public async Task<KartaDane?> PrzygotujKarteAsync(string id, bool urzadzenie, bool szczegoly = false)
     {
@@ -101,6 +112,27 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         return wynik;
     }
+
+    /// <summary>Zapas dla pg_cron: wywołuje tę samą funkcję bazy, więc podwójne sprzątanie nic nie psuje.</summary>
+    private async Task SprzatajRaportyAsync()
+    {
+        try
+        {
+            await _repo.UsunWygasleRaportyAsync();
+        }
+        catch
+        {
+            // brak połączenia albo brak funkcji w bazie: sprzątanie to dodatek, nie blokujemy pracy
+        }
+    }
+
+    private async Task PetlaSprzataniaAsync()
+    {
+        using var zegar = new PeriodicTimer(TimeSpan.FromHours(6));
+        while (await zegar.WaitForNextTickAsync())
+            await SprzatajRaportyAsync();
+    }
+
     private async Task InicjalizujAsync()
     {
         Ustawienia = _store.Load();
@@ -130,11 +162,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         await InwentarzRepository.TestujPolaczenieAsync(connectionString); // wyjątek trafi do statusu
         _repo.Konfiguruj(connectionString);
 
+        await SprzatajRaportyAsync();
+
         await Definicje.OdswiezAsync();
         await Jednostki.OdswiezAsync();
         await Rodzaje.OdswiezAsync();
         await Zestawy.OdswiezAsync();
         await Urzadzenia.OdswiezAsync();
+        await Raporty.OdswiezAsync();
 
         Status = $"Połączono: {ustawienia.Opis}";
     });

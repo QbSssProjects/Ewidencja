@@ -1,0 +1,58 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:EwidencjaHomeLab.ViewModels"
+        x:Class="EwidencjaHomeLab.Views.RaportWindow"
+        x:DataType="vm:RaportEdycjaViewModel"
+        Title="Raport" Width="760" Height="780" WindowStartupLocation="CenterOwner">
+
+  <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+
+    <TextBlock Text="{Binding Naglowek}" FontSize="18" FontWeight="Bold" />
+
+    <Grid Grid.Row="1" ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+          RowSpacing="8" ColumnSpacing="8" IsEnabled="{Binding Wolny}">
+
+      <TextBlock Text="Typ raportu" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                ItemsSource="{Binding Typy}" SelectedItem="{Binding Typ}" />
+
+      <TextBlock Grid.Row="1" Text="Tytuł" VerticalAlignment="Center" />
+      <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Tytul}" />
+
+      <TextBlock Grid.Row="2" Text="Opis czynności" VerticalAlignment="Top" />
+      <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Opis}"
+               AcceptsReturn="True" TextWrapping="Wrap" Height="110"
+               Watermark="Co zrobiono, dlaczego, jaka była przyczyna, jaki efekt…" />
+
+      <TextBlock Grid.Row="3" Text="Wykonawca" VerticalAlignment="Center" />
+      <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Wykonawca}" />
+
+      <TextBlock Grid.Row="4" Text="Uwagi" VerticalAlignment="Top" />
+      <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Uwagi}"
+               AcceptsReturn="True" TextWrapping="Wrap" Height="70" />
+    </Grid>
+
+    <DockPanel Grid.Row="2">
+      <TextBlock DockPanel.Dock="Top" Text="Lista zmian" FontWeight="SemiBold" Margin="0,0,0,4" />
+      <Border BorderThickness="1" BorderBrush="Gray" CornerRadius="4" Padding="8">
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Linie}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ZmianaLinia">
+                <TextBlock Text="{Binding Tekst}" Foreground="{Binding Kolor}" TextWrapping="Wrap" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Border>
+    </DockPanel>
+
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+      <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextWrapping="Wrap" />
+      <Button Grid.Column="1" Content="Odrzuć" Command="{Binding OdrzucCommand}" IsEnabled="{Binding Wolny}" />
+      <Button Grid.Column="2" Content="Przełóż na później" Command="{Binding PrzelozCommand}" IsEnabled="{Binding Wolny}" />
+      <Button Grid.Column="3" Content="Generuj raport (PDF)" IsDefault="True"
+              Command="{Binding GenerujCommand}" IsEnabled="{Binding Wolny}" />
+    </Grid>
+  </Grid>
+</Window>

@@ -6,17 +6,15 @@ using EwidencjaHomeLab.Models;
 
 namespace EwidencjaHomeLab.ViewModels;
 
-public partial class ZestawyViewModel : EwidencjaHomeLab.ViewModels.ViewModelBase
+public partial class ZestawyViewModel : ViewModelBase
 {
-    private long? _rodzajZestawuId; // wbudowany rodzaj "Zestawy" określa, jakie parametry mają zestawy
-    
-    private readonly RejestrZmian _rejestr;
-    
     private readonly InwentarzRepository _repo;
+    private readonly RejestrZmian _rejestr;
+    private long? _rodzajZestawuId; // wbudowany rodzaj "Zestawy" określa, jakie parametry mają zestawy
 
     public ObservableCollection<Zestaw> Lista { get; } = new();
     public ObservableCollection<Urzadzenie> Czlonkowie { get; } = new();
-    public EwidencjaHomeLab.ViewModels.ParametryEditorViewModel Parametry { get; }
+    public ParametryEditorViewModel Parametry { get; }
 
     public event Action? Zmieniono;
 
@@ -24,10 +22,11 @@ public partial class ZestawyViewModel : EwidencjaHomeLab.ViewModels.ViewModelBas
     [ObservableProperty] private string _nazwa = "";
     [ObservableProperty] private string _opis = "";
 
-    public ZestawyViewModel(InwentarzRepository repo)
+    public ZestawyViewModel(InwentarzRepository repo, RejestrZmian rejestr)
     {
         _repo = repo;
-        Parametry = new ParametryEditorViewModel(repo, _rejestr, dlaUrzadzenia: false);
+        _rejestr = rejestr;
+        Parametry = new ParametryEditorViewModel(repo, rejestr, dlaUrzadzenia: false);
     }
 
     partial void OnWybranyChanged(Zestaw? value)

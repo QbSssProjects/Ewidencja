@@ -1,20 +1,26 @@
+using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using EwidencjaHomeLab.Models;
-using EwidencjaHomeLab.ViewModels;
-using System.Diagnostics;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using EwidencjaHomeLab.Models;
 using EwidencjaHomeLab.Pdf;
+using EwidencjaHomeLab.ViewModels;
 using QuestPDF.Fluent;
 
 namespace EwidencjaHomeLab.Views;
 
 public partial class MainWindow : Window
 {
+    private MainWindowViewModel? _podpiety;
+
     public MainWindow()
     {
         InitializeComponent();
+
+        // Kontekst danych ustawia się dopiero po konstruktorze, więc na niego czekamy.
+        DataContextChanged += (_, _) => PodepnijRejestr();
 
         // Po otwarciu okna: jeśli nie udało się połączyć automatycznie
         // (brak ustawień, hasło niezapamiętane albo błąd połączenia), od razu pokazujemy ustawienia.
@@ -45,6 +51,96 @@ public partial class MainWindow : Window
             }
         };
     }
+
+    // ---------- raporty: okno po zapisie zmian ----------
+
+    private void PodepnijRejestr()
+    {
+        if (_podpiety is not null)
+            _podpiety.Rejestr.PotrzebnyRaport -= NaPotrzebnyRaport;
+
+        _podpiety = DataContext as MainWindowViewModel;
+
+        if (_podpiety is not null)
+            _podpiety.Rejestr.PotrzebnyRaport += NaPotrzebnyRaport;
+    }
+
+    private void NaPotrzebnyRaport(long raportId) =>
+        _ = Dispatcher.UIThread.InvokeAsync(() => PokazRaportAsync(raportId));
+
+    /// <summary>Okno raportu dla szkicu; po wygenerowaniu od razu proponuje zapis PDF-a na dysk.</summary>
+    private async Task PokazRaportAsync(long raportId)
+    {
+        if (DataContext is not MainWindowViewModel main) return;
+
+        try
+        {
+            var vm = main.NowyEdytorRaportu(raportId);
+            await vm.WczytajAsync();
+
+            var okno = new RaportWindow(vm);
+            var wynik = await okno.ShowDialog<RaportWynik>(this);
+
+            await main.Raporty.OdswiezAsync();
+
+            if (wynik == RaportWynik.Wygenerowano)
+                await PobierzRaportAsync(raportId);
+        }
+        catch (Exception ex)
+        {
+            // bez tego błąd w oknie raportu znikałby bez śladu
+            Debug.WriteLine(ex);
+            main.Status = $"Nie udało się otworzyć okna raportu: {ex.GetType().Name}: {ex.Message}";
+        }
+    }
+
+    private async void UzupelnijRaport(object? sender, RoutedEventArgs e)
+    {
+        if ((DataContext as MainWindowViewModel)?.Raporty.WybranySzkic?.Id is { } id)
+            await PokazRaportAsync(id);
+    }
+
+    private async void PobierzRaport(object? sender, RoutedEventArgs e)
+    {
+        if ((DataContext as MainWindowViewModel)?.Raporty.WybranyGotowy?.Id is { } id)
+            await PobierzRaportAsync(id);
+    }
+
+    /// <summary>Zapisuje PDF raportu z bazy (dostępny do 30 dni od wygenerowania).</summary>
+    private async Task PobierzRaportAsync(long raportId)
+    {
+        if (DataContext is not MainWindowViewModel main) return;
+
+        var raport = await main.Raporty.PobierzPdfAsync(raportId);
+        if (raport is not { } r) return; // powód (np. wygasł) jest w statusie panelu
+
+        var plik = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Zapisz raport PDF",
+            SuggestedFileName = r.Numer.Replace('/', '-') + ".pdf",
+            DefaultExtension = "pdf",
+            FileTypeChoices = new[] { FilePickerFileTypes.Pdf }
+        });
+        if (plik is null) return;
+
+        try
+        {
+            await using (var strumien = await plik.OpenWriteAsync())
+            {
+                if (strumien.CanSeek) strumien.SetLength(0);
+                await strumien.WriteAsync(r.Pdf);
+            }
+
+            main.Status = $"Zapisano PDF: {plik.Name}";
+            OtworzPlik(plik);
+        }
+        catch (Exception ex)
+        {
+            main.Status = $"Błąd zapisu PDF: {ex.Message}";
+        }
+    }
+
+    // ---------- menu, ustawienia, wyszukiwanie ----------
 
     private async void OtworzUstawienia(object? sender, RoutedEventArgs e) => await PokazUstawieniaAsync();
 
@@ -92,8 +188,9 @@ public partial class MainWindow : Window
         if (wynik is not null)
             await main.PokazAsync(wynik);
     }
-    
-    
+
+    // ---------- PDF kart urządzenia i zestawu ----------
+
     private async void PdfUrzadzenia(object? sender, RoutedEventArgs e) =>
         await ZapiszPdfAsync((DataContext as MainWindowViewModel)?.Urzadzenia.Wybrane?.Id, urzadzenie: true);
 
@@ -109,6 +206,7 @@ public partial class MainWindow : Window
             var okno = new PytanieWindow(
                 "Raport PDF zestawu",
                 "Czy dodać szczegółowe informacje o komponentach? Każdy komponent trafi na osobną stronę, z własnym numerem i kodem kreskowym.");
+
             var odpowiedz = await okno.ShowDialog<bool?>(this);
             if (odpowiedz is null) return; // Anuluj albo zamknięcie okna
 
@@ -117,6 +215,7 @@ public partial class MainWindow : Window
 
         await ZapiszPdfAsync(main.Zestawy.Wybrany?.Id, urzadzenie: false, szczegoly);
     }
+
     private async Task ZapiszPdfAsync(string? id, bool urzadzenie, bool szczegoly = false)
     {
         if (DataContext is not MainWindowViewModel main) return;
@@ -148,18 +247,25 @@ public partial class MainWindow : Window
             }
 
             main.Status = $"Zapisano PDF: {plik.Name}";
-
-            if (plik.TryGetLocalPath() is { } sciezka)
-            {
-                try { Process.Start(new ProcessStartInfo(sciezka) { UseShellExecute = true }); }
-                catch { /* brak domyślnej przeglądarki PDF, plik i tak jest zapisany */ }
-            }
+            OtworzPlik(plik);
         }
         catch (Exception ex)
         {
             main.Status = $"Błąd generowania PDF: {ex.Message}";
         }
     }
-    
-    
+
+    private static void OtworzPlik(IStorageFile plik)
+    {
+        if (plik.TryGetLocalPath() is not { } sciezka) return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(sciezka) { UseShellExecute = true });
+        }
+        catch
+        {
+            // brak domyślnej przeglądarki PDF, plik i tak jest zapisany
+        }
+    }
 }
