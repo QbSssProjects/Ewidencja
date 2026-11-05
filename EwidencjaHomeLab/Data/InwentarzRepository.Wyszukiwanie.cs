@@ -5,17 +5,31 @@ using YBNpgsql;
 
 namespace EwidencjaHomeLab.Data;
 
+/// <summary>Operacje repozytorium wyszukiwania szybkiego, zaawansowanego i zapisanego.</summary>
 public sealed partial class InwentarzRepository
 {
+    /// <summary>Jednostki pojemności rozpoznawane przez wyszukiwanie zaawansowane.</summary>
     private static readonly string[] Jednostki = { "B", "KB", "MB", "GB", "TB" };
 
-    /// <summary>Zamienia tekst użytkownika na wzorzec LIKE z zescape'owanymi znakami % i _.</summary>
+    /// <summary>Buduje wzorzec wyszukiwania LIKE i ucieka znaki będące symbolami wieloznacznymi.</summary>
+    /// <param name="s">Tekst użytkownika traktowany dosłownie.</param>
+    /// <returns>Wzorzec dopasowania zawierający tekst otoczony znakami procentu.</returns>
     private static string Like(string s) =>
         "%" + s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
 
+    /// <summary>Mapuje bieżący wiersz wyniku wyszukiwania na model <see cref="WynikWyszukiwania"/>.</summary>
+    /// <param name="r">Czytnik ustawiony na wierszu w układzie: ID, typ, nazwa, dopasowanie.</param>
+    /// <returns>Zmapowany wynik wyszukiwania.</returns>
     private static WynikWyszukiwania MapWynik(NpgsqlDataReader r) =>
         new(r.GetString(0), r.GetString(1), r.GetString(2), Str(r, 3));
 
+    /// <summary>Wykonuje zapytanie z obsługą anulowania i mapuje jego wiersze do listy.</summary>
+    /// <typeparam name="T">Typ elementów wyniku.</typeparam>
+    /// <param name="sql">Treść zapytania SQL.</param>
+    /// <param name="map">Funkcja mapująca wiersz wyniku.</param>
+    /// <param name="ps">Parametry zapytania.</param>
+    /// <param name="ct">Token anulowania przekazywany do operacji bazy.</param>
+    /// <returns>Lista zmapowanych wierszy.</returns>
     private async Task<List<T>> QueryCtAsync<T>(
         string sql, Func<NpgsqlDataReader, T> map, IEnumerable<NpgsqlParameter> ps, CancellationToken ct)
     {
@@ -29,6 +43,15 @@ public sealed partial class InwentarzRepository
 
     // ---------- szybkie wyszukiwanie (jedno pole tekstowe) ----------
 
+    /// <summary>
+    /// Wykonuje szybkie wyszukiwanie urządzeń i zestawów po identyfikatorze, nazwie, danych
+    /// podstawowych oraz wyświetlanych wartościach parametrów. Wyniki są sortowane według trafności
+    /// i nazwy, a liczba zwracanych pozycji jest ograniczona do 50.
+    /// </summary>
+    /// <param name="tekst">Fraza wyszukiwania; białe znaki na początku i końcu są usuwane.</param>
+    /// <param name="ct">Token anulowania wyszukiwania.</param>
+    /// <returns>Wyniki dopasowane do frazy.</returns>
+    /// <example><code>var wyniki = await repo.SzukajSzybkoAsync("serwer", cancellationToken);</code></example>
     public Task<List<WynikWyszukiwania>> SzukajSzybkoAsync(string tekst, CancellationToken ct)
     {
         tekst = tekst.Trim();
@@ -85,6 +108,14 @@ public sealed partial class InwentarzRepository
 
     // ---------- wyszukiwanie zaawansowane ----------
 
+    /// <summary>
+    /// Wykonuje wyszukiwanie na podstawie definicji kryteriów. Zakres określa, czy przeszukiwane
+    /// są urządzenia, zestawy, czy oba typy; warunki są łączone zgodnie z ustawieniem definicji.
+    /// </summary>
+    /// <param name="def">Zakres, sposób łączenia oraz kryteria wyszukiwania.</param>
+    /// <param name="ct">Token anulowania wyszukiwania.</param>
+    /// <returns>Wyniki uporządkowane według nazwy i identyfikatora; maksymalnie 500 pozycji.</returns>
+    /// <example><code>var wyniki = await repo.SzukajAsync(definicja, cancellationToken);</code></example>
     public Task<List<WynikWyszukiwania>> SzukajAsync(DefinicjaWyszukiwania def, CancellationToken ct)
     {
         var ps = new List<NpgsqlParameter>();
@@ -99,6 +130,13 @@ public sealed partial class InwentarzRepository
         return QueryCtAsync(sql, MapWynik, ps, ct);
     }
 
+    /// <summary>Buduje zapytanie dla jednej tabeli obiektów na podstawie kryteriów definicji.</summary>
+    /// <param name="def">Definicja wyszukiwania z kryteriami.</param>
+    /// <param name="tabela">Tabela obiektów: urządzenia albo zestawy.</param>
+    /// <param name="a">Alias tabeli w generowanym SQL.</param>
+    /// <param name="kolumnaWartosci">Kolumna łącząca wartości parametrów z obiektem.</param>
+    /// <param name="ps">Lista parametrów SQL, do której dodawane są wartości kryteriów.</param>
+    /// <returns>Fragment SELECT z warunkami dopasowania.</returns>
     private static string Zapytanie(
         DefinicjaWyszukiwania def, string tabela, string a, string kolumnaWartosci, List<NpgsqlParameter> ps)
     {
@@ -111,9 +149,17 @@ public sealed partial class InwentarzRepository
     }
 
     /// <summary>
-    /// Buduje fragment WHERE dla jednego kryterium. Nazwy kolumn i operatory pochodzą wyłącznie
-    /// z list dozwolonych poniżej, a wartości użytkownika zawsze trafiają jako parametry SQL.
+    /// Buduje fragment WHERE dla jednego kryterium. Nazwy kolumn i operatory wybierane są z
+    /// zamkniętego zestawu obsługiwanych wartości, a dane kryterium przekazywane są jako parametry SQL.
+    /// Obsługuje pola tekstowe oraz typowane wartości parametrów (tekst, liczba, pojemność,
+    /// opcja, wartość logiczna i data).
     /// </summary>
+    /// <param name="k">Kryterium, które należy zamienić na warunek.</param>
+    /// <param name="a">Alias tabeli głównego obiektu.</param>
+    /// <param name="tabela">Nazwa tabeli obiektu, dla którego budowany jest warunek.</param>
+    /// <param name="kolWart">Kolumna wiążąca wiersz parametru z obiektem.</param>
+    /// <param name="ps">Lista parametrów SQL, uzupełniana o wartości kryterium.</param>
+    /// <returns>Warunek SQL; <c>FALSE</c>, jeśli kryterium nie może być zastosowane do obiektu.</returns>
     private static string Warunek(Kryterium k, string a, string tabela, string kolWart, List<NpgsqlParameter> ps)
     {
         string Param(object wartosc)
@@ -187,6 +233,10 @@ public sealed partial class InwentarzRepository
                $"WHERE w.{kolWart} = {a}.id AND w.parametr_id = {Param(pid)} AND {cond})";
     }
 
+    /// <summary>Wybiera nazwę kolumny dla obsługiwanego pola i rodzaju tabeli.</summary>
+    /// <param name="pole">Pole wskazane w kryterium wyszukiwania.</param>
+    /// <param name="tabela">Tabela obiektu, dla której szukana jest kolumna.</param>
+    /// <returns>Nazwa kolumny albo <see langword="null"/>, jeśli pole nie występuje w danej tabeli.</returns>
     private static string? Kolumna(PoleWyszukiwania pole, string tabela) => (pole, tabela) switch
     {
         (PoleWyszukiwania.Id, _) => "id",
@@ -198,6 +248,9 @@ public sealed partial class InwentarzRepository
         _ => null
     };
 
+    /// <summary>Mapuje operator porównania kryterium na dozwolony operator SQL.</summary>
+    /// <param name="o">Operator wybrany w definicji wyszukiwania.</param>
+    /// <returns>Operator SQL.</returns>
     private static string Op(OperatorWyszukiwania o) => o switch
     {
         OperatorWyszukiwania.Wieksze => ">",
@@ -209,10 +262,17 @@ public sealed partial class InwentarzRepository
 
     // ---------- zapisane wyszukiwania ----------
 
+    /// <summary>Pobiera zapisane definicje wyszukiwania.</summary>
+    /// <returns>Zapisane wyszukiwania uporządkowane według nazwy.</returns>
     public Task<List<ZapisaneWyszukiwanie>> ZapisaneAsync() => QueryAsync(
         "SELECT id, nazwa, definicja::text FROM zapisane_wyszukiwania ORDER BY nazwa",
         r => new ZapisaneWyszukiwanie(r.GetInt64(0), r.GetString(1), r.GetString(2)));
 
+    /// <summary>Dodaje definicję wyszukiwania lub zastępuje definicję o tej samej nazwie.</summary>
+    /// <param name="nazwa">Nazwa zapisanego wyszukiwania; stanowi klucz konfliktu.</param>
+    /// <param name="json">Serializowana definicja kryteriów, zapisywana jako JSONB.</param>
+    /// <returns>Liczba wierszy wstawionych lub zmienionych.</returns>
+    /// <example><code>await repo.ZapiszWyszukiwanieAsync("Nowe urządzenia", json);</code></example>
     public Task<int> ZapiszWyszukiwanieAsync(string nazwa, string json) => ExecAsync(
         """
         INSERT INTO zapisane_wyszukiwania (nazwa, definicja) VALUES (@n, @d::jsonb)
@@ -220,6 +280,9 @@ public sealed partial class InwentarzRepository
         """,
         P("n", nazwa), P("d", json));
 
+    /// <summary>Usuwa zapisane wyszukiwanie o podanym identyfikatorze.</summary>
+    /// <param name="id">Identyfikator definicji wyszukiwania.</param>
+    /// <returns>Liczba usuniętych wierszy.</returns>
     public Task<int> UsunWyszukiwanieAsync(long id) => ExecAsync(
         "DELETE FROM zapisane_wyszukiwania WHERE id = @id", P("id", id));
 }

@@ -1,7 +1,6 @@
 using EwidencjaHomeLab.Models;
 using YBNpgsql;
 
-
 namespace EwidencjaHomeLab.Data;
 
 public sealed partial class InwentarzRepository
@@ -162,18 +161,37 @@ public sealed partial class InwentarzRepository
                (SELECT j.symbol FROM parametry_jednostki pj
                   JOIN jednostki j ON j.id = pj.jednostka_id
                  WHERE pj.parametr_id = d.id AND pj.domyslna),
-               d.rola
+               d.rola, d.wielokrotny
         FROM definicje_parametrow d
         ORDER BY d.nazwa
         """,
         r => new DefinicjaParametru(r.GetInt64(0), r.GetString(1), TypParametruExt.FromDb(r.GetString(2)), Str(r, 3))
         {
-            Rola = Str(r, 4)
+            Rola = Str(r, 4),
+            Wielokrotny = r.GetBoolean(5)
         });
 
-    public Task<int> DodajDefinicjeAsync(string nazwa, TypParametru typ) => ExecAsync(
-        "INSERT INTO definicje_parametrow (nazwa, typ) VALUES (@n, @t::typ_parametru)",
-        P("n", nazwa), P("t", typ.ToDb()));
+    /// <summary>wielokrotny ma sens tylko dla list rozwijanych (typ "wybor").</summary>
+    public Task<int> DodajDefinicjeAsync(string nazwa, TypParametru typ, bool wielokrotny = false) => ExecAsync(
+        "INSERT INTO definicje_parametrow (nazwa, typ, wielokrotny) VALUES (@n, @t::typ_parametru, @w)",
+        P("n", nazwa), P("t", typ.ToDb()), P("w", typ == TypParametru.Wybor && wielokrotny));
+
+    /// <summary>
+    /// Przełącza multi-choice listy. Zwraca 0, gdy się nie da: parametr jest wbudowany (Status),
+    /// nie jest listą albo przełączenie na wybór pojedynczy zablokowały obiekty z kilkoma zaznaczonymi opcjami.
+    /// </summary>
+    public Task<int> ZmienWielokrotnyAsync(long id, bool wielokrotny) => ExecAsync(
+        """
+        UPDATE definicje_parametrow
+        SET wielokrotny = @w
+        WHERE id = @id AND typ = 'wybor' AND rola IS NULL
+          AND (@w OR NOT EXISTS (
+                SELECT 1 FROM wartosci_parametrow v
+                WHERE v.parametr_id = @id
+                GROUP BY COALESCE(v.urzadzenie_id, v.zestaw_id)
+                HAVING count(*) > 1))
+        """,
+        P("id", id), P("w", wielokrotny));
 
     // ---------- wartości parametrów ----------
 
@@ -181,30 +199,45 @@ public sealed partial class InwentarzRepository
     /// Parametry do wypełnienia: wszystkie, gdy rodzaj jest nieznany (zestawy bez rodzaju, urządzenie bez rodzaju);
     /// inaczej te przypisane do rodzaju, każdy już wypełniony i zawsze parametr z rolą (Status), na górze listy.
     /// </summary>
-    public Task<List<WartoscRow>> WartosciAsync(string obiektId, bool urzadzenie, long? rodzajId = null)
+    public async Task<List<WartoscRow>> WartosciAsync(string obiektId, bool urzadzenie, long? rodzajId = null)
     {
         var kolumna = urzadzenie ? "urzadzenie_id" : "zestaw_id";
         var sql = $"""
             SELECT d.id, d.nazwa, d.typ::text,
                    w.w_tekst, w.w_liczba, w.w_bajty, w.w_bool, w.w_data, w.w_opcja_id, w.w_jednostka_id,
-                   d.rola
+                   d.rola, d.wielokrotny
             FROM definicje_parametrow d
             LEFT JOIN wartosci_parametrow w ON w.parametr_id = d.id AND w.{kolumna} = @id
             WHERE @rodzaj::bigint IS NULL
                OR w.id IS NOT NULL
                OR d.rola IS NOT NULL
                OR EXISTS (SELECT 1 FROM rodzaje_parametry rp WHERE rp.rodzaj_id = @rodzaj AND rp.parametr_id = d.id)
-            ORDER BY (d.rola IS NULL), d.nazwa
+            ORDER BY (d.rola IS NULL), d.nazwa, w.w_opcja_id
             """;
 
-        return QueryAsync(sql, r => new WartoscRow(
+        var wiersze = await QueryAsync(sql, r => new WartoscRow(
             r.GetInt64(0), r.GetString(1), TypParametruExt.FromDb(r.GetString(2)),
             Str(r, 3), Val<decimal>(r, 4), Val<long>(r, 5), Val<bool>(r, 6), Val<DateOnly>(r, 7),
             Val<long>(r, 8), Val<long>(r, 9))
         {
-            Rola = Str(r, 10)
+            Rola = Str(r, 10),
+            Wielokrotny = r.GetBoolean(11)
         },
             P("id", obiektId), P("rodzaj", rodzajId));
+
+        // Lista wielokrotnego wyboru ma w bazie jeden wiersz na zaznaczoną opcję;
+        // dla aplikacji składamy je z powrotem w jeden wiersz na parametr.
+        return wiersze
+            .GroupBy(w => w.ParametrId)
+            .Select(g =>
+            {
+                var pierwszy = g.First();
+                if (pierwszy.Typ != TypParametru.Wybor) return pierwszy;
+
+                var opcje = g.Where(w => w.OpcjaId.HasValue).Select(w => w.OpcjaId!.Value).Distinct().ToList();
+                return pierwszy with { OpcjeIds = opcje, OpcjaId = opcje.Count > 0 ? opcje[0] : null };
+            })
+            .ToList();
     }
 
     /// <summary>Zapis w jednej transakcji: kasuje stare wartości obiektu i wstawia niepuste.</summary>
@@ -223,18 +256,26 @@ public sealed partial class InwentarzRepository
 
         foreach (var w in wartosci.Where(x => x.MaWartosc))
         {
-            await using var ins = new NpgsqlCommand($"""
-                INSERT INTO wartosci_parametrow
-                    ({kolumna}, parametr_id, w_tekst, w_liczba, w_bajty, w_bool, w_data, w_opcja_id, w_jednostka_id)
-                VALUES (@obj, @p, @t, @l, @b, @bo, @d, @o, @j)
-                """, conn, tx);
+            // lista: po jednym wierszu na każdą zaznaczoną opcję; pozostałe typy: jeden wiersz
+            IEnumerable<long?> opcje = w.Typ == TypParametru.Wybor
+                ? w.WybraneOpcje.Select(id => (long?)id)
+                : new long?[] { null };
 
-            ins.Parameters.AddRange(new[]
+            foreach (var opcjaId in opcje)
             {
-                P("obj", obiektId), P("p", w.ParametrId), P("t", w.Tekst), P("l", w.Liczba),
-                P("b", w.Bajty), P("bo", w.Bool), P("d", w.Data), P("o", w.OpcjaId), P("j", w.JednostkaId)
-            });
-            await ins.ExecuteNonQueryAsync();
+                await using var ins = new NpgsqlCommand($"""
+                    INSERT INTO wartosci_parametrow
+                        ({kolumna}, parametr_id, w_tekst, w_liczba, w_bajty, w_bool, w_data, w_opcja_id, w_jednostka_id)
+                    VALUES (@obj, @p, @t, @l, @b, @bo, @d, @o, @j)
+                    """, conn, tx);
+
+                ins.Parameters.AddRange(new[]
+                {
+                    P("obj", obiektId), P("p", w.ParametrId), P("t", w.Tekst), P("l", w.Liczba),
+                    P("b", w.Bajty), P("bo", w.Bool), P("d", w.Data), P("o", opcjaId), P("j", w.JednostkaId)
+                });
+                await ins.ExecuteNonQueryAsync();
+            }
         }
 
         await tx.CommitAsync();

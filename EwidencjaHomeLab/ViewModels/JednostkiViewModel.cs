@@ -13,7 +13,6 @@ public partial class JednostkiViewModel : ViewModelBase
     private readonly InwentarzRepository _repo;
 
     public ObservableCollection<Jednostka> Lista { get; } = new();
-    public object Jednostki { get; }
 
     public event Action? Zmieniono;
 

@@ -4,7 +4,10 @@
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ApplicationManifest>app.manifest</ApplicationManifest>
-	<ImplicitUsings>enable</ImplicitUsings>
+	    <ImplicitUsings>enable</ImplicitUsings>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+ <ApplicationIcon>Assets/icon.ico</ApplicationIcon>
+    <Win32Resource></Win32Resource>
     </PropertyGroup>
 
     <ItemGroup>
@@ -26,4 +29,10 @@
     <ItemGroup>
       <AvaloniaResource Include="Assets\**" />
     </ItemGroup>
+<ItemGroup>
+    <Content Include="Assets\**\*">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+</ItemGroup>
 </Project>

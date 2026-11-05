@@ -21,12 +21,20 @@ public partial class DefinicjeViewModel : ViewModelBase
     public event Action? Zmieniono;
 
     [ObservableProperty] private string _nowaNazwa = "";
-    [ObservableProperty] private TypParametru _nowyTyp = TypParametru.Tekst;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NowyTypWybor))]
+    private TypParametru _nowyTyp = TypParametru.Tekst;
+
+    /// <summary>Nowa lista rozwijana domyślnie jest multi-choice; można to odznaczyć przy tworzeniu.</summary>
+    [ObservableProperty] private bool _nowyWielokrotny = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OpcjeWidoczne))]
     [NotifyPropertyChangedFor(nameof(JednostkiWidoczne))]
     [NotifyPropertyChangedFor(nameof(TypRaportuWidoczny))]
+    [NotifyPropertyChangedFor(nameof(ZmianaWyboruWidoczna))]
+    [NotifyPropertyChangedFor(nameof(PrzelacznikWyboruTekst))]
     private DefinicjaParametru? _wybrana;
 
     [ObservableProperty] private string _nowaOpcja = "";
@@ -38,6 +46,14 @@ public partial class DefinicjeViewModel : ViewModelBase
     public bool OpcjeWidoczne => Wybrana?.Typ == TypParametru.Wybor;
     public bool JednostkiWidoczne => Wybrana?.Typ == TypParametru.Liczba;
     public bool TypRaportuWidoczny => Wybrana?.Rola == "status";
+    public bool NowyTypWybor => NowyTyp == TypParametru.Wybor;
+
+    /// <summary>Przełącznik multi-choice dotyczy zwykłych list; Status jest zawsze pojedynczy.</summary>
+    public bool ZmianaWyboruWidoczna => Wybrana is { Typ: TypParametru.Wybor, Rola: null };
+
+    public string PrzelacznikWyboruTekst => Wybrana?.Wielokrotny == true
+        ? "Zmień na wybór pojedynczy"
+        : "Zmień na wybór wielokrotny (multi-choice)";
 
     public DefinicjeViewModel(InwentarzRepository repo) => _repo = repo;
 
@@ -98,7 +114,7 @@ public partial class DefinicjeViewModel : ViewModelBase
             return;
         }
 
-        await _repo.DodajDefinicjeAsync(NowaNazwa.Trim(), NowyTyp);
+        await _repo.DodajDefinicjeAsync(NowaNazwa.Trim(), NowyTyp, NowyWielokrotny);
         NowaNazwa = "";
         await OdswiezAsync();
         Zmieniono?.Invoke();
@@ -147,6 +163,24 @@ public partial class DefinicjeViewModel : ViewModelBase
         await _repo.UsunOpcjeAsync(WybranaOpcja.Id);
         await LadujSzczegolyAsync();
         Zmieniono?.Invoke();
+    });
+
+    /// <summary>Przełącza listę między wyborem pojedynczym a wielokrotnym (multi-choice).</summary>
+    [RelayCommand]
+    private Task PrzelaczWielokrotny() => RunAsync(async () =>
+    {
+        if (Wybrana is not { Typ: TypParametru.Wybor, Rola: null } def) return;
+
+        var zmieniono = await _repo.ZmienWielokrotnyAsync(def.Id, !def.Wielokrotny);
+        if (zmieniono == 0)
+        {
+            Status = "Nie można przełączyć na wybór pojedynczy: niektóre obiekty mają już zaznaczonych kilka opcji tego parametru.";
+            return;
+        }
+
+        await OdswiezAsync(def.Id);
+        Zmieniono?.Invoke();
+        Status = def.Wielokrotny ? "Lista jest teraz pojedynczego wyboru." : "Lista jest teraz multi-choice.";
     });
 
     /// <summary>Zmienia, jaki raport wywołuje zmiana statusu na zaznaczoną opcję.</summary>

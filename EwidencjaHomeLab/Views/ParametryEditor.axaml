@@ -14,7 +14,7 @@
     <ScrollViewer>
       <ItemsControl ItemsSource="{Binding Pola}">
         <ItemsControl.ItemTemplate>
-          <DataTemplate>
+          <DataTemplate x:DataType="viewModels:ParametrWartoscViewModel">
             <Grid ColumnDefinitions="200,*" Margin="0,3">
               <TextBlock Text="{Binding Etykieta}" VerticalAlignment="Center" />
 
@@ -42,8 +42,21 @@
                 <CalendarDatePicker SelectedDate="{Binding Data}"
                                     IsVisible="{Binding JestData}" />
 
+                <!-- lista pojedynczego wyboru (np. Status) -->
                 <ComboBox ItemsSource="{Binding Opcje}" SelectedItem="{Binding Opcja}"
-                          HorizontalAlignment="Stretch" IsVisible="{Binding JestWybor}" />
+                          HorizontalAlignment="Stretch" IsVisible="{Binding JestWyborJeden}" />
+
+                <!-- lista multi-choice: nagłówek pokazuje zaznaczone opcje, po rozwinięciu checkboxy -->
+                <Expander Header="{Binding PodsumowanieWyboru}" IsVisible="{Binding JestWyborWielu}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                  <ItemsControl ItemsSource="{Binding Wybory}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="viewModels:WyborOpcjiViewModel">
+                        <CheckBox Content="{Binding Opcja.Wartosc}" IsChecked="{Binding Zaznaczona}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </Expander>
               </Panel>
             </Grid>
           </DataTemplate>

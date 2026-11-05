@@ -57,8 +57,12 @@ public sealed record DefinicjaParametru(long Id, string Nazwa, TypParametru Typ,
     /// <summary>Rola parametru wbudowanego ("status"); null dla zwykłych parametrów.</summary>
     public string? Rola { get; init; }
 
+    /// <summary>Lista rozwijana typu multi-choice: można zaznaczyć kilka opcji. Status jest zawsze pojedynczy.</summary>
+    public bool Wielokrotny { get; init; }
+
     public string Etykieta =>
         (JednostkaDomyslna is null ? $"{Nazwa} ({Typ})" : $"{Nazwa} [{JednostkaDomyslna}] ({Typ})")
+        + (Typ == TypParametru.Wybor && Wielokrotny ? " · wielokrotny" : "")
         + (Rola is null ? "" : " · wbudowany");
 }
 
@@ -100,7 +104,17 @@ public sealed record WartoscRow(
     /// <summary>Rola definicji (np. "status"); null dla zwykłych parametrów.</summary>
     public string? Rola { get; init; }
 
+    /// <summary>Lista pozwala zaznaczyć kilka opcji (multi-choice).</summary>
+    public bool Wielokrotny { get; init; }
+
+    /// <summary>Zaznaczone opcje listy; przy wyborze wielokrotnym może ich być kilka.</summary>
+    public IReadOnlyList<long> OpcjeIds { get; init; } = Array.Empty<long>();
+
+    /// <summary>Zaznaczone opcje także dla wierszy, które znają tylko pojedynczy OpcjaId.</summary>
+    public IReadOnlyList<long> WybraneOpcje =>
+        OpcjeIds.Count > 0 ? OpcjeIds : OpcjaId is { } id ? new[] { id } : Array.Empty<long>();
+
     public bool MaWartosc =>
         Tekst is not null || Liczba.HasValue || Bajty.HasValue ||
-        Bool.HasValue || Data.HasValue || OpcjaId.HasValue;
+        Bool.HasValue || Data.HasValue || OpcjaId.HasValue || OpcjeIds.Count > 0;
 }

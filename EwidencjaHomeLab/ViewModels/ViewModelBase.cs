@@ -6,6 +6,9 @@ namespace EwidencjaHomeLab.ViewModels;
 
 public abstract partial class ViewModelBase : ObservableObject
 {
+    // Korzeń przestrzeni nazw projektu (np. "EwidencjaHomeLab"); brany z kodu, żeby nie zależeć od wielkości liter.
+    private static readonly string KorzenNamespace = typeof(ViewModelBase).Namespace!.Split('.')[0];
+
     [ObservableProperty] private string _status = "";
 
     /// <summary>Wykonuje akcję i zamienia wyjątki (np. naruszenie UNIQUE/FK) na czytelny status.</summary>
@@ -33,7 +36,7 @@ public abstract partial class ViewModelBase : ObservableObject
         var ramki = new StackTrace(ex, fNeedFileInfo: true).GetFrames() ?? Array.Empty<StackFrame>();
 
         var ramka = ramki.FirstOrDefault(f =>
-            f.GetMethod()?.DeclaringType?.Namespace?.StartsWith("EwidencjaHomelab") == true);
+            f.GetMethod()?.DeclaringType?.Namespace?.StartsWith(KorzenNamespace) == true);
 
         var plik = ramka?.GetFileName();
         if (ramka is not null && plik is not null)

@@ -20,5 +20,14 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
+<ItemGroup>
+      <AvaloniaResource Include="Assets\**" />
+    </ItemGroup>
+<ItemGroup>
+    <Content Include="Assets\**\*">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+</ItemGroup>
 
 </Project>
