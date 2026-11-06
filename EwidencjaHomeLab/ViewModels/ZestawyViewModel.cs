@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -85,7 +86,7 @@ public partial class ZestawyViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(Nazwa))
         {
-            Status = "Podaj nazwę zestawu.";
+            Status = Loc.T("st_enter_set_name");
             return;
         }
 
@@ -94,10 +95,10 @@ public partial class ZestawyViewModel : ViewModelBase
         if (poprzedni is not null)
         {
             if (poprzedni.Nazwa != Nazwa.Trim())
-                zmiany.Add(new Zmiana("Nazwa", poprzedni.Nazwa, Nazwa.Trim()));
+                zmiany.Add(new Zmiana(Loc.T("lbl_name"), poprzedni.Nazwa, Nazwa.Trim()));
 
             if (Nz(poprzedni.Opis) != Nz(Opis))
-                zmiany.Add(new Zmiana("Opis", Nz(poprzedni.Opis), Nz(Opis)));
+                zmiany.Add(new Zmiana(Loc.T("lbl_desc"), Nz(poprzedni.Opis), Nz(Opis)));
         }
 
         string id;
@@ -115,7 +116,7 @@ public partial class ZestawyViewModel : ViewModelBase
         Zmieniono?.Invoke();
 
         var info = await _rejestr.ZglosAsync(id, "zmiana", zmiany);
-        Status = info ?? $"Zapisano {id}.";
+        Status = info ?? Loc.T("st_saved", id);
     });
 
     [RelayCommand]
@@ -127,6 +128,6 @@ public partial class ZestawyViewModel : ViewModelBase
         await _repo.UsunZestawAsync(id); // urządzenia zostają, ich zestaw_id -> NULL
         await OdswiezAsync();
         Zmieniono?.Invoke();
-        Status = $"Usunięto {id}.";
+        Status = Loc.T("st_deleted", id);
     });
 }

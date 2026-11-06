@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using YBNpgsql;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -8,6 +9,9 @@ public abstract partial class ViewModelBase : ObservableObject
 {
     // Korzeń przestrzeni nazw projektu (np. "EwidencjaHomeLab"); brany z kodu, żeby nie zależeć od wielkości liter.
     private static readonly string KorzenNamespace = typeof(ViewModelBase).Namespace!.Split('.')[0];
+
+    /// <summary>Tłumaczenia dla XAML-a: {Binding L[klucz]}.</summary>
+    public Loc L => Loc.Instance;
 
     [ObservableProperty] private string _status = "";
 
@@ -21,12 +25,12 @@ public abstract partial class ViewModelBase : ObservableObject
         }
         catch (PostgresException ex)
         {
-            Status = $"Błąd bazy: {ex.MessageText}";
+            Status = Loc.T("err_db", ex.MessageText);
         }
         catch (Exception ex)
         {
             Debug.WriteLine(ex); // pełny stos w oknie Debug/Output IDE
-            Status = $"Błąd: {ex.Message} ({Lokalizacja(ex)})";
+            Status = Loc.T("err_generic", ex.Message, Lokalizacja(ex));
         }
     }
 
@@ -40,10 +44,10 @@ public abstract partial class ViewModelBase : ObservableObject
 
         var plik = ramka?.GetFileName();
         if (ramka is not null && plik is not null)
-            return $"{ex.GetType().Name} w {Path.GetFileName(plik)}:{ramka.GetFileLineNumber()}";
+            return Loc.T("err_in", ex.GetType().Name, $"{Path.GetFileName(plik)}:{ramka.GetFileLineNumber()}");
 
         var typ = ramka?.GetMethod()?.DeclaringType?.Name;
-        return typ is null ? ex.GetType().Name : $"{ex.GetType().Name} w {typ}";
+        return typ is null ? ex.GetType().Name : Loc.T("err_in", ex.GetType().Name, typ);
     }
 
     /// <summary>Pusty/biały tekst -> null (do kolumn opcjonalnych).</summary>

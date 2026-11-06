@@ -1,5 +1,6 @@
 using EwidencjaHomeLab.Models;
 using YBNpgsql;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.Data;
 
@@ -320,23 +321,23 @@ public sealed partial class InwentarzRepository
             P("id", id));
 
         var u = wiersze.FirstOrDefault()
-                ?? throw new InvalidOperationException($"Nie znaleziono urządzenia {id}.");
+                ?? throw new InvalidOperationException(Loc.T("err_device_not_found", id));
 
         var zestaw = u.ZestawId is null ? null : $"{u.ZestawId}  {u.ZestawNazwa}";
 
         return new KartaDane(
             id,
             u.Nazwa,
-            u.Rodzaj is null ? "Urządzenie" : $"Urządzenie · {u.Rodzaj}",
+            u.Rodzaj is null ? Loc.T("kind_device") : Loc.T("kind_device_of", u.Rodzaj),
             new[]
             {
-                Pole("Nazwa", u.Nazwa),
-                Pole("Rodzaj", u.Rodzaj),
-                Pole("Producent", u.Producent),
-                Pole("Model", u.Model),
-                Pole("Numer seryjny", u.Sn),
-                Pole("Zestaw", zestaw),
-                Pole("Dodano", u.Utworzono.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
+                Pole(Loc.T("lbl_name"), u.Nazwa),
+                Pole(Loc.T("lbl_kind"), u.Rodzaj),
+                Pole(Loc.T("lbl_vendor"), u.Producent),
+                Pole(Loc.T("lbl_model"), u.Model),
+                Pole(Loc.T("lbl_serial"), u.Sn),
+                Pole(Loc.T("lbl_set"), zestaw),
+                Pole(Loc.T("lbl_added"), u.Utworzono.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
             },
             await ParametryKartyAsync(id, true, u.RodzajId),
             Array.Empty<Urzadzenie>());
@@ -350,7 +351,7 @@ public sealed partial class InwentarzRepository
             P("id", id));
 
         var z = wiersze.FirstOrDefault()
-                ?? throw new InvalidOperationException($"Nie znaleziono zestawu {id}.");
+                ?? throw new InvalidOperationException(Loc.T("err_set_not_found", id));
 
         var czlonkowie = await UrzadzeniaAsync(id);
 
@@ -362,12 +363,12 @@ public sealed partial class InwentarzRepository
         return new KartaDane(
             id,
             z.Nazwa,
-            "Zestaw",
+            Loc.T("kind_set"),
             new[]
             {
-                Pole("Nazwa", z.Nazwa),
-                Pole("Opis", z.Opis),
-                Pole("Dodano", z.Utworzono.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
+                Pole(Loc.T("lbl_name"), z.Nazwa),
+                Pole(Loc.T("lbl_desc"), z.Opis),
+                Pole(Loc.T("lbl_added"), z.Utworzono.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
             },
             await ParametryKartyAsync(id, false, await RodzajZestawuIdAsync()),
             czlonkowie)

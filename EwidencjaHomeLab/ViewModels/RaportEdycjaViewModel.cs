@@ -6,6 +6,7 @@ using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
 using EwidencjaHomeLab.Pdf;
 using QuestPDF.Fluent;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -19,7 +20,7 @@ public partial class RaportEdycjaViewModel : ViewModelBase
     private readonly long _id;
 
     public ObservableCollection<ZmianaLinia> Linie { get; } = new();
-    public Pozycja[] Typy => TypyRaportu.Wszystkie;
+    public Pozycja[] Typy { get; } = TypyRaportu.Wszystkie;
 
     public event Action<RaportWynik>? Zamknij;
 
@@ -44,10 +45,10 @@ public partial class RaportEdycjaViewModel : ViewModelBase
 
     public Task WczytajAsync() => RunAsync(async () =>
     {
-        var r = await _repo.RaportAsync(_id) ?? throw new InvalidOperationException("Nie znaleziono raportu.");
+        var r = await _repo.RaportAsync(_id) ?? throw new InvalidOperationException(Loc.T("err_report_not_found"));
         var zmiany = await _repo.ZmianyRaportuAsync(_id);
 
-        var nazwa = r.ObiektNazwa ?? "(usunięty)";
+        var nazwa = r.ObiektNazwa ?? Loc.T("deleted_obj");
         Naglowek = $"{r.ObiektId}  {nazwa}";
         Typ = Typy.FirstOrDefault(t => t.Kod == r.Typ) ?? Typy[^1];
         Tytul = r.Tytul.Length > 0 ? r.Tytul : $"{TypyRaportu.Nazwa(r.Typ)}: {nazwa}";
@@ -64,7 +65,7 @@ public partial class RaportEdycjaViewModel : ViewModelBase
         }
 
         if (zmiany.Count == 0)
-            Linie.Add(new ZmianaLinia("(brak zarejestrowanych zmian danych)", Brushes.Gray));
+            Linie.Add(new ZmianaLinia(Loc.T("report_no_changes"), Brushes.Gray));
     });
 
     /// <summary>Wykonuje akcję i mówi, czy się udała (błąd trafia do paska statusu).</summary>
@@ -113,7 +114,7 @@ public partial class RaportEdycjaViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(Tytul))
         {
-            Status = "Podaj tytuł raportu.";
+            Status = Loc.T("st_enter_report_title");
             return;
         }
 
@@ -126,7 +127,7 @@ public partial class RaportEdycjaViewModel : ViewModelBase
                 await _repo.RezerwujNumerAsync(_id); // numer R/... potrzebny już w nagłówku PDF-a
 
                 var raport = await _repo.RaportAsync(_id)
-                             ?? throw new InvalidOperationException("Nie znaleziono raportu.");
+                             ?? throw new InvalidOperationException(Loc.T("err_report_not_found"));
                 var zmiany = await _repo.ZmianyRaportuAsync(_id);
                 var obiekt = await _repo.KartaObiektuAsync(raport.ObiektId);
 

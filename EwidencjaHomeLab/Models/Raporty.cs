@@ -1,3 +1,5 @@
+using EwidencjaHomeLab.Localization;
+
 namespace EwidencjaHomeLab.Models;
 
 /// <summary>Zmiana pojedynczego pola obiektu, przedstawiająca wartość przed i po edycji.</summary>
@@ -19,22 +21,17 @@ public sealed record Pozycja(string Kod, string Nazwa)
 /// <summary>Kody, etykiety i reguły priorytetu typów raportów.</summary>
 public static class TypyRaportu
 {
+    // Właściwości (nie pola), żeby nazwy zawsze były w aktualnym języku.
+
     /// <summary>Wszystkie typy raportów obsługiwane przez aplikację.</summary>
-    public static readonly Pozycja[] Wszystkie =
-    {
-        new("naprawa", "Naprawa"),
-        new("scrap", "Złomowanie (scrap)"),
-        new("status", "Zmiana statusu"),
-        new("zmiana", "Zmiana danych")
-    };
+    public static Pozycja[] Wszystkie =>
+        new[] { Poz("naprawa"), Poz("scrap"), Poz("status"), Poz("zmiana") };
 
     /// <summary>Typy raportu, które można przypisać do zmiany opcji parametru statusu.</summary>
-    public static readonly Pozycja[] DlaStatusu =
-    {
-        new("naprawa", "Naprawa"),
-        new("scrap", "Złomowanie (scrap)"),
-        new("status", "Zmiana statusu")
-    };
+    public static Pozycja[] DlaStatusu =>
+        new[] { Poz("naprawa"), Poz("scrap"), Poz("status") };
+
+    private static Pozycja Poz(string kod) => new(kod, Nazwa(kod));
 
     private static readonly string[] Priorytet = { "zmiana", "status", "naprawa", "scrap" };
 
@@ -42,7 +39,11 @@ public static class TypyRaportu
     /// <param name="kod">Kod typu, na przykład <c>naprawa</c>.</param>
     /// <returns>Nazwa znanego typu albo sam kod, jeśli nie znaleziono go w katalogu.</returns>
     /// <example><code>string nazwa = TypyRaportu.Nazwa("naprawa"); // "Naprawa"</code></example>
-    public static string Nazwa(string kod) => Wszystkie.FirstOrDefault(p => p.Kod == kod)?.Nazwa ?? kod;
+    public static string Nazwa(string kod)
+    {
+        var klucz = "report_type_" + kod;
+        return Loc.Instance.Ma(klucz) ? Loc.T(klucz) : kod;
+    }
 
     /// <summary>Zwraca typ o wyższym priorytecie, aby dopisywane zmiany nie obniżały rangi szkicu.</summary>
     /// <param name="a">Pierwszy kod typu raportu.</param>
@@ -91,15 +92,16 @@ public sealed record Raport(
     public string TypNazwa => TypyRaportu.Nazwa(Typ);
 
     /// <summary>Nagłówek zawierający numer raportu lub identyfikator szkicu oraz typ.</summary>
-    public string Naglowek => $"{Numer ?? $"Szkic #{Id}"} · {TypNazwa}";
+    public string Naglowek => $"{Numer ?? Loc.T("report_draft_no", Id)} · {TypNazwa}";
 
     /// <summary>Podtytuł wskazujący obiekt i liczbę zarejestrowanych zmian.</summary>
-    public string Podtytul => $"{ObiektId}  {ObiektNazwa ?? "(usunięty)"} · zmian: {LiczbaZmian}";
+    public string Podtytul => Loc.T("report_subtitle", ObiektId, ObiektNazwa ?? Loc.T("deleted_obj"), LiczbaZmian);
 
     /// <summary>Tekstowy status czasowy szkicu lub gotowego raportu, łącznie z terminem dostępności.</summary>
     public string Termin => Gotowy && Wygasa is { } koniec
-        ? $"Wygenerowano {Wygenerowano:dd.MM.yyyy}, dostępny jeszcze {Math.Max(0, (int)Math.Ceiling((koniec - DateTime.Now).TotalDays))} dni (do {koniec:dd.MM.yyyy})"
-        : $"Przełożony, utworzono {Utworzono:dd.MM.yyyy HH:mm}";
+        ? Loc.T("report_term_ready", Wygenerowano,
+            Math.Max(0, (int)Math.Ceiling((koniec - DateTime.Now).TotalDays)), koniec)
+        : Loc.T("report_term_draft", Utworzono);
 }
 
 /// <summary>Komplet danych wejściowych wymaganych do wygenerowania dokumentu raportu.</summary>

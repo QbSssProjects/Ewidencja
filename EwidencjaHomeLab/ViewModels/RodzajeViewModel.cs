@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -246,7 +247,7 @@ public partial class RodzajeViewModel : ViewModelBase
 
         if (nazwa.Length == 0)
         {
-            Status = "Podaj nazwę rodzaju.";
+            Status = Loc.T("st_enter_kind_name");
             return;
         }
 
@@ -266,7 +267,7 @@ public partial class RodzajeViewModel : ViewModelBase
 
         await OdswiezAsync(id);
         Zmieniono?.Invoke();
-        Status = $"Zapisano rodzaj „{nazwa}”.";
+        Status = Loc.T("st_kind_saved", nazwa);
     });
 
     /// <summary>
@@ -286,6 +287,6 @@ public partial class RodzajeViewModel : ViewModelBase
         await _repo.UsunRodzajAsync(rodzaj.Id); // urządzenia zostają, tracą tylko rodzaj
         await OdswiezAsync();
         Zmieniono?.Invoke();
-        Status = $"Usunięto rodzaj „{rodzaj.Nazwa}”.";
+        Status = Loc.T("st_kind_deleted", rodzaj.Nazwa);
     });
 }

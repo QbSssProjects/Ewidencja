@@ -2,10 +2,9 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using EwidencjaHomeLab.Data;
+using EwidencjaHomeLab.Localization;
 using EwidencjaHomeLab.Settings;
 using EwidencjaHomeLab.ViewModels;
-using EwidencjaHomeLab.ViewModels;
-using EwidencjaHomeLab.Views;
 using MainWindow = EwidencjaHomeLab.Views.MainWindow;
 
 namespace EwidencjaHomeLab;
@@ -23,10 +22,14 @@ public partial class App : Application
             // albo z okna Plik -> Ustawienia bazy danych.
             var repo = new InwentarzRepository();
             var store = new DbSettingsStore();
+            var ui = new UiSettingsStore();
+
+            // Język musi być ustawiony przed utworzeniem okna i modeli widoku.
+            Loc.Instance.Inicjalizuj(ui.Load().Jezyk);
 
             desktop.MainWindow = new MainWindow
             {
-                DataContext = new MainWindowViewModel(repo, store)
+                DataContext = new MainWindowViewModel(repo, store, ui)
             };
         }
 

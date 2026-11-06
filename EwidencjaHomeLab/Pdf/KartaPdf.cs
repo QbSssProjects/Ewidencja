@@ -3,6 +3,7 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using ZXing;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.Pdf;
 
@@ -96,8 +97,8 @@ public static partial class KartaPdf
         {
             col.Spacing(16);
 
-            col.Item().Element(x => Sekcja(x, "Informacje", d.Pola));
-            col.Item().Element(x => Sekcja(x, "Parametry", d.Parametry, "Brak parametrów."));
+            col.Item().Element(x => Sekcja(x, Loc.T("lbl_info"), d.Pola));
+            col.Item().Element(x => Sekcja(x, Loc.T("lbl_params"), d.Parametry, Loc.T("pdf_no_params")));
 
             if (d.Czlonkowie.Count > 0)
                 col.Item().Element(x => Czlonkowie(x, d.Czlonkowie));
@@ -139,7 +140,7 @@ public static partial class KartaPdf
     private static void Czlonkowie(IContainer c, IReadOnlyList<Urzadzenie> lista) =>
         c.Column(col =>
         {
-            col.Item().PaddingBottom(4).Text("Urządzenia w zestawie").FontSize(14).Bold();
+            col.Item().PaddingBottom(4).Text(Loc.T("hdr_devices_in_set")).FontSize(14).Bold();
 
             col.Item().Table(t =>
             {
@@ -153,7 +154,7 @@ public static partial class KartaPdf
 
                 t.Header(h =>
                 {
-                    foreach (var naglowek in new[] { "ID", "Nazwa", "Rodzaj", "S/N" })
+                    foreach (var naglowek in new[] { Loc.T("lbl_id"), Loc.T("lbl_name"), Loc.T("lbl_kind"), Loc.T("pdf_col_sn") })
                         h.Cell().Element(Komorka).Text(naglowek).SemiBold();
                 });
 
@@ -171,13 +172,13 @@ public static partial class KartaPdf
         c.Row(row =>
         {
             row.RelativeItem()
-                .Text($"Wygenerowano: {DateTime.Now:dd.MM.yyyy HH:mm}")
+                .Text(Loc.T("pdf_generated_at", DateTime.Now))
                 .FontSize(8).FontColor(Colors.Grey.Darken1);
 
             row.RelativeItem().AlignRight().Text(t =>
             {
                 t.DefaultTextStyle(s => s.FontSize(8).FontColor(Colors.Grey.Darken1));
-                t.Span("Strona ");
+                t.Span(Loc.T("pdf_page"));
                 t.CurrentPageNumber();
                 t.Span(" / ");
                 t.TotalPages();

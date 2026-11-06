@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -70,7 +71,7 @@ public partial class SzybkieWyszukiwanieViewModel : ObservableObject
 
             Wyniki.Clear();
             foreach (var w in wyniki) Wyniki.Add(w);
-            Komunikat = wyniki.Count == 0 ? "Brak wyników." : "";
+            Komunikat = wyniki.Count == 0 ? Loc.T("st_no_results") : "";
             Otwarte = true;
         }
         catch (OperationCanceledException)

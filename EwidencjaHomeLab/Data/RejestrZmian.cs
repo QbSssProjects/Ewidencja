@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using EwidencjaHomeLab.Models;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.Data;
 
@@ -73,10 +74,10 @@ public sealed class RejestrZmian
         }
 
         if (!nowy)
-            return "Zapisano. Zmiany dopisano do przełożonego raportu (zakładka Raporty).";
+            return Loc.T("st_saved_appended");
 
         if (PotrzebnyRaport is null)
-            return "Zapisano. Szkic raportu czeka w zakładce Raporty (okno raportu nie jest podpięte).";
+            return Loc.T("st_saved_draft_waits");
 
         try
         {
@@ -85,7 +86,7 @@ public sealed class RejestrZmian
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
-            return $"Zapisano, ale nie udało się otworzyć okna raportu: {ex.Message}. Szkic jest w zakładce Raporty.";
+            return Loc.T("st_saved_window_fail", ex.Message);
         }
 
         return null;

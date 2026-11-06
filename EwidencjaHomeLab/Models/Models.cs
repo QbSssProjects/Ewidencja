@@ -1,3 +1,5 @@
+using EwidencjaHomeLab.Localization;
+
 namespace EwidencjaHomeLab.Models;
 
 public enum TypParametru { Tekst, Liczba, Wybor, Pojemnosc, TakNie, Data }
@@ -30,7 +32,7 @@ public static class TypParametruExt
 public sealed record Zestaw(string Id, string Nazwa, string? Opis)
 {
     /// <summary>Pozycja "bez zestawu" w liście rozwijanej (Id puste = NULL w bazie).</summary>
-    public static readonly Zestaw Brak = new("", "(brak zestawu)", null);
+    public static Zestaw Brak => new("", Loc.T("none_set"), null);
 
     public string Etykieta => Id.Length == 0 ? Nazwa : $"{Id}  {Nazwa}";
     public override string ToString() => Etykieta;
@@ -39,9 +41,9 @@ public sealed record Zestaw(string Id, string Nazwa, string? Opis)
 public sealed record RodzajUrzadzenia(long Id, string Nazwa, bool Wbudowany = false)
 {
     /// <summary>Pozycja "bez rodzaju" w liście rozwijanej (Id 0 = NULL w bazie).</summary>
-    public static readonly RodzajUrzadzenia Brak = new(0, "(brak rodzaju)");
+    public static RodzajUrzadzenia Brak => new(0, Loc.T("none_kind"));
 
-    public override string ToString() => Wbudowany ? $"{Nazwa} (wbudowany)" : Nazwa;
+    public override string ToString() => Wbudowany ? $"{Nazwa} ({Loc.T("builtin")})" : Nazwa;
 }
 
 public sealed record Urzadzenie(
@@ -60,10 +62,17 @@ public sealed record DefinicjaParametru(long Id, string Nazwa, TypParametru Typ,
     /// <summary>Lista rozwijana typu multi-choice: można zaznaczyć kilka opcji. Status jest zawsze pojedynczy.</summary>
     public bool Wielokrotny { get; init; }
 
-    public string Etykieta =>
-        (JednostkaDomyslna is null ? $"{Nazwa} ({Typ})" : $"{Nazwa} [{JednostkaDomyslna}] ({Typ})")
-        + (Typ == TypParametru.Wybor && Wielokrotny ? " · wielokrotny" : "")
-        + (Rola is null ? "" : " · wbudowany");
+    public string Etykieta
+    {
+        get
+        {
+            var typ = Loc.T("ptype_" + Typ.ToDb());
+
+            return (JednostkaDomyslna is null ? $"{Nazwa} ({typ})" : $"{Nazwa} [{JednostkaDomyslna}] ({typ})")
+                   + (Typ == TypParametru.Wybor && Wielokrotny ? $" · {Loc.T("multiple")}" : "")
+                   + (Rola is null ? "" : $" · {Loc.T("builtin")}");
+        }
+    }
 }
 
 public sealed record OpcjaParametru(long Id, long ParametrId, string Wartosc)
@@ -92,7 +101,7 @@ public sealed record Jednostka(long Id, string Symbol, string? Nazwa, string? Gr
 /// <summary>Jednostka dozwolona dla konkretnego parametru.</summary>
 public sealed record JednostkaParametru(long ParametrId, long JednostkaId, string Symbol, decimal Mnoznik, bool Domyslna)
 {
-    public string Etykieta => Domyslna ? $"{Symbol}  (domyślna)" : Symbol;
+    public string Etykieta => Domyslna ? $"{Symbol}  ({Loc.T("default_word")})" : Symbol;
     public override string ToString() => Symbol;
 }
 

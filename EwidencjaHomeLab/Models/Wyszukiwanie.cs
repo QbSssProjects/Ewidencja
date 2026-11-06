@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.Models;
 
@@ -138,7 +139,7 @@ public sealed class DefinicjaWyszukiwania
 public sealed record WynikWyszukiwania(string Id, string Typ, string Nazwa, string? Dopasowanie)
 {
     /// <summary>Nazwa typu obiektu w postaci czytelnej dla użytkownika.</summary>
-    public string Rodzaj => Typ == "U" ? "Urządzenie" : "Zestaw";
+    public string Rodzaj => Typ == "U" ? Loc.T("kind_device") : Loc.T("kind_set");
 
     /// <summary>Określa, czy wynik ma opis miejsca dopasowania.</summary>
     public bool MaDopasowanie => !string.IsNullOrEmpty(Dopasowanie);

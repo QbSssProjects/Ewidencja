@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -18,9 +19,13 @@ public partial class RaportyViewModel : ViewModelBase
     [ObservableProperty] private Raport? _wybranyGotowy;
 
     /// <summary>"Raporty (3)", gdy czekają przełożone szkice.</summary>
-    public string NaglowekZakladki => Szkice.Count > 0 ? $"Raporty ({Szkice.Count})" : "Raporty";
+    public string NaglowekZakladki => Szkice.Count > 0 ? Loc.T("tab_reports_n", Szkice.Count) : Loc.T("tab_reports");
 
-    public RaportyViewModel(InwentarzRepository repo) => _repo = repo;
+    public RaportyViewModel(InwentarzRepository repo)
+    {
+        _repo = repo;
+        Loc.Instance.PropertyChanged += (_, _) => OnPropertyChanged(nameof(NaglowekZakladki)); // nagłówek zakładki po zmianie języka
+    }
 
     public Task OdswiezAsync() => RunAsync(async () =>
     {
@@ -44,7 +49,7 @@ public partial class RaportyViewModel : ViewModelBase
 
         await _repo.OdrzucSzkicAsync(WybranySzkic.Id);
         await OdswiezAsync();
-        Status = "Odrzucono raport.";
+        Status = Loc.T("st_report_discarded");
     });
 
     [RelayCommand]
@@ -54,7 +59,7 @@ public partial class RaportyViewModel : ViewModelBase
 
         await _repo.UsunRaportAsync(WybranyGotowy.Id);
         await OdswiezAsync();
-        Status = "Usunięto raport.";
+        Status = Loc.T("st_report_deleted");
     });
 
     /// <summary>PDF gotowego raportu z bazy; null, gdy raport wygasł lub nie istnieje.</summary>
@@ -65,7 +70,7 @@ public partial class RaportyViewModel : ViewModelBase
         await RunAsync(async () =>
         {
             wynik = await _repo.PdfRaportuAsync(id);
-            if (wynik is null) Status = "Raport wygasł lub został usunięty.";
+            if (wynik is null) Status = Loc.T("st_report_expired");
         });
 
         return wynik;

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -41,14 +42,14 @@ public partial class JednostkiViewModel : ViewModelBase
         var symbol = NowySymbol.Trim();
         if (symbol.Length == 0)
         {
-            Status = "Podaj symbol jednostki.";
+            Status = Loc.T("st_enter_unit_symbol");
             return;
         }
 
         if (!decimal.TryParse(NowyMnoznik.Trim().Replace(',', '.'), NumberStyles.Float,
                 CultureInfo.InvariantCulture, out var mnoznik) || mnoznik <= 0)
         {
-            Status = "Mnożnik musi być liczbą większą od zera.";
+            Status = Loc.T("st_multiplier_invalid");
             return;
         }
 
@@ -57,7 +58,7 @@ public partial class JednostkiViewModel : ViewModelBase
         NowaNazwa = "";
         await OdswiezAsync();
         Zmieniono?.Invoke();
-        Status = $"Dodano jednostkę {symbol}.";
+        Status = Loc.T("st_unit_added", symbol);
     });
 
     [RelayCommand]
@@ -69,6 +70,6 @@ public partial class JednostkiViewModel : ViewModelBase
         await _repo.UsunJednostkeAsync(Wybrana.Id); // baza nie pozwoli usunąć jednostki przypisanej do parametru
         await OdswiezAsync();
         Zmieniono?.Invoke();
-        Status = $"Usunięto jednostkę {symbol}.";
+        Status = Loc.T("st_unit_deleted", symbol);
     });
 }

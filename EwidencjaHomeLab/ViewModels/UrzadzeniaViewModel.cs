@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -123,12 +124,12 @@ public partial class UrzadzeniaViewModel : ViewModelBase
                 zmiany.Add(new Zmiana(pole, Nz(stara), Nz(nowa)));
         }
 
-        Porownaj("Nazwa", stare.Nazwa, Nazwa);
-        Porownaj("Rodzaj", stare.RodzajNazwa, NazwaRodzaju(rodzajId));
-        Porownaj("Producent", stare.Producent, Producent);
-        Porownaj("Model", stare.Model, Model);
-        Porownaj("Numer seryjny", stare.NumerSeryjny, NumerSeryjny);
-        Porownaj("Zestaw", EtykietaZestawu(stare.ZestawId), EtykietaZestawu(zestawId));
+        Porownaj(Loc.T("lbl_name"), stare.Nazwa, Nazwa);
+        Porownaj(Loc.T("lbl_kind"), stare.RodzajNazwa, NazwaRodzaju(rodzajId));
+        Porownaj(Loc.T("lbl_vendor"), stare.Producent, Producent);
+        Porownaj(Loc.T("lbl_model"), stare.Model, Model);
+        Porownaj(Loc.T("lbl_serial"), stare.NumerSeryjny, NumerSeryjny);
+        Porownaj(Loc.T("lbl_set"), EtykietaZestawu(stare.ZestawId), EtykietaZestawu(zestawId));
 
         return zmiany;
     }
@@ -138,7 +139,7 @@ public partial class UrzadzeniaViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(Nazwa))
         {
-            Status = "Podaj nazwę urządzenia.";
+            Status = Loc.T("st_enter_device_name");
             return;
         }
 
@@ -165,7 +166,7 @@ public partial class UrzadzeniaViewModel : ViewModelBase
         Zmieniono?.Invoke();
 
         var info = await _rejestr.ZglosAsync(id, "zmiana", zmiany);
-        Status = info ?? $"Zapisano {id}.";
+        Status = info ?? Loc.T("st_saved", id);
     });
 
     [RelayCommand]
@@ -177,6 +178,6 @@ public partial class UrzadzeniaViewModel : ViewModelBase
         await _repo.UsunUrzadzenieAsync(id);
         await OdswiezAsync();
         Zmieniono?.Invoke();
-        Status = $"Usunięto {id}.";
+        Status = Loc.T("st_deleted", id);
     });
 }

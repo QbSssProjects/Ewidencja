@@ -3,31 +3,36 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Models;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
-public sealed record PoleItem(PoleWyszukiwania Pole, string Etykieta)
+public sealed record PoleItem(PoleWyszukiwania Pole, string Klucz)
 {
+    public string Etykieta => Loc.T(Klucz);
     public override string ToString() => Etykieta;
 }
 
-public sealed record OperatorItem(OperatorWyszukiwania Wartosc, string Etykieta)
+public sealed record OperatorItem(OperatorWyszukiwania Wartosc, string Klucz)
 {
+    public string Etykieta => Loc.T(Klucz);
     public override string ToString() => Etykieta;
 }
 
 /// <summary>Jeden wiersz kryterium. Edytor wartości i lista operatorów zależą od typu wybranego pola/parametru.</summary>
 public partial class KryteriumViewModel : ObservableObject
 {
+    public Loc L => Loc.Instance;
+
     public static readonly PoleItem[] WszystkiePola =
     {
-        new(PoleWyszukiwania.Id, "ID"),
-        new(PoleWyszukiwania.Nazwa, "Nazwa"),
-        new(PoleWyszukiwania.Producent, "Producent"),
-        new(PoleWyszukiwania.Model, "Model"),
-        new(PoleWyszukiwania.NumerSeryjny, "Numer seryjny"),
-        new(PoleWyszukiwania.Opis, "Opis (zestawy)"),
-        new(PoleWyszukiwania.Parametr, "Parametr…")
+        new(PoleWyszukiwania.Id, "lbl_id"),
+        new(PoleWyszukiwania.Nazwa, "lbl_name"),
+        new(PoleWyszukiwania.Producent, "lbl_vendor"),
+        new(PoleWyszukiwania.Model, "lbl_model"),
+        new(PoleWyszukiwania.NumerSeryjny, "lbl_serial"),
+        new(PoleWyszukiwania.Opis, "field_desc_sets"),
+        new(PoleWyszukiwania.Parametr, "field_param")
     };
 
     private readonly IReadOnlyList<OpcjaParametru> _wszystkieOpcje;
@@ -129,32 +134,32 @@ public partial class KryteriumViewModel : ObservableObject
         Opcja = Opcje.FirstOrDefault();
     }
 
-    private static OperatorItem Op(OperatorWyszukiwania o, string etykieta) => new(o, etykieta);
+    private static OperatorItem Op(OperatorWyszukiwania o, string klucz) => new(o, klucz);
 
     private static OperatorItem[] OperatoryDla(TypParametru typ) => typ switch
     {
         TypParametru.Liczba or TypParametru.Pojemnosc => new[]
         {
-            Op(OperatorWyszukiwania.Rowna, "="),
-            Op(OperatorWyszukiwania.Wieksze, ">"),
-            Op(OperatorWyszukiwania.WiekszeRowne, "≥"),
-            Op(OperatorWyszukiwania.Mniejsze, "<"),
-            Op(OperatorWyszukiwania.MniejszeRowne, "≤")
+            Op(OperatorWyszukiwania.Rowna, "op_eq"),
+            Op(OperatorWyszukiwania.Wieksze, "op_gt"),
+            Op(OperatorWyszukiwania.WiekszeRowne, "op_ge"),
+            Op(OperatorWyszukiwania.Mniejsze, "op_lt"),
+            Op(OperatorWyszukiwania.MniejszeRowne, "op_le")
         },
         TypParametru.Data => new[]
         {
-            Op(OperatorWyszukiwania.Rowna, "dokładnie"),
-            Op(OperatorWyszukiwania.Wieksze, "po"),
-            Op(OperatorWyszukiwania.Mniejsze, "przed")
+            Op(OperatorWyszukiwania.Rowna, "op_exact"),
+            Op(OperatorWyszukiwania.Wieksze, "op_after"),
+            Op(OperatorWyszukiwania.Mniejsze, "op_before")
         },
         TypParametru.Wybor or TypParametru.TakNie => new[]
         {
-            Op(OperatorWyszukiwania.Rowna, "jest")
+            Op(OperatorWyszukiwania.Rowna, "op_is")
         },
         _ => new[]
         {
-            Op(OperatorWyszukiwania.Zawiera, "zawiera"),
-            Op(OperatorWyszukiwania.Rowna, "równa się")
+            Op(OperatorWyszukiwania.Zawiera, "op_contains"),
+            Op(OperatorWyszukiwania.Rowna, "op_equals")
         }
     };
 

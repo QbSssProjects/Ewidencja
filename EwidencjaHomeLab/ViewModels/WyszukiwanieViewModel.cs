@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -74,7 +75,7 @@ public partial class WyszukiwanieViewModel : ViewModelBase
     {
         if (WybranyWynik is null)
         {
-            Status = "Zaznacz wynik na liście.";
+            Status = Loc.T("st_select_result");
             return;
         }
 
@@ -96,7 +97,7 @@ public partial class WyszukiwanieViewModel : ViewModelBase
     [RelayCommand]
     private Task Szukaj() => RunAsync(async () =>
     {
-        Status = "Szukam…";
+        Status = Loc.T("st_searching");
         var wyniki = await _repo.SzukajAsync(DoDefinicji(), CancellationToken.None);
 
         Wyniki.Clear();
@@ -104,9 +105,9 @@ public partial class WyszukiwanieViewModel : ViewModelBase
 
         Status = wyniki.Count switch
         {
-            0 => "Brak wyników.",
-            >= 500 => "Pokazano pierwsze 500 wyników, zawęź kryteria.",
-            _ => $"Znaleziono: {wyniki.Count}."
+            0 => Loc.T("st_no_results"),
+            >= 500 => Loc.T("st_first_500"),
+            _ => Loc.T("st_found", wyniki.Count)
         };
     });
 
@@ -116,14 +117,14 @@ public partial class WyszukiwanieViewModel : ViewModelBase
         var nazwa = NazwaZapisu.Trim();
         if (nazwa.Length == 0)
         {
-            Status = "Podaj nazwę wyszukiwania.";
+            Status = Loc.T("st_enter_search_name");
             return;
         }
 
         await _repo.ZapiszWyszukiwanieAsync(nazwa, DoDefinicji().ToJson());
         await OdswiezZapisaneAsync();
         WybraneZapisane = Zapisane.FirstOrDefault(z => z.Nazwa == nazwa);
-        Status = $"Zapisano wyszukiwanie „{nazwa}”.";
+        Status = Loc.T("st_search_saved", nazwa);
     });
 
     [RelayCommand]
@@ -131,7 +132,7 @@ public partial class WyszukiwanieViewModel : ViewModelBase
     {
         if (WybraneZapisane is null)
         {
-            Status = "Wybierz zapisane wyszukiwanie z listy.";
+            Status = Loc.T("st_pick_saved");
             return;
         }
 
@@ -141,7 +142,7 @@ public partial class WyszukiwanieViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            Status = $"Nie można wczytać wyszukiwania: {ex.Message}";
+            Status = Loc.T("st_search_load_fail", ex.Message);
             return;
         }
 
@@ -156,7 +157,7 @@ public partial class WyszukiwanieViewModel : ViewModelBase
         var nazwa = WybraneZapisane.Nazwa;
         await _repo.UsunWyszukiwanieAsync(WybraneZapisane.Id);
         await OdswiezZapisaneAsync();
-        Status = $"Usunięto wyszukiwanie „{nazwa}”.";
+        Status = Loc.T("st_search_deleted", nazwa);
     });
 
     [RelayCommand]

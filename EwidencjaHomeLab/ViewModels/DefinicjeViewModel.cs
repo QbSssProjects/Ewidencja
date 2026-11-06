@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -15,8 +16,8 @@ public partial class DefinicjeViewModel : ViewModelBase
     public ObservableCollection<OpcjaParametru> Opcje { get; } = new();
     public ObservableCollection<JednostkaParametru> JednostkiParametru { get; } = new();
     public ObservableCollection<Jednostka> Katalog { get; } = new();
-    public TypParametru[] Typy { get; } = Enum.GetValues<TypParametru>();
-    public Pozycja[] TypyRaportuStatusu => TypyRaportu.DlaStatusu;
+    public ObservableCollection<Pozycja> Typy { get; } = new();
+    public ObservableCollection<Pozycja> TypyRaportuStatusu { get; } = new();
 
     public event Action? Zmieniono;
 
@@ -24,6 +25,7 @@ public partial class DefinicjeViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NowyTypWybor))]
+    [NotifyPropertyChangedFor(nameof(NowyTypPozycja))]
     private TypParametru _nowyTyp = TypParametru.Tekst;
 
     /// <summary>Nowa lista rozwijana domyślnie jest multi-choice; można to odznaczyć przy tworzeniu.</summary>
@@ -52,10 +54,43 @@ public partial class DefinicjeViewModel : ViewModelBase
     public bool ZmianaWyboruWidoczna => Wybrana is { Typ: TypParametru.Wybor, Rola: null };
 
     public string PrzelacznikWyboruTekst => Wybrana?.Wielokrotny == true
-        ? "Zmień na wybór pojedynczy"
-        : "Zmień na wybór wielokrotny (multi-choice)";
+        ? Loc.T("toggle_to_single")
+        : Loc.T("toggle_to_multi");
 
-    public DefinicjeViewModel(InwentarzRepository repo) => _repo = repo;
+    public DefinicjeViewModel(InwentarzRepository repo)
+    {
+        _repo = repo;
+        OdswiezEtykiety();
+    }
+
+    /// <summary>Typ nowego parametru jako pozycja listy z przetłumaczoną nazwą (ComboBox wiąże ten element).</summary>
+    public Pozycja? NowyTypPozycja
+    {
+        get => Typy.FirstOrDefault(p => p.Kod == NowyTyp.ToDb());
+        set
+        {
+            if (value is not null) NowyTyp = TypParametruExt.FromDb(value.Kod);
+        }
+    }
+
+    /// <summary>Buduje listy typów w aktualnym języku, zachowując zaznaczone pozycje (wołane też po zmianie języka).</summary>
+    public void OdswiezEtykiety()
+    {
+        var kodTypu = NowyTyp.ToDb();
+        var kodRaportu = TypRaportuOpcji?.Kod ?? "status";
+
+        Typy.Clear();
+        foreach (var t in Enum.GetValues<TypParametru>())
+            Typy.Add(new Pozycja(t.ToDb(), Loc.T("ptype_" + t.ToDb())));
+
+        TypyRaportuStatusu.Clear();
+        foreach (var p in TypyRaportu.DlaStatusu)
+            TypyRaportuStatusu.Add(p);
+
+        OnPropertyChanged(nameof(NowyTypPozycja));
+        TypRaportuOpcji = TypyRaportuStatusu.FirstOrDefault(p => p.Kod == kodRaportu) ?? TypyRaportuStatusu[^1];
+        OnPropertyChanged(nameof(PrzelacznikWyboruTekst));
+    }
 
     partial void OnWybranaChanged(DefinicjaParametru? value) => _ = LadujSzczegolyAsync();
 
@@ -110,7 +145,7 @@ public partial class DefinicjeViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(NowaNazwa))
         {
-            Status = "Podaj nazwę parametru.";
+            Status = Loc.T("st_enter_param_name");
             return;
         }
 
@@ -118,7 +153,7 @@ public partial class DefinicjeViewModel : ViewModelBase
         NowaNazwa = "";
         await OdswiezAsync();
         Zmieniono?.Invoke();
-        Status = "Dodano definicję parametru.";
+        Status = Loc.T("st_param_added");
     });
 
     [RelayCommand]
@@ -128,7 +163,7 @@ public partial class DefinicjeViewModel : ViewModelBase
 
         if (Wybrana.Rola is not null)
         {
-            Status = "Parametru wbudowanego nie można usunąć.";
+            Status = Loc.T("st_builtin_nodelete");
             return;
         }
 
@@ -136,7 +171,7 @@ public partial class DefinicjeViewModel : ViewModelBase
         await _repo.UsunDefinicjeAsync(Wybrana.Id);
         await OdswiezAsync();
         Zmieniono?.Invoke();
-        Status = "Usunięto definicję.";
+        Status = Loc.T("st_def_deleted");
     });
 
     // ----- opcje list rozwijanych -----
@@ -174,13 +209,13 @@ public partial class DefinicjeViewModel : ViewModelBase
         var zmieniono = await _repo.ZmienWielokrotnyAsync(def.Id, !def.Wielokrotny);
         if (zmieniono == 0)
         {
-            Status = "Nie można przełączyć na wybór pojedynczy: niektóre obiekty mają już zaznaczonych kilka opcji tego parametru.";
+            Status = Loc.T("st_cant_single");
             return;
         }
 
         await OdswiezAsync(def.Id);
         Zmieniono?.Invoke();
-        Status = def.Wielokrotny ? "Lista jest teraz pojedynczego wyboru." : "Lista jest teraz multi-choice.";
+        Status = def.Wielokrotny ? Loc.T("st_list_single") : Loc.T("st_list_multi");
     });
 
     /// <summary>Zmienia, jaki raport wywołuje zmiana statusu na zaznaczoną opcję.</summary>

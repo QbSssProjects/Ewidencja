@@ -1,3 +1,5 @@
+using EwidencjaHomeLab.Localization;
+
 namespace EwidencjaHomeLab.Models;
 
 public sealed record PoleKarty(string Etykieta, string Wartosc);
@@ -50,7 +52,7 @@ public static class Formatowanie
             TypParametru.Tekst => w.Tekst ?? "—",
             TypParametru.Liczba => Liczba(w, jednostki),
             TypParametru.Pojemnosc => w.Bajty is { } b ? Pojemnosc(b) : "—",
-            TypParametru.TakNie => w.Bool is true ? "tak" : "nie",
+            TypParametru.TakNie => w.Bool is true ? Loc.T("yes") : Loc.T("no"),
             TypParametru.Data => w.Data?.ToString("dd.MM.yyyy") ?? "—",
             TypParametru.Wybor => Wybor(w, opcje),
             _ => "—"

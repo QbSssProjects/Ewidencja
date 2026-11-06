@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
 using EwidencjaHomeLab.Settings;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -9,6 +10,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private readonly InwentarzRepository _repo;
     private readonly DbSettingsStore _store;
+    private readonly UiSettingsStore _ui;
 
     public RejestrZmian Rejestr { get; }
     public UrzadzeniaViewModel Urzadzenia { get; }
@@ -31,10 +33,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// <summary>Zakończenie startowego łączenia; okno czeka na nie, zanim zdecyduje, czy pokazać ustawienia.</summary>
     public Task Inicjalizacja { get; }
 
-    public MainWindowViewModel(InwentarzRepository repo, DbSettingsStore store)
+    public MainWindowViewModel(InwentarzRepository repo, DbSettingsStore store, UiSettingsStore ui)
     {
         _repo = repo;
         _store = store;
+        _ui = ui;
 
         Rejestr = new RejestrZmian(repo);
         Urzadzenia = new UrzadzeniaViewModel(repo, Rejestr);
@@ -139,7 +142,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         if (!Ustawienia.MoznaPolaczycAutomatycznie)
         {
-            Status = "Brak połączenia z bazą. Skonfiguruj: Plik → Ustawienia bazy danych.";
+            Status = Loc.T("st_no_conn");
             return;
         }
 
@@ -153,12 +156,38 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         await PolaczAsync(ustawienia);
     });
 
+    /// <summary>Przełącza język, zapamiętuje wybór i przeładowuje listy z etykietami liczonymi w kodzie.</summary>
+    public Task ZmienJezykAsync(string kod) => RunAsync(async () =>
+    {
+        if (!Loc.Instance.Ustaw(kod))
+        {
+            Status = Loc.T("st_lang_missing", kod);
+            return;
+        }
+
+        _ui.Save(new UiSettings { Jezyk = kod });
+        Definicje.OdswiezEtykiety();
+
+        if (Skonfigurowane)
+        {
+            // te same odświeżenia co przy łączeniu, ale z zachowaniem zaznaczenia
+            await Definicje.OdswiezAsync(Definicje.Wybrana?.Id);
+            await Jednostki.OdswiezAsync();
+            await Rodzaje.OdswiezAsync(Rodzaje.Wybrany?.Id);
+            await Zestawy.OdswiezAsync(Zestawy.Wybrany?.Id);
+            await Urzadzenia.OdswiezAsync(Urzadzenia.Wybrane?.Id);
+            await Raporty.OdswiezAsync();
+        }
+
+        Status = Loc.T("st_lang_changed", Loc.Instance.Nazwa);
+    });
+
     private Task PolaczAsync(DbSettings ustawienia) => RunAsync(async () =>
     {
         Ustawienia = ustawienia;
         var connectionString = ustawienia.BuildConnectionString();
 
-        Status = $"Łączenie z {ustawienia.Opis}…";
+        Status = Loc.T("st_connecting_to", ustawienia.Opis);
         await InwentarzRepository.TestujPolaczenieAsync(connectionString); // wyjątek trafi do statusu
         _repo.Konfiguruj(connectionString);
 
@@ -171,6 +200,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         await Urzadzenia.OdswiezAsync();
         await Raporty.OdswiezAsync();
 
-        Status = $"Połączono: {ustawienia.Opis}";
+        Status = Loc.T("st_connected", ustawienia.Opis);
     });
 }

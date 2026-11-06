@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using EwidencjaHomeLab.Models;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -61,7 +62,7 @@ public partial class ParametrWartoscViewModel : ObservableObject
         get
         {
             var nazwy = Wybory.Where(w => w.Zaznaczona).Select(w => w.Opcja.Wartosc).ToList();
-            return nazwy.Count == 0 ? "(nie wybrano)" : string.Join(", ", nazwy);
+            return nazwy.Count == 0 ? Loc.T("none_selected") : string.Join(", ", nazwy);
         }
     }
 

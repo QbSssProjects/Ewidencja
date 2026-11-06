@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
 using EwidencjaHomeLab.ViewModels;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -61,7 +62,7 @@ public partial class ParametryEditorViewModel : ViewModelBase
     {
         if (_obiektId is null)
         {
-            Status = "Najpierw zapisz obiekt, potem uzupełnij parametry.";
+            Status = Loc.T("st_save_object_first");
             return;
         }
 
@@ -94,6 +95,6 @@ public partial class ParametryEditorViewModel : ViewModelBase
         await WczytajAsync(id, _rodzajId); // stan z bazy do kolejnych porównań
 
         var info = await _rejestr.ZglosAsync(id, typ, zmiany);
-        Status = info ?? "Parametry zapisane.";
+        Status = info ?? Loc.T("st_params_saved");
     });
 }

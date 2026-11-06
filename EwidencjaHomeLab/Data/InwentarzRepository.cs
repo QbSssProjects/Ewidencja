@@ -1,5 +1,6 @@
 using EwidencjaHomeLab.Models;
 using YBNpgsql;
+using EwidencjaHomeLab.Localization;
 
 
 namespace EwidencjaHomeLab.Data;
@@ -29,7 +30,7 @@ public sealed partial class InwentarzRepository
     /// <summary>Pobiera skonfigurowane źródło danych lub zgłasza wyjątek, gdy brak konfiguracji.</summary>
     /// <exception cref="InvalidOperationException">Połączenie nie zostało skonfigurowane.</exception>
     private NpgsqlDataSource Ds => _ds ??
-        throw new InvalidOperationException("Brak połączenia z bazą. Skonfiguruj je w menu Plik → Ustawienia bazy danych.");
+        throw new InvalidOperationException(Loc.T("err_repo_no_conn"));
 
     /// <summary>Określa, czy repozytorium ma skonfigurowane źródło połączeń.</summary>
     public bool JestSkonfigurowane => _ds is not null;

@@ -8,6 +8,7 @@ using EwidencjaHomeLab.Models;
 using EwidencjaHomeLab.Pdf;
 using EwidencjaHomeLab.ViewModels;
 using QuestPDF.Fluent;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.Views;
 
@@ -18,6 +19,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        BudujMenuJezyka();
 
         // Kontekst danych ustawia się dopiero po konstruktorze, więc na niego czekamy.
         DataContextChanged += (_, _) => PodepnijRejestr();
@@ -50,6 +52,33 @@ public partial class MainWindow : Window
                 e.Handled = true;
             }
         };
+    }
+
+    /// <summary>Podmenu Język: jedna pozycja na każdy plik z Assets/Lang.</summary>
+    private void BudujMenuJezyka()
+    {
+        MenuJezyk.Items.Clear();
+
+        foreach (var jezyk in Loc.Dostepne())
+        {
+            var kod = jezyk.Kod;
+
+            var pozycja = new MenuItem
+            {
+                Header = jezyk.Nazwa,
+                ToggleType = MenuItemToggleType.Radio,
+                GroupName = "jezyk",
+                IsChecked = kod == Loc.Instance.Kod
+            };
+
+            pozycja.Click += async (_, _) =>
+            {
+                if (DataContext is MainWindowViewModel main)
+                    await main.ZmienJezykAsync(kod);
+            };
+
+            MenuJezyk.Items.Add(pozycja);
+        }
     }
 
     // ---------- raporty: okno po zapisie zmian ----------
@@ -90,7 +119,7 @@ public partial class MainWindow : Window
         {
             // bez tego błąd w oknie raportu znikałby bez śladu
             Debug.WriteLine(ex);
-            main.Status = $"Nie udało się otworzyć okna raportu: {ex.GetType().Name}: {ex.Message}";
+            main.Status = Loc.T("st_report_open_fail", ex.GetType().Name, ex.Message);
         }
     }
 
@@ -116,7 +145,7 @@ public partial class MainWindow : Window
 
         var plik = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Zapisz raport PDF",
+            Title = Loc.T("dlg_save_report"),
             SuggestedFileName = r.Numer.Replace('/', '-') + ".pdf",
             DefaultExtension = "pdf",
             FileTypeChoices = new[] { FilePickerFileTypes.Pdf }
@@ -131,12 +160,12 @@ public partial class MainWindow : Window
                 await strumien.WriteAsync(r.Pdf);
             }
 
-            main.Status = $"Zapisano PDF: {plik.Name}";
+            main.Status = Loc.T("st_pdf_saved", plik.Name);
             OtworzPlik(plik);
         }
         catch (Exception ex)
         {
-            main.Status = $"Błąd zapisu PDF: {ex.Message}";
+            main.Status = Loc.T("st_pdf_save_err", ex.Message);
         }
     }
 
@@ -203,9 +232,7 @@ public partial class MainWindow : Window
         // pytamy tylko wtedy, gdy w zestawie są jakieś komponenty
         if (main.Zestawy.Czlonkowie.Count > 0)
         {
-            var okno = new PytanieWindow(
-                "Raport PDF zestawu",
-                "Czy dodać szczegółowe informacje o komponentach? Każdy komponent trafi na osobną stronę, z własnym numerem i kodem kreskowym.");
+            var okno = new PytanieWindow(Loc.T("win_ask_set_pdf"), Loc.T("ask_set_pdf_details"));
 
             var odpowiedz = await okno.ShowDialog<bool?>(this);
             if (odpowiedz is null) return; // Anuluj albo zamknięcie okna
@@ -222,7 +249,7 @@ public partial class MainWindow : Window
 
         if (id is null)
         {
-            main.Status = "Zaznacz pozycję, dla której chcesz wygenerować PDF.";
+            main.Status = Loc.T("st_pick_item_pdf");
             return;
         }
 
@@ -231,7 +258,7 @@ public partial class MainWindow : Window
 
         var plik = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Zapisz kartę PDF",
+            Title = Loc.T("dlg_save_card"),
             SuggestedFileName = id.Replace('/', '-') + ".pdf", // ukośniki nie nadają się do nazwy pliku
             DefaultExtension = "pdf",
             FileTypeChoices = new[] { FilePickerFileTypes.Pdf }
@@ -246,12 +273,12 @@ public partial class MainWindow : Window
                 await Task.Run(() => KartaPdf.Utworz(dane).GeneratePdf(strumien));
             }
 
-            main.Status = $"Zapisano PDF: {plik.Name}";
+            main.Status = Loc.T("st_pdf_saved", plik.Name);
             OtworzPlik(plik);
         }
         catch (Exception ex)
         {
-            main.Status = $"Błąd generowania PDF: {ex.Message}";
+            main.Status = Loc.T("st_pdf_gen_err", ex.Message);
         }
     }
 

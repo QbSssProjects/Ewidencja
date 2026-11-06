@@ -4,6 +4,7 @@ using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Settings;
 using EwidencjaHomeLab.ViewModels;
 using YBNpgsql;
+using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -52,10 +53,10 @@ public partial class UstawieniaBazyViewModel : ViewModelBase
 
     private string? Waliduj()
     {
-        if (string.IsNullOrWhiteSpace(Host)) return "Podaj adres serwera.";
-        if (Port is not { } p || p < 1 || p > 65535) return "Port musi być liczbą od 1 do 65535.";
-        if (string.IsNullOrWhiteSpace(Database)) return "Podaj nazwę bazy.";
-        if (string.IsNullOrWhiteSpace(Username)) return "Podaj nazwę użytkownika.";
+        if (string.IsNullOrWhiteSpace(Host)) return Loc.T("val_host");
+        if (Port is not { } p || p < 1 || p > 65535) return Loc.T("val_port");
+        if (string.IsNullOrWhiteSpace(Database)) return Loc.T("val_database");
+        if (string.IsNullOrWhiteSpace(Username)) return Loc.T("val_user");
         return null;
     }
 
@@ -68,16 +69,16 @@ public partial class UstawieniaBazyViewModel : ViewModelBase
         }
 
         Zajety = true;
-        Status = "Łączenie…";
+        Status = Loc.T("st_testing");
         try
         {
             await InwentarzRepository.TestujPolaczenieAsync(DoUstawien().BuildConnectionString());
-            Status = "Połączenie działa.";
+            Status = Loc.T("st_conn_ok");
             return true;
         }
         catch (Exception ex)
         {
-            Status = $"Nie udało się połączyć: {ex.Message}";
+            Status = Loc.T("st_conn_fail", ex.Message);
             return false;
         }
         finally
