@@ -88,7 +88,7 @@
               </ListBox.ItemTemplate>
             </ListBox>
           </DockPanel>
-
+          
           <Grid Grid.Column="2" RowDefinitions="Auto,Auto,Auto,*,Auto">
             <!-- nagłówek: ID zaznaczonego urządzenia albo tekst "Nowe urządzenie" -->
             <Panel>

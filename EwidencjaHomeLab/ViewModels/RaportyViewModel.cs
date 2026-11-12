@@ -21,6 +21,8 @@ public partial class RaportyViewModel : ViewModelBase
     /// <summary>"Raporty (3)", gdy czekają przełożone szkice.</summary>
     public string NaglowekZakladki => Szkice.Count > 0 ? Loc.T("tab_reports_n", Szkice.Count) : Loc.T("tab_reports");
 
+    public object Raporty { get; }
+
     public RaportyViewModel(InwentarzRepository repo)
     {
         _repo = repo;

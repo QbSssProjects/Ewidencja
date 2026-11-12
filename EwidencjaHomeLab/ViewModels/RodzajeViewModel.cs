@@ -128,6 +128,8 @@ public partial class RodzajeViewModel : ViewModelBase
     /// </summary>
     public bool MoznaUsunac => Wybrany is { Wbudowany: false };
 
+    public object Rodzaje { get; }
+
     /// <summary>Tworzy ViewModel i przypisuje repozytorium używane przez jego operacje.</summary>
     /// <param name="repo">Skonfigurowane repozytorium inwentarza; nie może być <see langword="null"/>.</param>
     /// <example>
@@ -250,7 +252,6 @@ public partial class RodzajeViewModel : ViewModelBase
             Status = Loc.T("st_enter_kind_name");
             return;
         }
-
         long id;
         if (Wybrany is null)
         {

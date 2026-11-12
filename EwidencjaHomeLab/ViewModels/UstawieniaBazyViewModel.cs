@@ -1,8 +1,9 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
+using EwidencjaHomeLab.Models;
 using EwidencjaHomeLab.Settings;
-using EwidencjaHomeLab.ViewModels;
 using YBNpgsql;
 using EwidencjaHomeLab.Localization;
 
@@ -10,7 +11,8 @@ namespace EwidencjaHomeLab.ViewModels;
 
 public partial class UstawieniaBazyViewModel : ViewModelBase
 {
-    public SslMode[] TrybySsl { get; } = Enum.GetValues<SslMode>();
+    /// <summary>Tryby SSL z przetłumaczonymi nazwami (Kod = nazwa wartości SslMode).</summary>
+    public ObservableCollection<Pozycja> TrybySsl { get; } = new();
 
     /// <summary>true = zapisz i zamknij, false = anuluj.</summary>
     public event Action<bool>? Zamknij;
@@ -21,7 +23,10 @@ public partial class UstawieniaBazyViewModel : ViewModelBase
     [ObservableProperty] private string _username = "";
     [ObservableProperty] private string _password = "";
     [ObservableProperty] private bool _zapamietajHaslo;
-    [ObservableProperty] private SslMode _trybSsl = SslMode.Prefer;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TrybSslPozycja))]
+    private SslMode _trybSsl = SslMode.Prefer;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Wolny))]
@@ -29,8 +34,25 @@ public partial class UstawieniaBazyViewModel : ViewModelBase
 
     public bool Wolny => !Zajety;
 
+    /// <summary>Wybrany tryb SSL jako pozycja listy (ComboBox wiąże ten element).</summary>
+    public Pozycja? TrybSslPozycja
+    {
+        get => TrybySsl.FirstOrDefault(p => p.Kod == TrybSsl.ToString());
+        set
+        {
+            if (value is not null && Enum.TryParse<SslMode>(value.Kod, out var tryb))
+                TrybSsl = tryb;
+        }
+    }
+
     public UstawieniaBazyViewModel(DbSettings s)
     {
+        foreach (var tryb in Enum.GetValues<SslMode>())
+        {
+            var klucz = "ssl_" + tryb.ToString().ToLowerInvariant();
+            TrybySsl.Add(new Pozycja(tryb.ToString(), Loc.Instance.Ma(klucz) ? Loc.T(klucz) : tryb.ToString()));
+        }
+
         Host = s.Host;
         Port = s.Port;
         Database = s.Database;

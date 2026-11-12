@@ -231,5 +231,19 @@
   "pdf_col_barcode": "Barcode",
   "pdf_col_sn": "S/N",
   "pdf_generated_at": "Generated: {0:dd.MM.yyyy HH:mm}",
-  "pdf_page": "Page "
+  "pdf_page": "Page ",
+  "ssl_disable": "Disabled (Disable)",
+  "ssl_allow": "Allowed (Allow)",
+  "ssl_prefer": "Preferred (Prefer)",
+  "ssl_require": "Required (Require)",
+  "ssl_verifyca": "Required + CA verification (VerifyCA)",
+  "ssl_verifyfull": "Required + full verification (VerifyFull)",
+  "match_id": "ID",
+  "match_name": "name",
+  "match_sn": "S/N: ",
+  "match_vendor": "manufacturer: ",
+  "match_model": "model: ",
+  "match_desc": "description"
+  
+  
 }

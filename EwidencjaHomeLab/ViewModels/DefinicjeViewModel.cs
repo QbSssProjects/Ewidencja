@@ -73,6 +73,8 @@ public partial class DefinicjeViewModel : ViewModelBase
         }
     }
 
+    public object Definicje { get; }
+
     /// <summary>Buduje listy typów w aktualnym języku, zachowując zaznaczone pozycje (wołane też po zmianie języka).</summary>
     public void OdswiezEtykiety()
     {

@@ -16,6 +16,7 @@ public partial class ZestawyViewModel : ViewModelBase
     public ObservableCollection<Zestaw> Lista { get; } = new();
     public ObservableCollection<Urzadzenie> Czlonkowie { get; } = new();
     public ParametryEditorViewModel Parametry { get; }
+    public object Zestawy { get; }
 
     public event Action? Zmieniono;
 

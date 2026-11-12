@@ -231,5 +231,18 @@
   "pdf_col_barcode": "Kod kreskowy",
   "pdf_col_sn": "S/N",
   "pdf_generated_at": "Wygenerowano: {0:dd.MM.yyyy HH:mm}",
-  "pdf_page": "Strona "
+  "pdf_page": "Strona ",
+  "ssl_disable": "Wyłączony (Disable)",
+  "ssl_allow": "Dozwolony (Allow)",
+  "ssl_prefer": "Preferowany (Prefer)",
+  "ssl_require": "Wymagany (Require)",
+  "ssl_verifyca": "Wymagany + weryfikacja CA (VerifyCA)",
+  "ssl_verifyfull": "Wymagany + pełna weryfikacja (VerifyFull)",
+  "match_id": "ID",
+  "match_name": "nazwa",
+  "match_sn": "S/N: ",
+  "match_vendor": "producent: ",
+  "match_model": "model: ",
+  "match_desc": "opis"
+  
 }

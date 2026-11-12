@@ -3,13 +3,13 @@
         xmlns:viewModels="clr-namespace:EwidencjaHomeLab.ViewModels"
         x:Class="EwidencjaHomeLab.Views.UstawieniaBazyWindow"
         x:DataType="viewModels:UstawieniaBazyViewModel"
-        Title="Ustawienia bazy danych"
+        Title="{Binding L[win_db_title]}"
         Width="500"
         SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner">
     <StackPanel Margin="20" Spacing="12">
-        <TextBlock Text="Konfiguracja połączenia z bazą danych"
+        <TextBlock Text="{Binding L[hdr_db_config]}"
                    FontSize="18"
                    FontWeight="SemiBold" />
 
@@ -18,10 +18,10 @@
               ColumnSpacing="10"
               RowSpacing="8"
               IsEnabled="{Binding Wolny}">
-            <TextBlock Grid.Row="0" Grid.Column="0" Text="Serwer" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding L[lbl_host]}" VerticalAlignment="Center" />
             <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Host}" PlaceholderText="localhost" />
 
-            <TextBlock Grid.Row="1" Grid.Column="0" Text="Port" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding L[lbl_port]}" VerticalAlignment="Center" />
             <NumericUpDown Grid.Row="1"
                            Grid.Column="1"
                            Value="{Binding Port}"
@@ -29,26 +29,27 @@
                            Maximum="65535"
                            FormatString="0" />
 
-            <TextBlock Grid.Row="2" Grid.Column="0" Text="Nazwa bazy" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding L[lbl_database]}" VerticalAlignment="Center" />
             <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Database}" />
 
-            <TextBlock Grid.Row="3" Grid.Column="0" Text="Użytkownik" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding L[lbl_user]}" VerticalAlignment="Center" />
             <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Username}" />
 
-            <TextBlock Grid.Row="4" Grid.Column="0" Text="Hasło" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="{Binding L[lbl_password]}" VerticalAlignment="Center" />
             <TextBox Grid.Row="4"
                      Grid.Column="1"
                      Text="{Binding Password}"
                      PasswordChar="●" />
 
-            <TextBlock Grid.Row="5" Grid.Column="0" Text="Tryb SSL" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="5" Grid.Column="0" Text="{Binding L[lbl_ssl]}" VerticalAlignment="Center" />
             <ComboBox Grid.Row="5"
                       Grid.Column="1"
+                      HorizontalAlignment="Stretch"
                       ItemsSource="{Binding TrybySsl}"
-                      SelectedItem="{Binding TrybSsl}" />
+                      SelectedItem="{Binding TrybSslPozycja}" />
         </Grid>
 
-        <CheckBox Content="Zapamiętaj hasło"
+        <CheckBox Content="{Binding L[chk_remember_pwd]}"
                   IsChecked="{Binding ZapamietajHaslo}"
                   IsEnabled="{Binding Wolny}" />
 
@@ -58,14 +59,14 @@
         <StackPanel Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Spacing="8">
-            <Button Content="Testuj połączenie"
+            <Button Content="{Binding L[btn_test_conn]}"
                     Command="{Binding TestujCommand}"
                     IsEnabled="{Binding Wolny}" />
-            <Button Content="Zapisz"
+            <Button Content="{Binding L[btn_save]}"
                     Command="{Binding ZapiszCommand}"
                     IsEnabled="{Binding Wolny}"
                     IsDefault="True" />
-            <Button Content="Anuluj"
+            <Button Content="{Binding L[btn_cancel]}"
                     Command="{Binding AnulujCommand}"
                     IsCancel="True" />
         </StackPanel>

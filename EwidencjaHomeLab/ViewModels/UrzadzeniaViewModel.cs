@@ -17,6 +17,7 @@ public partial class UrzadzeniaViewModel : ViewModelBase
     public ObservableCollection<Zestaw> ZestawyDoWyboru { get; } = new();
     public ObservableCollection<RodzajUrzadzenia> RodzajeDoWyboru { get; } = new();
     public ParametryEditorViewModel Parametry { get; }
+    public object Urzadzenia { get; }
 
     public event Action? Zmieniono;
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using EwidencjaHomeLab.Localization;
 using EwidencjaHomeLab.Models;
 using YBNpgsql;
 
@@ -46,7 +47,8 @@ public sealed partial class InwentarzRepository
     /// <summary>
     /// Wykonuje szybkie wyszukiwanie urządzeń i zestawów po identyfikatorze, nazwie, danych
     /// podstawowych oraz wyświetlanych wartościach parametrów. Wyniki są sortowane według trafności
-    /// i nazwy, a liczba zwracanych pozycji jest ograniczona do 50.
+    /// i nazwy, a liczba zwracanych pozycji jest ograniczona do 50. Opisy dopasowań (@l_*) są
+    /// przekazywane jako parametry, żeby były w języku interfejsu.
     /// </summary>
     /// <param name="tekst">Fraza wyszukiwania; białe znaki na początku i końcu są usuwane.</param>
     /// <param name="ct">Token anulowania wyszukiwania.</param>
@@ -59,11 +61,11 @@ public sealed partial class InwentarzRepository
         const string sql = """
             (SELECT u.id, 'U'::text AS typ, u.nazwa,
                     COALESCE(
-                        CASE WHEN u.id ILIKE @qid OR u.id ILIKE @q THEN 'ID' END,
-                        CASE WHEN u.nazwa ILIKE @q THEN 'nazwa' END,
-                        CASE WHEN u.numer_seryjny ILIKE @q THEN 'S/N: ' || u.numer_seryjny END,
-                        CASE WHEN u.producent ILIKE @q THEN 'producent: ' || u.producent END,
-                        CASE WHEN u.model ILIKE @q THEN 'model: ' || u.model END,
+                        CASE WHEN u.id ILIKE @qid OR u.id ILIKE @q THEN @l_id END,
+                        CASE WHEN u.nazwa ILIKE @q THEN @l_name END,
+                        CASE WHEN u.numer_seryjny ILIKE @q THEN @l_sn || u.numer_seryjny END,
+                        CASE WHEN u.producent ILIKE @q THEN @l_vendor || u.producent END,
+                        CASE WHEN u.model ILIKE @q THEN @l_model || u.model END,
                         (SELECT p.parametr || ' = ' || p.wartosc FROM v_parametry p
                           WHERE p.obiekt_id = u.id AND p.wartosc ILIKE @q LIMIT 1)
                     ) AS dopasowanie,
@@ -79,9 +81,9 @@ public sealed partial class InwentarzRepository
             UNION ALL
             (SELECT z.id, 'Z'::text, z.nazwa,
                     COALESCE(
-                        CASE WHEN z.id ILIKE @qid OR z.id ILIKE @q THEN 'ID' END,
-                        CASE WHEN z.nazwa ILIKE @q THEN 'nazwa' END,
-                        CASE WHEN z.opis ILIKE @q THEN 'opis' END,
+                        CASE WHEN z.id ILIKE @qid OR z.id ILIKE @q THEN @l_id END,
+                        CASE WHEN z.nazwa ILIKE @q THEN @l_name END,
+                        CASE WHEN z.opis ILIKE @q THEN @l_desc END,
                         (SELECT p.parametr || ' = ' || p.wartosc FROM v_parametry p
                           WHERE p.obiekt_id = z.id AND p.wartosc ILIKE @q LIMIT 1)
                     ),
@@ -100,7 +102,13 @@ public sealed partial class InwentarzRepository
         {
             P("q", Like(tekst)),
             P("qid", Like(tekst.Replace('.', '/'))), // "26.10.2026" trafia w ID "U/1/26/10/2026"
-            P("raw", tekst)
+            P("raw", tekst),
+            P("l_id", Loc.T("match_id")),
+            P("l_name", Loc.T("match_name")),
+            P("l_sn", Loc.T("match_sn")),
+            P("l_vendor", Loc.T("match_vendor")),
+            P("l_model", Loc.T("match_model")),
+            P("l_desc", Loc.T("match_desc"))
         };
 
         return QueryCtAsync(sql, MapWynik, ps, ct);

@@ -156,7 +156,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         await PolaczAsync(ustawienia);
     });
 
-    /// <summary>Przełącza język, zapamiętuje wybór i przeładowuje listy z etykietami liczonymi w kodzie.</summary>
+    /// <summary>
+    /// Przełącza język. Teksty z XAML-a zmieniają się natychmiast (Loc zgłasza zmianę), a listy z etykietami
+    /// liczonymi w kodzie ładują się od nowo, równolegle, z zachowaniem zaznaczenia.
+    /// </summary>
     public Task ZmienJezykAsync(string kod) => RunAsync(async () =>
     {
         if (!Loc.Instance.Ustaw(kod))
@@ -167,19 +170,22 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         _ui.Save(new UiSettings { Jezyk = kod });
         Definicje.OdswiezEtykiety();
-
-        if (Skonfigurowane)
-        {
-            // te same odświeżenia co przy łączeniu, ale z zachowaniem zaznaczenia
-            await Definicje.OdswiezAsync(Definicje.Wybrana?.Id);
-            await Jednostki.OdswiezAsync();
-            await Rodzaje.OdswiezAsync(Rodzaje.Wybrany?.Id);
-            await Zestawy.OdswiezAsync(Zestawy.Wybrany?.Id);
-            await Urzadzenia.OdswiezAsync(Urzadzenia.Wybrane?.Id);
-            await Raporty.OdswiezAsync();
-        }
-
         Status = Loc.T("st_lang_changed", Loc.Instance.Nazwa);
+
+        if (!Skonfigurowane) return;
+
+        var definicjaId = Definicje.Wybrana?.Id;
+        var rodzajId = Rodzaje.Wybrany?.Id;
+        var zestawId = Zestawy.Wybrany?.Id;
+        var urzadzenieId = Urzadzenia.Wybrane?.Id;
+
+        await Task.WhenAll(
+            Definicje.OdswiezAsync(definicjaId),
+            Jednostki.OdswiezAsync(),
+            Rodzaje.OdswiezAsync(rodzajId),
+            Zestawy.OdswiezAsync(zestawId),
+            Urzadzenia.OdswiezAsync(urzadzenieId),
+            Raporty.OdswiezAsync());
     });
 
     private Task PolaczAsync(DbSettings ustawienia) => RunAsync(async () =>

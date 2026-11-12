@@ -107,9 +107,18 @@ public sealed class Loc : INotifyPropertyChanged
         _biezacy = nowy;
         Kod = kod;
 
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]")); // odświeża wszystkie L[...]
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Nazwa)));
+        PowiadomOZmianie();
         return true;
+    }
+
+    /// <summary>
+    /// Odświeża wszystkie wiązania L[...]. Avalonia dla własnych indekserów nasłuchuje nazwy "Item"
+    /// (nazwa właściwości indeksera w CLR), a dla kolekcji "Item[]", więc zgłaszamy obie oraz zmianę "wszystkiego".
+    /// </summary>
+    private void PowiadomOZmianie()
+    {
+        foreach (var nazwa in new[] { "Item[]", "Item", string.Empty })
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nazwa));
     }
 
     /// <summary>Język startowy: zapisany w ustawieniach, inaczej język systemu (jeśli jest plik), inaczej polski.</summary>
