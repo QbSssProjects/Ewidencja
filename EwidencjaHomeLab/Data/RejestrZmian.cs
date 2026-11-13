@@ -2,6 +2,7 @@ using System.Diagnostics;
 using EwidencjaHomeLab.Models;
 using EwidencjaHomeLab.Localization;
 
+
 namespace EwidencjaHomeLab.Data;
 
 /// <summary>
@@ -57,9 +58,14 @@ public sealed class RejestrZmian
     ///     new[] { new Zmiana("Stan", "Sprawny", "W naprawie") });
     /// </code>
     /// </example>
-    public async Task<string?> ZglosAsync(string obiektId, string typ, IReadOnlyList<Zmiana> zmiany)
+    public async Task<string?> ZglosAsync(
+        string obiektId, string typ, IReadOnlyList<Zmiana> zmiany, string? rozszerzenieId = null)
     {
         if (zmiany.Count == 0) return null;
+
+        // zmiany z rozszerzeń nie omijają historii i są w niej podpisane identyfikatorem addonu
+        if (rozszerzenieId is not null)
+            zmiany = zmiany.Prepend(new Zmiana(Loc.T("ext_source"), null, rozszerzenieId)).ToList();
 
         var (raportId, nowy) = await _repo.DodajZmianyDoSzkicuAsync(obiektId, typ, zmiany);
 

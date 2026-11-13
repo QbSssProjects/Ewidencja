@@ -7,7 +7,8 @@
         x:DataType="viewModels:MainWindowViewModel"
         x:Class="EwidencjaHomeLab.Views.MainWindow"
         Title="{Binding L[app_title]}" Width="1150" Height="740"
-        Icon="/Assets/icon.ico">
+        Icon="/Assets/icon.ico"
+        xmlns:ext="using:EwidencjaHomeLab.Extensions.UI">
 
   <DockPanel>
 
@@ -27,6 +28,7 @@
         </MenuItem>
         <!-- pozycje języków dodaje kod (BudujMenuJezyka), na podstawie plików z Assets/Lang -->
         <MenuItem x:Name="MenuJezyk" Header="{Binding L[menu_language]}" />
+        <MenuItem x:Name="MenuRozszerzenia" Header="{Binding L[menu_extensions]}" />
       </Menu>
 
       <!-- Okienko wyników pod polem wyszukiwania; nie kradnie fokusu, więc można pisać dalej -->
@@ -70,23 +72,16 @@
       <!-- ===================== URZĄDZENIA ===================== -->
       <TabItem Header="{Binding L[tab_devices]}">
         <Grid DataContext="{Binding Urzadzenia}" x:DataType="viewModels:UrzadzeniaViewModel"
-              ColumnDefinitions="320,16,*">
+              ColumnDefinitions="600,16,*">
 
           <DockPanel>
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
               <Button Content="{Binding L[btn_new_n]}" Command="{Binding NowyCommand}" />
               <Button Content="{Binding L[btn_refresh]}" Command="{Binding OdswiezCommand}" />
             </StackPanel>
-            <ListBox ItemsSource="{Binding Lista}" SelectedItem="{Binding Wybrane}">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="m:Urzadzenie">
-                  <StackPanel>
-                    <TextBlock Text="{Binding Nazwa}" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding Id}" FontSize="12" Opacity="0.6" />
-                  </StackPanel>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
+            <!-- siatka zastępuje dawną listę; kolumny dokładają rozszerzenia -->
+            <ext:SiatkaRozszerzalna Model="{Binding Siatka}" Wiersze="{Binding Wiersze}"
+                                    Wybrany="{Binding WybranyWiersz, Mode=TwoWay}" />
           </DockPanel>
           
           <Grid Grid.Column="2" RowDefinitions="Auto,Auto,Auto,*,Auto">

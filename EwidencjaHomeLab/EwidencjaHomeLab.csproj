@@ -35,4 +35,24 @@
         <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
 </ItemGroup>
+<ItemGroup>
+  <ProjectReference Include="..\EwidencjaHomeLab.Extensions.Contracts\EwidencjaHomeLab.Extensions.Contracts.csproj" />
+</ItemGroup>
+
+    <ItemGroup>
+        <!-- aplikacja zna tylko kontrakty; Worker i przykład budują się razem z nią, ale nie są do niej linkowane -->
+        <ProjectReference Include="..\EwidencjaHomeLab.Extensions.Contracts\EwidencjaHomeLab.Extensions.Contracts.csproj" />
+        <ProjectReference Include="..\EwidencjaHomeLab.Extensions.Worker\EwidencjaHomeLab.Extensions.Worker.csproj" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="..\EwidencjaHomeLab.Extensions.Sample.Barcode\EwidencjaHomeLab.Extensions.Sample.Barcode.csproj" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <Target Name="CopyExtensionProjects" AfterTargets="Build">
+        <ItemGroup>
+            <WorkerFiles Include="..\EwidencjaHomeLab.Extensions.Worker\bin\$(Configuration)\$(TargetFramework)\**\*.*" />
+            <SampleFiles Include="..\EwidencjaHomeLab.Extensions.Sample.Barcode\bin\$(Configuration)\$(TargetFramework)\**\*.*" />
+        </ItemGroup>
+        <Copy SourceFiles="@(WorkerFiles)" DestinationFiles="@(WorkerFiles->'$(OutDir)Worker\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(SampleFiles)" DestinationFiles="@(SampleFiles->'$(OutDir)Extensions\qbsss.device-barcode\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    </Target>
+    
 </Project>

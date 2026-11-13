@@ -1,0 +1,23 @@
+namespace EwidencjaHomeLab.Extensions.Contracts;
+
+/// <summary>
+/// Uprawnienia API 1.0. Manifest może prosić tylko o te z listy <see cref="Supported"/>; resztę (np. system.*,
+/// zapis zestawów) host odrzuca przy instalacji. Zasoby systemowe celowo nie mają odpowiednika w SDK.
+/// </summary>
+public static class Permissions
+{
+    public const string DevicesRead = "database.devices.read";
+    public const string DevicesCreate = "database.devices.create";
+    public const string DevicesUpdate = "database.devices.update";
+    public const string DevicesDelete = "database.devices.delete";   // usunięcie z archiwizacją (bez trwałego DELETE)
+    public const string SetsRead = "database.sets.read";
+    public const string UiDevicesColumnsRegister = "ui.devices.columns.register";
+    public const string UiDevicesRowsRead = "ui.devices.rows.read";
+
+    public static readonly IReadOnlyList<string> Supported = new[]
+    {
+        DevicesRead, DevicesCreate, DevicesUpdate, DevicesDelete, SetsRead, UiDevicesColumnsRegister, UiDevicesRowsRead
+    };
+
+    public static bool IsSupported(string? permission) => permission is not null && Supported.Contains(permission);
+}

@@ -829,6 +829,16 @@
             "related": ".XML"
           }
         }
+      },
+      "EwidencjaHomeLab.Extensions.Contracts/1.0.0": {
+        "type": "project",
+        "framework": ".NETCoreApp,Version=v10.0",
+        "compile": {
+          "bin/placeholder/EwidencjaHomeLab.Extensions.Contracts.dll": {}
+        },
+        "runtime": {
+          "bin/placeholder/EwidencjaHomeLab.Extensions.Contracts.dll": {}
+        }
       }
     }
   },
@@ -2009,6 +2019,11 @@
         "zxing.net.0.16.11.nupkg.sha512",
         "zxing.net.nuspec"
       ]
+    },
+    "EwidencjaHomeLab.Extensions.Contracts/1.0.0": {
+      "type": "project",
+      "path": "../EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj",
+      "msbuildProject": "../EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj"
     }
   },
   "projectFileDependencyGroups": {
@@ -2019,6 +2034,7 @@
       "Avalonia.Themes.Fluent >= 12.1.4",
       "AvaloniaUI.DiagnosticsSupport >= 2.2.3",
       "CommunityToolkit.Mvvm >= 8.4.2",
+      "EwidencjaHomeLab.Extensions.Contracts >= 1.0.0",
       "NpgsqlYugabyteDB >= 9.0.2.2",
       "QuestPDF >= 2026.9.1",
       "QuestPDF.Markdown >= 1.52.0",
@@ -2051,7 +2067,11 @@
         "net10.0": {
           "framework": "net10.0",
           "targetAlias": "net10.0",
-          "projectReferences": {}
+          "projectReferences": {
+            "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Contracts\\EwidencjaHomeLab.Extensions.Contracts.csproj": {
+              "projectPath": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Contracts\\EwidencjaHomeLab.Extensions.Contracts.csproj"
+            }
+          }
         }
       },
       "warningProperties": {

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
 using EwidencjaHomeLab.Localization;
+using EwidencjaHomeLab.Extensions.UI;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -18,6 +19,14 @@ public partial class UrzadzeniaViewModel : ViewModelBase
     public ObservableCollection<RodzajUrzadzenia> RodzajeDoWyboru { get; } = new();
     public ParametryEditorViewModel Parametry { get; }
     public object Urzadzenia { get; }
+    /// <summary>Siatka urządzeń: kolumny aplikacji + kolumny dodane przez rozszerzenia.</summary>
+    public ExtensionGrid Siatka { get; } = new("devices");
+
+    /// <summary>Wiersze siatki: niezmienne migawki urządzeń (rozszerzenia widzą tylko je).</summary>
+    public ObservableCollection<GridRow> Wiersze { get; } = new();
+
+    [ObservableProperty] private GridRow? _wybranyWiersz;
+    
 
     public event Action? Zmieniono;
 
@@ -34,8 +43,16 @@ public partial class UrzadzeniaViewModel : ViewModelBase
         _repo = repo;
         _rejestr = rejestr;
         Parametry = new ParametryEditorViewModel(repo, rejestr, dlaUrzadzenia: true);
+        Siatka.AddAppColumn("id", "lbl_id", 110, 1000, w => w.Id);
+        Siatka.AddAppColumn("nazwa", "lbl_name", 170, 1100, w => w.Tekst("nazwa"));
+        Siatka.AddAppColumn("rodzaj", "lbl_kind", 100, 1200, w => w.Tekst("rodzaj_nazwa"));
     }
 
+    partial void OnWybranyWierszChanged(GridRow? value)
+    {
+        Wybrane = value is null ? null : Lista.FirstOrDefault(u => u.Id == value.Id);
+    }
+    
     partial void OnWybraneChanged(Urzadzenie? value)
     {
         Wypelnij(value);
@@ -87,6 +104,9 @@ public partial class UrzadzeniaViewModel : ViewModelBase
 
             Lista.Clear();
             foreach (var u in urzadzenia) Lista.Add(u);
+            Wiersze.Clear();
+            foreach (var u in urzadzenia) Wiersze.Add(GridRow.FromDevice(u));
+            
         }
         finally
         {
@@ -95,6 +115,8 @@ public partial class UrzadzeniaViewModel : ViewModelBase
 
         Wybrane = wybierzId is null ? null : Lista.FirstOrDefault(u => u.Id == wybierzId);
         Wypelnij(Wybrane); // gdy zaznaczenie się nie zmieniło, formularz i tak odświeżamy
+        Siatka.SetRows(Wiersze.ToList()); // migawka dla bramy rozszerzeń
+        
     });
 
     [RelayCommand]

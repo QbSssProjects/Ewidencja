@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <LangVersion>latest</LangVersion>
+        <PackageId>EwidencjaHomeLab.Extensions.SDK</PackageId>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\EwidencjaHomeLab.Extensions.Contracts\EwidencjaHomeLab.Extensions.Contracts.csproj" />
+    </ItemGroup>
+</Project>

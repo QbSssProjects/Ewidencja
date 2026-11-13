@@ -243,7 +243,31 @@
   "match_sn": "S/N: ",
   "match_vendor": "manufacturer: ",
   "match_model": "model: ",
-  "match_desc": "description"
+  "match_desc": "description",
+  "menu_extensions": "_Extensions",
+  "ext_none": "(no extensions in the Extensions folder)",
+  "ext_invalid": "{0} (invalid: {1})",
+  "ext_enabled": "Enabled",
+  "ext_enabled_failed": "Enable again (the last start failed)",
+  "ext_dialog_title": "Extensions",
+  "ext_cell_error": "#error",
+  "ext_source": "Extension",
+  "ext_status_on": "Extension “{0}” is running.",
+  "ext_status_off": "Extension “{0}” disabled.",
+  "ext_status_fail": "Extension “{0}” stopped: {1}",
+  "ext_confirm_enable": "Enable extension “{0}” {1}?\n\nAuthor: {2}\n{3}\n\nFile SHA-256: {4}\nPublisher signature: none (unverified publisher)\nSecurity analysis: not available in this version\n\nRequested permissions:\n{5}\n\nThe extension runs in a separate process, but that process is not yet sandboxed by the operating system (AppContainer): its code can still use files and the network with your account's rights. Enable only extensions you trust.\n\nGrant the permissions and enable?",
+  "ext_confirm_write": "Extension “{0}” wants to {1}: {2}",
+  "ext_confirm_delete": "Extension “{0}” wants to DELETE device {1}. The record will be archived but will disappear from the application.\n\nAllow it?",
+  "ext_op_create": "add a device",
+  "ext_op_update": "change a device",
+  "perm_database.devices.read": "read devices",
+  "perm_database.devices.create": "add devices (with confirmation)",
+  "perm_database.devices.update": "change devices (with confirmation)",
+  "perm_database.devices.delete": "delete devices with archiving (always with confirmation)",
+  "perm_database.sets.read": "read sets",
+  "perm_ui.devices.columns.register": "add columns to the devices table",
+  "perm_ui.devices.rows.read": "read the data shown in the devices table"
+  
   
   
 }

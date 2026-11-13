@@ -9,17 +9,20 @@ using EwidencjaHomeLab.Pdf;
 using EwidencjaHomeLab.ViewModels;
 using QuestPDF.Fluent;
 using EwidencjaHomeLab.Localization;
+using EwidencjaHomeLab.Extensions.Manager;
 
 namespace EwidencjaHomeLab.Views;
 
 public partial class MainWindow : Window
 {
+    private readonly Action _odbudujMenuRozszerzen;
     private MainWindowViewModel? _podpiety;
 
     public MainWindow()
     {
         InitializeComponent();
         BudujMenuJezyka();
+        _odbudujMenuRozszerzen = () => Dispatcher.UIThread.Post(BudujMenuRozszerzen);
 
         // Kontekst danych ustawia się dopiero po konstruktorze, więc na niego czekamy.
         DataContextChanged += (_, _) => PodepnijRejestr();
@@ -86,12 +89,105 @@ public partial class MainWindow : Window
     private void PodepnijRejestr()
     {
         if (_podpiety is not null)
+        {
             _podpiety.Rejestr.PotrzebnyRaport -= NaPotrzebnyRaport;
+            _podpiety.Rozszerzenia.Changed -= _odbudujMenuRozszerzen;
+        }
 
         _podpiety = DataContext as MainWindowViewModel;
 
         if (_podpiety is not null)
+        {
             _podpiety.Rejestr.PotrzebnyRaport += NaPotrzebnyRaport;
+            _podpiety.Rozszerzenia.Changed += _odbudujMenuRozszerzen;
+            _podpiety.Rozszerzenia.Confirm = ZapytajAsync;
+            BudujMenuRozszerzen();
+        }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        (DataContext as MainWindowViewModel)?.Rozszerzenia.StopAll(); // workery nie przeżywają aplikacji
+        base.OnClosed(e);
+    }
+
+    /// <summary>
+    /// Podmenu Rozszerzenia: dla każdego rozszerzenia przełącznik „Włączone” oraz przełączniki jego uprawnień
+    /// (odebranie uprawnienia działa od razu, także dla działającego rozszerzenia).
+    /// </summary>
+    private void BudujMenuRozszerzen()
+    {
+        MenuRozszerzenia.Items.Clear();
+
+        if (DataContext is not MainWindowViewModel main) return;
+
+        if (main.Rozszerzenia.Extensions.Count == 0)
+        {
+            MenuRozszerzenia.Items.Add(new MenuItem { Header = Loc.T("ext_none"), IsEnabled = false });
+            return;
+        }
+
+        foreach (var instalacja in main.Rozszerzenia.Extensions)
+        {
+            var ext = instalacja;
+
+            if (ext.Manifest is null)
+            {
+                MenuRozszerzenia.Items.Add(new MenuItem
+                    { Header = Loc.T("ext_invalid", ext.Name, ext.Error), IsEnabled = false });
+                continue;
+            }
+
+            var korzen = new MenuItem { Header = $"{ext.Manifest.Name} {ext.Manifest.Version}" };
+            ToolTip.SetTip(korzen, ext.Error ?? ext.Manifest.Description);
+
+            var wlaczone = new MenuItem
+            {
+                Header = ext.State == ExtensionState.Failed ? Loc.T("ext_enabled_failed") : Loc.T("ext_enabled"),
+                ToggleType = MenuItemToggleType.CheckBox,
+                IsChecked = ext.State is ExtensionState.Running or ExtensionState.Starting
+            };
+            wlaczone.Click += async (_, _) => await main.Rozszerzenia.ToggleAsync(ext);
+            korzen.Items.Add(wlaczone);
+            korzen.Items.Add(new Separator());
+
+            foreach (var uprawnienie in ext.Manifest.Permissions)
+            {
+                var p = uprawnienie;
+                var wpis = new MenuItem
+                {
+                    Header = p,
+                    ToggleType = MenuItemToggleType.CheckBox,
+                    IsChecked = main.Rozszerzenia.IsGranted(ext, p)
+                };
+                ToolTip.SetTip(wpis, Loc.T("perm_" + p));
+                wpis.Click += (_, _) => main.Rozszerzenia.SetPermission(ext, p, wpis.IsChecked);
+                korzen.Items.Add(wpis);
+            }
+
+            MenuRozszerzenia.Items.Add(korzen);
+        }
+    }
+
+    /// <summary>Pytanie Tak/Nie dla rozszerzeń; wołane z dowolnego wątku, okno zawsze otwiera się w wątku UI.</summary>
+    private Task<bool> ZapytajAsync(string tresc)
+    {
+        var wynik = new TaskCompletionSource<bool>();
+
+        Dispatcher.UIThread.Post(async () =>
+        {
+            try
+            {
+                var okno = new PytanieWindow(Loc.T("ext_dialog_title"), tresc);
+                wynik.SetResult(await okno.ShowDialog<bool?>(this) == true);
+            }
+            catch (Exception ex)
+            {
+                wynik.SetException(ex);
+            }
+        });
+
+        return wynik.Task;
     }
 
     private void NaPotrzebnyRaport(long raportId) =>

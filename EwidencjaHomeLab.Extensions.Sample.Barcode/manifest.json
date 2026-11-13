@@ -1,0 +1,13 @@
+{
+  "id": "qbsss.device-barcode",
+  "name": "Device Barcode",
+  "version": "1.0.0",
+  "apiVersion": "1.0",
+  "author": "qbsss",
+  "description": "Displays device identifiers as barcodes.",
+  "entryPoint": "DeviceBarcode.dll",
+  "permissions": [
+    "database.devices.read",
+    "ui.devices.columns.register"
+  ]
+}

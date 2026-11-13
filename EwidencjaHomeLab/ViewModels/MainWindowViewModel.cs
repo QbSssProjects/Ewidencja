@@ -3,6 +3,8 @@ using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
 using EwidencjaHomeLab.Settings;
 using EwidencjaHomeLab.Localization;
+using Avalonia.Threading;
+using EwidencjaHomeLab.Extensions.Manager;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -21,6 +23,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public RaportyViewModel Raporty { get; }
     public SzybkieWyszukiwanieViewModel Szybkie { get; }
     public WyszukiwanieViewModel Wyszukiwanie { get; }
+    /// <summary>Extension Manager: wykrywanie, zgody użytkownika i cykl życia rozszerzeń (osobne procesy).</summary>
+    public ExtensionManager Rozszerzenia { get; }
+    
 
     public DbSettings Ustawienia { get; private set; } = new();
 
@@ -78,6 +83,23 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         // Zmiana urządzeń -> lista członków zaznaczonego zestawu.
         Urzadzenia.Zmieniono += () => _ = Zestawy.OdswiezCzlonkowAsync();
+        
+        // Extension Framework: rozszerzenia działają w osobnych procesach, a ten obiekt jest jedynym mostem do aplikacji.
+        Rozszerzenia = new ExtensionManager(repo, Rejestr, Urzadzenia.Siatka);
+
+// Zapis z rozszerzenia -> te same odświeżenia, co po zapisie z formularza (zawsze w wątku UI).
+        Rozszerzenia.AfterWrite = (zbior, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (zbior != "devices") return;
+            //ToString może sprawiać problemy
+            _ = Urzadzenia.OdswiezAsync(Urzadzenia.Wybrane?.Id).ToString();
+            _ = Zestawy.OdswiezCzlonkowAsync().ToString();
+        });
+
+        Rozszerzenia.Message = tekst => Dispatcher.UIThread.Post(() => Status = tekst);
+
+        Rozszerzenia.Discover();
+        _ = Rozszerzenia.StartEnabledAsync(); // uruchamia wcześniej włączone i zatwierdzone rozszerzenia
 
         Inicjalizacja = InicjalizujAsync();
         _ = PetlaSprzataniaAsync();
