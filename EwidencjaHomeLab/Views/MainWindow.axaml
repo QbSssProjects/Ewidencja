@@ -78,6 +78,21 @@
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
               <Button Content="{Binding L[btn_new_n]}" Command="{Binding NowyCommand}" />
               <Button Content="{Binding L[btn_refresh]}" Command="{Binding OdswiezCommand}" />
+              
+              
+              <!-- przyciski rozszerzeń (placement "devices.toolbar"): obok „Generuj PDF”, rysuje je host -->
+              <ItemsControl ItemsSource="{Binding PrzyciskiPaska}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="ext:ActionButtonViewModel">
+                    <Button Content="{Binding Label}" Command="{Binding Command}" IsEnabled="{Binding IsEnabled}"
+                            ToolTip.Tip="{Binding ToolTip}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              
             </StackPanel>
             <!-- siatka zastępuje dawną listę; kolumny dokładają rozszerzenia -->
             <ext:SiatkaRozszerzalna Model="{Binding Siatka}" Wiersze="{Binding Wiersze}"
@@ -121,6 +136,18 @@
               <Button Content="{Binding L[btn_delete]}" Command="{Binding UsunCommand}" />
               <Button Content="{Binding L[btn_generate_pdf]}" Click="PdfUrzadzenia"
                       IsEnabled="{Binding Wybrane, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <!-- przyciski rozszerzeń (placement "devices.report"): obok „Generuj PDF”, rysuje je host -->
+              <ItemsControl ItemsSource="{Binding PrzyciskiRaportu}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="ext:ActionButtonViewModel">
+                    <Button Content="{Binding Label}" Command="{Binding Command}" IsEnabled="{Binding IsEnabled}"
+                            ToolTip.Tip="{Binding ToolTip}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
             </StackPanel>
 
             <Border Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="Gray" Padding="0,8,0,0">
@@ -144,6 +171,7 @@
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
               <Button Content="{Binding L[btn_new_m]}" Command="{Binding NowyCommand}" />
               <Button Content="{Binding L[btn_refresh]}" Command="{Binding OdswiezCommand}" />
+              
             </StackPanel>
             <ListBox ItemsSource="{Binding Lista}" SelectedItem="{Binding Wybrany}">
               <ListBox.ItemTemplate>

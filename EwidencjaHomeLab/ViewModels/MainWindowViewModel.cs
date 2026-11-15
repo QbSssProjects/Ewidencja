@@ -23,9 +23,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public RaportyViewModel Raporty { get; }
     public SzybkieWyszukiwanieViewModel Szybkie { get; }
     public WyszukiwanieViewModel Wyszukiwanie { get; }
+
     /// <summary>Extension Manager: wykrywanie, zgody użytkownika i cykl życia rozszerzeń (osobne procesy).</summary>
     public ExtensionManager Rozszerzenia { get; }
-    
+
 
     public DbSettings Ustawienia { get; private set; } = new();
 
@@ -83,9 +84,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         // Zmiana urządzeń -> lista członków zaznaczonego zestawu.
         Urzadzenia.Zmieniono += () => _ = Zestawy.OdswiezCzlonkowAsync();
-        
+
         // Extension Framework: rozszerzenia działają w osobnych procesach, a ten obiekt jest jedynym mostem do aplikacji.
-        Rozszerzenia = new ExtensionManager(repo, Rejestr, Urzadzenia.Siatka);
+        Rozszerzenia = new ExtensionManager(repo, Rejestr, Urzadzenia.Siatka, Urzadzenia.Akcje);
+        Urzadzenia.UruchomAkcje = (przycisk, id) => Rozszerzenia.InvokeActionAsync(przycisk, id);
 
 // Zapis z rozszerzenia -> te same odświeżenia, co po zapisie z formularza (zawsze w wątku UI).
         Rozszerzenia.AfterWrite = (zbior, _) => Dispatcher.UIThread.Post(() =>

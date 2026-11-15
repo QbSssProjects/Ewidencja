@@ -9,6 +9,8 @@ using EwidencjaHomeLab.Extensions.Runtime;
 using EwidencjaHomeLab.Extensions.Security;
 using EwidencjaHomeLab.Extensions.UI;
 using EwidencjaHomeLab.Localization;
+using Avalonia.Platform.Storage;
+using EwidencjaHomeLab.Extensions.Files;
 
 namespace EwidencjaHomeLab.Extensions.Manager;
 
@@ -17,6 +19,7 @@ public enum ExtensionState { Disabled, Starting, Running, Failed, Invalid }
 /// <summary>Rozszerzenie znalezione w katalogu Extensions (Invalid = zły manifest lub plik; nigdy nie jest uruchamiane).</summary>
 public sealed class InstalledExtension
 {
+    
     public required string Id { get; init; }
     public required string Name { get; init; }
     public required string Directory { get; init; }
@@ -26,7 +29,11 @@ public sealed class InstalledExtension
     public string? Error { get; internal set; }
 
     internal ExtensionProcess? Process { get; set; }
+    
+    
 }
+
+
 
 /// <summary>
 /// Extension Manager: wykrywanie pakietów (manifest.json), zgody użytkownika, uruchamianie i zatrzymywanie workerów.
@@ -41,14 +48,80 @@ public sealed class ExtensionManager
     private readonly ExtensionGrid _devicesGrid;
     private readonly RuntimeLimits _limits = new();
     private readonly List<InstalledExtension> _extensions = new();
-
-    internal ExtensionManager(InwentarzRepository repo, RejestrZmian rejestr, ExtensionGrid devicesGrid)
+    private readonly ExtensionActions _actions;
+    private readonly FileExportService _files = new();
+    private readonly InvocationTracker _invocations = new();
+    
+    
+    internal ExtensionManager(InwentarzRepository repo, RejestrZmian rejestr, ExtensionGrid devicesGrid, ExtensionActions actions)
     {
         _devicesGrid = devicesGrid;
+        _actions = actions;
         _data = new ExtensionDataService(repo, rejestr);
-        _gateway = new ExtensionGateway(_perms, new PolicyEngine(_perms.ConfirmWrites), _data, devicesGrid, _audit, _limits);
+        _gateway = new ExtensionGateway(_perms, new PolicyEngine(_perms.ConfirmWrites), _data, devicesGrid,
+            actions, _files, _invocations, _audit, _limits);
         _gateway.Log = text => Message?.Invoke(text);
         _perms.Changed += OnPermissionsChanged;
+    }
+    
+    /// <summary>Okno zapisu pliku (ustawia je okno główne): (proponowana nazwa, nazwa rozszerzenia) -> wybrany plik albo null.</summary>
+    public Func<string, string, Task<IStorageFile?>>? PickSaveFile
+    {
+        get => _files.PickSaveFile;
+        set => _files.PickSaveFile = value;
+    }
+    
+    /// <summary>
+    /// Kliknięcie przycisku rozszerzenia. Host otwiera „akcję” (bez niej zapis plików jest niemożliwy), wywołuje procedurę
+    /// w workerze z limitem czasu i pokazuje wynik na pasku statusu. Uprawnienie jest sprawdzane przy każdym kliknięciu.
+    /// </summary>
+    public async Task InvokeActionAsync(ActionButton button, string? deviceId)
+    {
+        var ext = _extensions.FirstOrDefault(e => e.Id == button.Owner);
+        if (ext is null || ext.State != ExtensionState.Running || ext.Process is not { } process) return;
+
+        if (!_perms.IsGranted(ext.Id, Permissions.UiDevicesActionsRegister))
+        {
+            _actions.RemoveOwner(ext.Id);
+            return;
+        }
+
+        var invocation = _invocations.Start(ext.Id);
+        ActionResult result;
+
+        try
+        {
+            result = await process.InvokeActionAsync(
+                new ActionInvocation(invocation.Id, button.ActionId, button.Placement, deviceId), _limits.ActionTimeout);
+        }
+        catch (OperationCanceledException)
+        {
+            result = new ActionResult(false, Loc.T("ext_action_timeout"));
+        }
+        catch (Exception ex)
+        {
+            result = new ActionResult(false, ex.Message);
+        }
+        finally
+        {
+            _invocations.End(invocation.Id);
+        }
+
+        _audit.Record(new ExtensionAuditEntry(
+            ext.Id, RpcOperations.ActionInvoke, button.ActionId, DateTimeOffset.UtcNow, result.Success,
+            result.Success ? null : result.Message, invocation.Id, Permissions.UiDevicesActionsRegister, $"device={deviceId}"));
+
+        var text = result.Message is { Length: > 200 } m ? m[..200] : result.Message;
+        Message?.Invoke(string.IsNullOrWhiteSpace(text)
+            ? Loc.T(result.Success ? "ext_action_done" : "ext_action_failed", ext.Name)
+            : $"[{ext.Name}] {text}");
+    }
+
+    /// <summary>Wszystko, co rozszerzenie wniosło do interfejsu (kolumny i przyciski), znika razem z nim.</summary>
+    private void Cleanup(string extensionId)
+    {
+        _devicesGrid.RemoveOwner(extensionId);
+        _actions.RemoveOwner(extensionId);
     }
 
     public static string ExtensionsDirectory => Path.Combine(AppContext.BaseDirectory, "Extensions");
@@ -218,7 +291,7 @@ public sealed class ExtensionManager
     {
         ext.State = ExtensionState.Failed;
         ext.Error = error;
-        _devicesGrid.RemoveOwner(ext.Id);
+        Cleanup(ext.Id);
         Message?.Invoke(Loc.T("ext_status_fail", ext.Name, error));
         Changed?.Invoke();
     }
@@ -227,7 +300,7 @@ public sealed class ExtensionManager
     {
         if (ext.Process is { } p) await p.StopAsync();
         ext.State = ExtensionState.Disabled;
-        _devicesGrid.RemoveOwner(ext.Id);
+        Cleanup(ext.Id);
         Message?.Invoke(Loc.T("ext_status_off", ext.Name));
         Changed?.Invoke();
     }
@@ -237,7 +310,7 @@ public sealed class ExtensionManager
     {
         if (!ReferenceEquals(ext.Process, process)) return;
 
-        _devicesGrid.RemoveOwner(ext.Id);
+        Cleanup(ext.Id);
         ext.Process = null;
 
         if (reason != "stopped" && ext.State != ExtensionState.Disabled)
@@ -255,6 +328,9 @@ public sealed class ExtensionManager
         // cofnięcie rejestracji kolumn usuwa kolumny natychmiast, także przy działającym workerze
         if (!_perms.IsGranted(extensionId, Permissions.UiDevicesColumnsRegister))
             _devicesGrid.RemoveOwner(extensionId);
+        
+        if (!_perms.IsGranted(extensionId, Permissions.UiDevicesActionsRegister))
+            _actions.RemoveOwner(extensionId);
 
         Changed?.Invoke();
     }

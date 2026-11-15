@@ -58,6 +58,60 @@ public interface IExtensionDataApi
 public interface IExtensionUiApi
 {
     IExtensionGridApi Grid { get; }
+    IExtensionActionsApi Actions { get; }
+}
+/// <summary>Kontekst jednego kliknięcia przycisku. Pliki można zapisywać TYLKO przez <see cref="Files"/> i tylko, dopóki akcja trwa.</summary>
+public sealed class ActionInvocationContext
+{
+    public ActionInvocationContext(string invocationId, string actionId, string? deviceId, IExtensionFilesApi files)
+    {
+        InvocationId = invocationId;
+        ActionId = actionId;
+        DeviceId = deviceId;
+        Files = files;
+    }
+
+    public string InvocationId { get; }
+    public string ActionId { get; }
+
+    /// <summary>Zaznaczone urządzenie (null dla akcji bez wymogu zaznaczenia). Dane urządzenia pobierz przez <see cref="IExtensionDataApi"/>.</summary>
+    public string? DeviceId { get; }
+
+    public IExtensionFilesApi Files { get; }
+}
+
+public delegate Task<ActionResult> ActionHandler(ActionInvocationContext context, CancellationToken cancellationToken);
+
+public interface IExtensionActionsApi
+{
+    /// <summary>
+    /// Dodaje przycisk (wymaga ui.devices.actions.register). Przycisk rysuje host; kliknięcie wywołuje <paramref name="handler"/>
+    /// w procesie rozszerzenia. Przycisk znika po wyłączeniu rozszerzenia.
+    /// </summary>
+    Task RegisterAsync(ActionDefinition action, ActionHandler handler, CancellationToken cancellationToken = default);
+
+    Task UnregisterAsync(string actionId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Zapis plików przez hosta. Rozszerzenie nie dostaje ścieżek ani uchwytów: podaje nazwę i bajty,
+/// a host decyduje o miejscu (okno zapisu albo folder eksportów) i zwraca tylko nazwę zapisanego pliku.
+/// Dozwolone rozszerzenia: .csv .tsv .txt .json .xml .md .pdf; limit 512 KB na plik, 3 pliki na akcję.
+/// </summary>
+public interface IExtensionFilesApi
+{
+    /// <summary>Ask: okno zapisu (files.export). ExportFolder: zapis bez pytania do folderu rozszerzenia (files.export.folder).</summary>
+    Task<OperationResult> SaveAsync(string fileName, byte[] content, FileSaveMode mode = FileSaveMode.Ask, CancellationToken cancellationToken = default);
+}
+
+public static class FilesApiExtensions
+{
+    /// <summary>Zapisuje tekst jako UTF-8. Domyślnie z BOM, żeby Excel poprawnie czytał polskie znaki w CSV.</summary>
+    public static Task<OperationResult> SaveTextAsync(
+        this IExtensionFilesApi files, string fileName, string text, FileSaveMode mode = FileSaveMode.Ask,
+        bool utf8Bom = true, CancellationToken cancellationToken = default) =>
+        files.SaveAsync(fileName, new System.Text.UTF8Encoding(utf8Bom).GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(text)).ToArray(),
+            mode, cancellationToken);
 }
 
 public interface IExtensionGridApi

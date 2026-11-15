@@ -266,6 +266,14 @@
   "perm_database.devices.delete": "usuwanie urządzeń z archiwizacją (zawsze z potwierdzeniem)",
   "perm_database.sets.read": "odczyt zestawów",
   "perm_ui.devices.columns.register": "dodawanie kolumn do tabeli urządzeń",
-  "perm_ui.devices.rows.read": "odczyt danych wyświetlanych w tabeli urządzeń"
+  "perm_ui.devices.rows.read": "odczyt danych wyświetlanych w tabeli urządzeń",
+  "ext_file_saved": "Rozszerzenie „{0}” zapisało plik „{1}”.",
+  "ext_save_title": "Zapisz plik z rozszerzenia „{0}”",
+  "ext_action_done": "Rozszerzenie „{0}”: akcja zakończona.",
+  "ext_action_failed": "Rozszerzenie „{0}”: akcja nie powiodła się.",
+  "ext_action_timeout": "Akcja przekroczyła limit czasu.",
+  "perm_ui.devices.actions.register": "dodawanie przycisków akcji w oknie urządzeń",
+  "perm_files.export": "zapis plików w miejscu wskazanym przez Ciebie (okno zapisu)",
+  "perm_files.export.folder": "zapis plików bez pytania, do folderu Dokumenty\\Inwentarz\\Exports\\<rozszerzenie>"
   
 }

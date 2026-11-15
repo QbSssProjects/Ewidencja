@@ -51,3 +51,33 @@ public sealed record GridRowDto(string Id, IReadOnlyDictionary<string, string?> 
 public sealed record GridSnapshot(string GridId, IReadOnlyList<GridColumnInfo> Columns, IReadOnlyList<GridRowDto> Rows);
 
 public sealed record LogRequest(string Level, string Message);
+
+// ---------------------------------- akcje i pliki ----------------------------------
+
+/// <summary>Miejsca na przyciski. "devices.report" = obok przycisku „Generuj PDF” urządzenia, "devices.toolbar" = pasek nad tabelą.</summary>
+public static class ActionPlacements
+{
+    public const string DevicesReport = "devices.report";
+    public const string DevicesToolbar = "devices.toolbar";
+
+    public static bool IsSupported(string? placement) => placement is DevicesReport or DevicesToolbar;
+}
+
+/// <summary>Deklaracja przycisku. Rozszerzenie podaje tekst i miejsce, a przycisk rysuje host.</summary>
+public sealed record ActionDefinition(
+    string Id, string Label, string Placement, string? ToolTip = null, bool RequiresSelection = true);
+
+public sealed record RegisterActionRequest(ActionDefinition Action);
+public sealed record UnregisterActionRequest(string ActionId);
+
+/// <summary>Kliknięcie użytkownika. Zawiera tylko identyfikatory; dane rozszerzenie pobiera przez własne uprawnienia.</summary>
+public sealed record ActionInvocation(string InvocationId, string ActionId, string Placement, string? DeviceId);
+
+/// <summary>Wynik akcji; Message trafia na pasek statusu (max 200 znaków).</summary>
+public sealed record ActionResult(bool Success, string? Message = null);
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum FileSaveMode { Ask, ExportFolder }
+
+/// <summary>Plik do zapisu. InvocationId musi należeć do trwającej akcji wywołanej przez użytkownika.</summary>
+public sealed record FileSaveRequest(string InvocationId, string FileName, byte[] Content, FileSaveMode Mode = FileSaveMode.Ask);

@@ -13,10 +13,14 @@ public static class Permissions
     public const string SetsRead = "database.sets.read";
     public const string UiDevicesColumnsRegister = "ui.devices.columns.register";
     public const string UiDevicesRowsRead = "ui.devices.rows.read";
+    public const string UiDevicesActionsRegister = "ui.devices.actions.register";   // przyciski akcji obok istniejących
+    public const string FilesExport = "files.export";                 // zapis pliku w miejscu wskazanym przez użytkownika (okno zapisu)
+    public const string FilesExportFolder = "files.export.folder";   // zapis bez pytania, wyłącznie do folderu eksportów rozszerzenia
 
     public static readonly IReadOnlyList<string> Supported = new[]
     {
-        DevicesRead, DevicesCreate, DevicesUpdate, DevicesDelete, SetsRead, UiDevicesColumnsRegister, UiDevicesRowsRead
+        DevicesRead, DevicesCreate, DevicesUpdate, DevicesDelete, SetsRead, UiDevicesColumnsRegister, UiDevicesRowsRead,
+        UiDevicesActionsRegister, FilesExport, FilesExportFolder
     };
 
     public static bool IsSupported(string? permission) => permission is not null && Supported.Contains(permission);

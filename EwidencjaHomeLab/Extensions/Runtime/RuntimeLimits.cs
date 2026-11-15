@@ -3,6 +3,17 @@ namespace EwidencjaHomeLab.Extensions.Runtime;
 /// <summary>Limity zasobów jednego rozszerzenia.</summary>
 internal sealed record RuntimeLimits
 {
+    public int MaxActionsPerExtension { get; init; } = 3;
+
+    /// <summary>Czas na wykonanie jednej akcji po kliknięciu (łącznie z oknem zapisu, gdy użytkownik wybiera plik).</summary>
+    public TimeSpan ActionTimeout { get; init; } = TimeSpan.FromMinutes(2);
+
+    public int FilesPerMinute { get; init; } = 20;
+    public int MaxFilesPerInvocation { get; init; } = 3;
+
+    /// <summary>Limit pliku wynika z ramki RPC (1 MB, base64 powiększa dane o 1/3): większe pliki wymagałyby przesyłania w kawałkach.</summary>
+    public int MaxFileBytes { get; init; } = 512 * 1024;
+    
     public int MaxMessageBytes { get; init; } = 1 << 20;
     public int MemoryLimitMb { get; init; } = 256;
 

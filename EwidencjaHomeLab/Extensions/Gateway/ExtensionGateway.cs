@@ -8,6 +8,7 @@ using EwidencjaHomeLab.Extensions.Runtime;
 using EwidencjaHomeLab.Extensions.Security;
 using EwidencjaHomeLab.Extensions.UI;
 using EwidencjaHomeLab.Localization;
+using EwidencjaHomeLab.Extensions.Files;
 
 namespace EwidencjaHomeLab.Extensions.Gateway;
 
@@ -18,7 +19,15 @@ namespace EwidencjaHomeLab.Extensions.Gateway;
 /// </summary>
 internal sealed class ExtensionGateway
 {
-    private enum Category { Read, Write, Delete, Ui, Log }
+    private enum Category
+    {
+        Read,
+        Write,
+        Delete,
+        Ui,
+        File,
+        Log
+    }
 
     private sealed record Op(string? Permission, Category Category);
 
@@ -28,7 +37,9 @@ internal sealed class ExtensionGateway
         public bool Succeeded = true;
     }
 
-    private sealed class InvalidPayloadException : Exception { }
+    private sealed class InvalidPayloadException : Exception
+    {
+    }
 
     private static readonly IReadOnlyDictionary<string, Op> Catalog = new Dictionary<string, Op>
     {
@@ -41,7 +52,10 @@ internal sealed class ExtensionGateway
         [RpcOperations.GridGet] = new(Permissions.UiDevicesRowsRead, Category.Ui),
         [RpcOperations.GridRegisterColumn] = new(Permissions.UiDevicesColumnsRegister, Category.Ui),
         [RpcOperations.GridUnregisterColumn] = new(Permissions.UiDevicesColumnsRegister, Category.Ui),
-        [RpcOperations.LogWrite] = new(null, Category.Log)
+        [RpcOperations.LogWrite] = new(null, Category.Log),
+        [RpcOperations.ActionRegister] = new(Permissions.UiDevicesActionsRegister, Category.Ui),
+        [RpcOperations.ActionUnregister] = new(Permissions.UiDevicesActionsRegister, Category.Ui),
+        [RpcOperations.FilesSave] = new(Permissions.FilesExport, Category.File),
     };
 
     private readonly PermissionManager _perms;
@@ -50,6 +64,9 @@ internal sealed class ExtensionGateway
     private readonly ExtensionGrid _devicesGrid;
     private readonly ExtensionAudit _audit;
     private readonly RuntimeLimits _limits;
+    private readonly ExtensionActions _actions;
+    private readonly FileExportService _files;
+    private readonly InvocationTracker _invocations;
 
     private readonly object _rateLock = new();
     private readonly Dictionary<(string, Category), Queue<DateTime>> _rate = new();
@@ -57,8 +74,12 @@ internal sealed class ExtensionGateway
 
     public ExtensionGateway(
         PermissionManager perms, PolicyEngine policy, ExtensionDataService data, ExtensionGrid devicesGrid,
+        ExtensionActions actions, FileExportService files, InvocationTracker invocations,
         ExtensionAudit audit, RuntimeLimits limits)
     {
+        _actions = actions;
+        _files = files;
+        _invocations = invocations;
         _perms = perms;
         _policy = policy;
         _data = data;
@@ -102,7 +123,8 @@ internal sealed class ExtensionGateway
         return response;
     }
 
-    private async Task<RpcResponse> DispatchAsync(InstalledExtension ext, RpcRequest req, CallInfo info, CancellationToken ct)
+    private async Task<RpcResponse> DispatchAsync(InstalledExtension ext, RpcRequest req, CallInfo info,
+        CancellationToken ct)
     {
         // 1) tożsamość i operacja z katalogu
         if (!string.Equals(req.ExtensionId, ext.Id, StringComparison.Ordinal))
@@ -132,7 +154,8 @@ internal sealed class ExtensionGateway
         }
     }
 
-    private async Task<RpcResponse> ExecuteAsync(InstalledExtension ext, RpcRequest req, CallInfo info, CancellationToken ct)
+    private async Task<RpcResponse> ExecuteAsync(InstalledExtension ext, RpcRequest req, CallInfo info,
+        CancellationToken ct)
     {
         switch (req.Operation)
         {
@@ -161,20 +184,25 @@ internal sealed class ExtensionGateway
             case RpcOperations.DevicesUpdate:
             {
                 var r = Parse<UpdateDeviceRequest>(req);
-                var changes = string.Join("\n", (r.Changes ?? new Dictionary<string, JsonElement>()).Select(c => $"• {c.Key} → {c.Value}"));
-                return await WriteAsync(ext, req, info, r, r.DeviceId, "update", changes, () => _data.UpdateDeviceAsync(ext.Id, r));
+                var changes = string.Join("\n",
+                    (r.Changes ?? new Dictionary<string, JsonElement>()).Select(c => $"• {c.Key} → {c.Value}"));
+                return await WriteAsync(ext, req, info, r, r.DeviceId, "update", changes,
+                    () => _data.UpdateDeviceAsync(ext.Id, r));
             }
 
             case RpcOperations.DevicesDelete:
             {
                 var r = Parse<DeleteDeviceRequest>(req);
-                return await WriteAsync(ext, req, info, r, r.DeviceId, "delete", r.Reason ?? "", () => _data.DeleteDeviceAsync(ext.Id, r));
+                return await WriteAsync(ext, req, info, r, r.DeviceId, "delete", r.Reason ?? "",
+                    () => _data.DeleteDeviceAsync(ext.Id, r));
             }
 
             case RpcOperations.GridGet:
             {
                 var r = Parse<GridRequest>(req);
-                return r.GridId == _devicesGrid.Id ? Ok(req, _devicesGrid.Snapshot()) : Fail(req, "not_found", "Unknown grid.");
+                return r.GridId == _devicesGrid.Id
+                    ? Ok(req, _devicesGrid.Snapshot())
+                    : Fail(req, "not_found", "Unknown grid.");
             }
 
             case RpcOperations.GridRegisterColumn:
@@ -186,7 +214,8 @@ internal sealed class ExtensionGateway
                 var error = _devicesGrid.Register(ext.Id, r.Column!, _limits.MaxColumnsPerExtension);
                 info.Succeeded = error is null;
                 info.Reason = error;
-                return Ok(req, error is null ? OperationResult.Ok(r.Column!.Id) : OperationResult.Failure("invalid", error));
+                return Ok(req,
+                    error is null ? OperationResult.Ok(r.Column!.Id) : OperationResult.Failure("invalid", error));
             }
 
             case RpcOperations.GridUnregisterColumn:
@@ -197,7 +226,57 @@ internal sealed class ExtensionGateway
                 info.Target = r.ColumnId;
                 var removed = _devicesGrid.Unregister(ext.Id, r.ColumnId);
                 info.Succeeded = removed;
-                return Ok(req, removed ? OperationResult.Ok(r.ColumnId) : OperationResult.Failure("not_found", "Column does not exist or is not yours."));
+                return Ok(req,
+                    removed
+                        ? OperationResult.Ok(r.ColumnId)
+                        : OperationResult.Failure("not_found", "Column does not exist or is not yours."));
+            }
+            
+            case RpcOperations.ActionRegister:
+            {
+                var r = Parse<RegisterActionRequest>(req);
+                info.Target = r.Action?.Id;
+                var error = _actions.Register(ext.Id, r.Action!, _limits.MaxActionsPerExtension);
+                info.Succeeded = error is null;
+                info.Reason = error;
+                return Ok(req, error is null ? OperationResult.Ok(r.Action!.Id) : OperationResult.Failure("invalid", error));
+            }
+
+            case RpcOperations.ActionUnregister:
+            {
+                var r = Parse<UnregisterActionRequest>(req);
+                info.Target = r.ActionId;
+                var removed = _actions.Unregister(ext.Id, r.ActionId);
+                info.Succeeded = removed;
+                return Ok(req, removed ? OperationResult.Ok(r.ActionId) : OperationResult.Failure("not_found", "Action does not exist or is not yours."));
+            }
+
+            case RpcOperations.FilesSave:
+            {
+                var r = Parse<FileSaveRequest>(req);
+                info.Target = r.FileName;
+
+                // zapis tylko w trakcie akcji wywołanej kliknięciem tego użytkownika
+                var invocation = _invocations.Get(ext.Id, r.InvocationId);
+                if (invocation is null)
+                    return Fail(req, "denied", "Files can only be saved while a user-initiated action is running.");
+
+                if (r.Mode == FileSaveMode.ExportFolder && !_perms.IsGranted(ext.Id, Permissions.FilesExportFolder))
+                    return Fail(req, "denied", $"Permission not granted: {Permissions.FilesExportFolder}.");
+
+                if (Interlocked.Increment(ref invocation.FilesSaved) > _limits.MaxFilesPerInvocation)
+                    return Fail(req, "rate_limited", "Too many files in one action.");
+
+                var (result, path) = r.Mode == FileSaveMode.ExportFolder
+                    ? await _files.SaveToFolderAsync(ext.Id, r.FileName, r.Content, _limits.MaxFileBytes)
+                    : await _files.SaveWithDialogAsync(ext.Name, r.FileName, r.Content, _limits.MaxFileBytes);
+
+                info.Succeeded = result.Success;
+                info.Reason = result.Error;
+                info.Details = $"mode={r.Mode}; size={r.Content?.Length ?? 0}; path={path}";
+
+                if (result.Success) Log?.Invoke(Loc.T("ext_file_saved", ext.Name, result.Id));
+                return Ok(req, result);
             }
 
             case RpcOperations.LogWrite:
@@ -215,7 +294,8 @@ internal sealed class ExtensionGateway
 
     /// <summary>Wspólna ścieżka zapisów: polityki → potwierdzenie użytkownika → Application Service.</summary>
     private async Task<RpcResponse> WriteAsync(
-        InstalledExtension ext, RpcRequest req, CallInfo info, object request, string? target, string verb, string details,
+        InstalledExtension ext, RpcRequest req, CallInfo info, object request, string? target, string verb,
+        string details,
         Func<Task<OperationResult>> execute)
     {
         info.Target = target;
@@ -256,7 +336,9 @@ internal sealed class ExtensionGateway
             Category.Delete => _limits.DeletesPerMinute,
             Category.Write => _limits.WritesPerMinute,
             Category.Log => _limits.ReadsPerMinute * 2,
-            _ => _limits.ReadsPerMinute
+            Category.File => _limits.FilesPerMinute,
+            _ => _limits.ReadsPerMinute,
+            
         };
 
         var now = DateTime.UtcNow;

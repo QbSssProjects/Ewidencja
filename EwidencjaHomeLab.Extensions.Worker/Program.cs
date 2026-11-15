@@ -37,6 +37,8 @@ internal static class Program
 
 internal sealed class WorkerHost
 {
+    private WorkerContext? _context;
+    
     private readonly string _entry;
     private readonly string _id;
     private readonly RpcPeer _peer;
@@ -70,13 +72,25 @@ internal sealed class WorkerHost
             {
                 case RpcOperations.LifecycleInitialize:
                     _extension = Load();
-                    await _extension.InitializeAsync(new WorkerContext(_peer, _id), ct);
+                    _context = new WorkerContext(_peer, _id);
+                    await _extension.InitializeAsync(_context, ct);
                     return new RpcResponse(request.RequestId, true, null, null);
+
+                case RpcOperations.ActionInvoke:
+                {
+                    var invocation = request.Payload?.Deserialize<ActionInvocation>(RpcJson.Options);
+                    if (invocation is null || _context is null)
+                        return new RpcResponse(request.RequestId, false, null, "Invalid invocation.", "invalid");
+
+                    var result = await _context.Actions.InvokeAsync(invocation, ct);
+                    return new RpcResponse(request.RequestId, true, JsonSerializer.SerializeToElement(result, RpcJson.Options), null);
+                }
 
                 case RpcOperations.LifecycleShutdown:
                     if (_extension is not null) await _extension.ShutdownAsync(ct);
                     _ = Task.Run(async () => { await Task.Delay(200); _exit.TrySetResult(); });
                     return new RpcResponse(request.RequestId, true, null, null);
+                
 
                 default:
                     return new RpcResponse(request.RequestId, false, null, "Unknown operation.", "unknown_operation");

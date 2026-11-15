@@ -200,6 +200,16 @@ internal sealed class ExtensionProcess : IDisposable
             }
         }
     }
+    /// <summary>Przekazuje kliknięcie przycisku do workera i czeka na wynik (limit czasu = timeout; przekroczenie zgłasza OperationCanceledException).</summary>
+    public async Task<ActionResult> InvokeActionAsync(ActionInvocation invocation, TimeSpan timeout)
+    {
+        if (_peer is null) throw new InvalidOperationException("The extension is not running.");
+
+        var response = await _peer.CallAsync(_extension.Id, RpcOperations.ActionInvoke, invocation, timeout, _cts.Token);
+        if (!response.Success) return new ActionResult(false, response.Error);
+
+        return response.Data?.Deserialize<ActionResult>(RpcJson.Options) ?? new ActionResult(false, "Empty result.");
+    }
 
     /// <summary>Wyłączenie: najpierw prośba o zamknięcie, po limicie czasu wymuszone zakończenie (kill switch).</summary>
     public async Task StopAsync()

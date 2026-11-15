@@ -10,6 +10,7 @@ using EwidencjaHomeLab.ViewModels;
 using QuestPDF.Fluent;
 using EwidencjaHomeLab.Localization;
 using EwidencjaHomeLab.Extensions.Manager;
+using Avalonia.Platform.Storage;
 
 namespace EwidencjaHomeLab.Views;
 
@@ -101,8 +102,33 @@ public partial class MainWindow : Window
             _podpiety.Rejestr.PotrzebnyRaport += NaPotrzebnyRaport;
             _podpiety.Rozszerzenia.Changed += _odbudujMenuRozszerzen;
             _podpiety.Rozszerzenia.Confirm = ZapytajAsync;
+            _podpiety.Rozszerzenia.PickSaveFile = WybierzPlikAsync;
             BudujMenuRozszerzen();
         }
+    }
+    
+    /// <summary>Okno zapisu pliku dla rozszerzeń: wołane z dowolnego wątku, okno zawsze otwiera się w wątku UI.</summary>
+    private Task<IStorageFile?> WybierzPlikAsync(string proponowanaNazwa, string nazwaRozszerzenia)
+    {
+        var wynik = new TaskCompletionSource<IStorageFile?>();
+
+        Dispatcher.UIThread.Post(async () =>
+        {
+            try
+            {
+                wynik.SetResult(await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+                {
+                    Title = Loc.T("ext_save_title", nazwaRozszerzenia),
+                    SuggestedFileName = proponowanaNazwa
+                }));
+            }
+            catch (Exception ex)
+            {
+                wynik.SetException(ex);
+            }
+        });
+
+        return wynik.Task;
     }
 
     protected override void OnClosed(EventArgs e)

@@ -21,6 +21,10 @@ public static class RpcOperations
     public const string GridRegisterColumn = "ui.grid.registerColumn";
     public const string GridUnregisterColumn = "ui.grid.unregisterColumn";
     public const string LogWrite = "log.write";
+    public const string ActionInvoke = "action.invoke";   // host -> worker: użytkownik kliknął przycisk
+    public const string ActionRegister = "ui.actions.register";
+    public const string ActionUnregister = "ui.actions.unregister";
+    public const string FilesSave = "files.save";
 }
 
 public sealed record HelloPayload(string Token);

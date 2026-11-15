@@ -266,7 +266,15 @@
   "perm_database.devices.delete": "delete devices with archiving (always with confirmation)",
   "perm_database.sets.read": "read sets",
   "perm_ui.devices.columns.register": "add columns to the devices table",
-  "perm_ui.devices.rows.read": "read the data shown in the devices table"
+  "perm_ui.devices.rows.read": "read the data shown in the devices table",
+  "ext_file_saved": "Extension “{0}” saved the file “{1}”.",
+  "ext_save_title": "Save a file from extension “{0}”",
+  "ext_action_done": "Extension “{0}”: action finished.",
+  "ext_action_failed": "Extension “{0}”: action failed.",
+  "ext_action_timeout": "The action timed out.",
+  "perm_ui.devices.actions.register": "add action buttons to the devices view",
+  "perm_files.export": "save files where you choose (save dialog)",
+  "perm_files.export.folder": "save files without asking, to Documents\\Inwentarz\\Exports\\<extension>"
   
   
   

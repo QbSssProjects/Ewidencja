@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("EwidencjaHomeLab.Extensions.Worker")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c23ed5b6ad54e3e4e33512f353f913daac907e98")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c6e937c1c3d1f3db487bf4c93ab2a5760536abf6")]
 [assembly: System.Reflection.AssemblyProductAttribute("EwidencjaHomeLab.Extensions.Worker")]
 [assembly: System.Reflection.AssemblyTitleAttribute("EwidencjaHomeLab.Extensions.Worker")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using EwidencjaHomeLab.Extensions.Contracts;
 using EwidencjaHomeLab.Extensions.SDK;
+using System.Collections.Concurrent;
 
 namespace EwidencjaHomeLab.Extensions.Worker;
 
@@ -12,11 +13,13 @@ internal sealed class WorkerContext : IExtensionContext, IExtensionInformation
         ExtensionId = extensionId;
         var rpc = new HostRpc(peer, extensionId);
         Data = new DataProxy(rpc);
-        UI = new UiProxy(new GridProxy(rpc));
+        Actions = new ActionsProxy(rpc);
+        UI = new UiProxy(new GridProxy(rpc), Actions);
         Logger = new LoggerProxy(rpc);
     }
 
     public string ExtensionId { get; }
+    internal ActionsProxy Actions { get; }
     public string ApiVersion => ManifestValidator.SupportedApiVersion;
     public IExtensionDataApi Data { get; }
     public IExtensionUiApi UI { get; }
@@ -97,9 +100,14 @@ internal sealed class DataProxy : IExtensionDataApi
 
 internal sealed class UiProxy : IExtensionUiApi
 {
-    public UiProxy(IExtensionGridApi grid) => Grid = grid;
+    public UiProxy(IExtensionGridApi grid, IExtensionActionsApi actions)
+    {
+        Grid = grid;
+        Actions = actions;
+    }
 
     public IExtensionGridApi Grid { get; }
+    public IExtensionActionsApi Actions { get; }
 }
 
 internal sealed class GridProxy : IExtensionGridApi
@@ -122,6 +130,68 @@ internal sealed class GridProxy : IExtensionGridApi
         var result = await _rpc.WriteAsync(RpcOperations.GridUnregisterColumn, new UnregisterColumnRequest("devices", columnId), ct);
         if (!result.Success) throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Request rejected.");
     }
+}
+
+/// <summary>Rejestr przycisków rozszerzenia: deklaracja idzie do hosta, a procedura obsługi zostaje tutaj, w procesie rozszerzenia.</summary>
+internal sealed class ActionsProxy : IExtensionActionsApi
+{
+    private readonly HostRpc _rpc;
+    private readonly ConcurrentDictionary<string, ActionHandler> _handlers = new();
+
+    public ActionsProxy(HostRpc rpc) => _rpc = rpc;
+
+    public async Task RegisterAsync(ActionDefinition action, ActionHandler handler, CancellationToken ct = default)
+    {
+        _handlers[action.Id] = handler;
+
+        var result = await _rpc.WriteAsync(RpcOperations.ActionRegister, new RegisterActionRequest(action), ct);
+        if (!result.Success)
+        {
+            _handlers.TryRemove(action.Id, out _);
+            throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Action rejected.");
+        }
+    }
+
+    public async Task UnregisterAsync(string actionId, CancellationToken ct = default)
+    {
+        _handlers.TryRemove(actionId, out _);
+
+        var result = await _rpc.WriteAsync(RpcOperations.ActionUnregister, new UnregisterActionRequest(actionId), ct);
+        if (!result.Success) throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Request rejected.");
+    }
+
+    /// <summary>Wywołane przez hosta po kliknięciu. Wyjątek w kodzie rozszerzenia kończy się wynikiem „niepowodzenie”, nie awarią procesu.</summary>
+    public async Task<ActionResult> InvokeAsync(ActionInvocation invocation, CancellationToken ct)
+    {
+        if (!_handlers.TryGetValue(invocation.ActionId, out var handler))
+            return new ActionResult(false, "Unknown action.");
+
+        try
+        {
+            var context = new ActionInvocationContext(
+                invocation.InvocationId, invocation.ActionId, invocation.DeviceId, new FilesProxy(_rpc, invocation.InvocationId));
+            return await handler(context, ct);
+        }
+        catch (Exception ex)
+        {
+            return new ActionResult(false, ex.Message);
+        }
+    }
+}
+
+internal sealed class FilesProxy : IExtensionFilesApi
+{
+    private readonly HostRpc _rpc;
+    private readonly string _invocationId;
+
+    public FilesProxy(HostRpc rpc, string invocationId)
+    {
+        _rpc = rpc;
+        _invocationId = invocationId;
+    }
+
+    public Task<OperationResult> SaveAsync(string fileName, byte[] content, FileSaveMode mode = FileSaveMode.Ask, CancellationToken ct = default) =>
+        _rpc.WriteAsync(RpcOperations.FilesSave, new FileSaveRequest(_invocationId, fileName, content, mode), ct);
 }
 
 internal sealed class LoggerProxy : IExtensionLogger
