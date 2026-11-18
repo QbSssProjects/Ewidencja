@@ -51,15 +51,18 @@ public sealed class ExtensionManager
     private readonly ExtensionActions _actions;
     private readonly FileExportService _files = new();
     private readonly InvocationTracker _invocations = new();
+    private readonly DatasetService _datasets;
     
     
     internal ExtensionManager(InwentarzRepository repo, RejestrZmian rejestr, ExtensionGrid devicesGrid, ExtensionActions actions)
     {
+        _datasets = new DatasetService(repo);
+        
         _devicesGrid = devicesGrid;
         _actions = actions;
         _data = new ExtensionDataService(repo, rejestr);
         _gateway = new ExtensionGateway(_perms, new PolicyEngine(_perms.ConfirmWrites), _data, devicesGrid,
-            actions, _files, _invocations, _audit, _limits);
+            actions, _files, _invocations, _datasets, _audit, _limits);
         _gateway.Log = text => Message?.Invoke(text);
         _perms.Changed += OnPermissionsChanged;
     }

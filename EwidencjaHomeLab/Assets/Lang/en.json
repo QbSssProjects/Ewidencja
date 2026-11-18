@@ -274,7 +274,21 @@
   "ext_action_timeout": "The action timed out.",
   "perm_ui.devices.actions.register": "add action buttons to the devices view",
   "perm_files.export": "save files where you choose (save dialog)",
-  "perm_files.export.folder": "save files without asking, to Documents\\Inwentarz\\Exports\\<extension>"
+  "perm_files.export.folder": "save files without asking, to Documents\\Inwentarz\\Exports\\<extension>",
+  "ds_set_id": "Set ID",
+  "ds_kind_id": "Kind ID",
+  "ds_type": "Type",
+  "ds_default_unit": "Default unit",
+  "ds_role": "Role",
+  "ds_device_id": "Device ID",
+  "ds_device_name": "Device",
+  "ds_parameter_id": "Parameter ID",
+  "ds_parameter": "Parameter",
+  "ds_value": "Value",
+  "ds_number": "Number",
+  "ds_unit": "Unit",
+  "perm_database.kinds.read": "read device kinds",
+  "perm_database.parameters.read": "read parameter definitions and their values on devices"
   
   
   

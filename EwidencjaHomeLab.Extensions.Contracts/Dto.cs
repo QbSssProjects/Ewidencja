@@ -52,6 +52,27 @@ public sealed record GridSnapshot(string GridId, IReadOnlyList<GridColumnInfo> C
 
 public sealed record LogRequest(string Level, string Message);
 
+// ---------------------------------- datasety (dane tabelaryczne do eksportu) ----------------------------------
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum DatasetColumnType { Text, Integer, Number, Boolean, Date, DateTime }
+
+/// <summary>Kolumna datasetu. Id jest stabilne (nie zależy od języka), Header jest w języku aplikacji.</summary>
+public sealed record DatasetColumnDto(string Id, string Header, DatasetColumnType Type);
+
+/// <summary>Opis datasetu dostępnego dla rozszerzenia (tylko takie, do których ma wszystkie wymagane uprawnienia).</summary>
+public sealed record DatasetInfoDto(string Name, IReadOnlyList<string> RequiredPermissions, IReadOnlyList<DatasetColumnDto> Columns);
+
+/// <summary>Strona datasetu. Filters: SetId, KindId (dla datasetów urządzeń). Host sam skraca stronę, gdy jest za duża na jedną ramkę.</summary>
+public sealed record DatasetRequest(string Name, int Offset = 0, int Limit = 500, IReadOnlyDictionary<string, string>? Filters = null);
+
+/// <summary>
+/// Wartości komórek w postaci kanonicznej (niezależnej od kultury): liczby "12.5", logiczne "true"/"false",
+/// daty "yyyy-MM-dd". Typ kolumny mówi, jak je traktować. Pobieraj strony od Offset, aż Offset + liczba wierszy dojdzie do TotalRows.
+/// </summary>
+public sealed record DatasetPageDto(
+    string Name, IReadOnlyList<DatasetColumnDto> Columns, IReadOnlyList<IReadOnlyList<string?>> Rows, int Offset, int TotalRows);
+
 // ---------------------------------- akcje i pliki ----------------------------------
 
 /// <summary>Miejsca na przyciski. "devices.report" = obok przycisku „Generuj PDF” urządzenia, "devices.toolbar" = pasek nad tabelą.</summary>

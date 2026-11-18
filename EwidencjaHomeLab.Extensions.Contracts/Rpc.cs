@@ -25,6 +25,8 @@ public static class RpcOperations
     public const string ActionRegister = "ui.actions.register";
     public const string ActionUnregister = "ui.actions.unregister";
     public const string FilesSave = "files.save";
+    public const string DatasetsList = "datasets.list";
+    public const string DatasetsGet = "datasets.get";
 }
 
 public sealed record HelloPayload(string Token);

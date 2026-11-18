@@ -16,10 +16,14 @@ public static class Permissions
     public const string UiDevicesActionsRegister = "ui.devices.actions.register";   // przyciski akcji obok istniejących
     public const string FilesExport = "files.export";                 // zapis pliku w miejscu wskazanym przez użytkownika (okno zapisu)
     public const string FilesExportFolder = "files.export.folder";   // zapis bez pytania, wyłącznie do folderu eksportów rozszerzenia
-
+    public const string KindsRead = "database.kinds.read";
+    public const string ParametersRead = "database.parameters.read";   // definicje parametrów i ich wartości przy urządzeniach
+    
+    
     public static readonly IReadOnlyList<string> Supported = new[]
     {
-        DevicesRead, DevicesCreate, DevicesUpdate, DevicesDelete, SetsRead, UiDevicesColumnsRegister, UiDevicesRowsRead,
+        DevicesRead, DevicesCreate, DevicesUpdate, DevicesDelete, SetsRead, KindsRead, ParametersRead,
+        UiDevicesColumnsRegister, UiDevicesRowsRead,
         UiDevicesActionsRegister, FilesExport, FilesExportFolder
     };
 

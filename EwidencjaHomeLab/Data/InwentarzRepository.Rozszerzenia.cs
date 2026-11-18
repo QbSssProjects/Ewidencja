@@ -5,10 +5,38 @@ namespace EwidencjaHomeLab.Data;
 
 /// <summary>Urządzenie razem z wersją rekordu (kolumna version z Sql/003_extensions.sql).</summary>
 public sealed record UrzadzenieZWersja(Urzadzenie Urzadzenie, long Wersja);
+/// <summary>Wartość parametru razem z identyfikatorem urządzenia (zbiorczy odczyt dla eksportów).</summary>
+public sealed record WartoscUrzadzenia(string UrzadzenieId, WartoscRow Wartosc);
+
 
 // Metody wyłącznie dla warstwy rozszerzeń. Zwykła aplikacja nadal korzysta z istniejących metod.
 public sealed partial class InwentarzRepository
 {
+    // <summary>
+    /// Wartości parametrów WSZYSTKICH urządzeń jednym zapytaniem (bez N+1). Lista wielokrotnego wyboru ma po jednym wierszu na opcję;
+    /// składanie ich w jedną wartość robi wywołujący (tak samo jak w WartosciAsync).
+    /// </summary>
+    public Task<List<WartoscUrzadzenia>> WartosciWszystkichUrzadzenAsync() => QueryAsync(
+        """
+        SELECT w.urzadzenie_id, d.id, d.nazwa, d.typ::text,
+               w.w_tekst, w.w_liczba, w.w_bajty, w.w_bool, w.w_data, w.w_opcja_id, w.w_jednostka_id,
+               d.rola, d.wielokrotny
+        FROM wartosci_parametrow w
+        JOIN definicje_parametrow d ON d.id = w.parametr_id
+        WHERE w.urzadzenie_id IS NOT NULL
+        ORDER BY w.urzadzenie_id, d.nazwa
+        """,
+        r => new WartoscUrzadzenia(
+            r.GetString(0),
+            new WartoscRow(
+                r.GetInt64(1), r.GetString(2), TypParametruExt.FromDb(r.GetString(3)),
+                Str(r, 4), Val<decimal>(r, 5), Val<long>(r, 6), Val<bool>(r, 7), Val<DateOnly>(r, 8),
+                Val<long>(r, 9), Val<long>(r, 10))
+            {
+                Rola = Str(r, 11),
+                Wielokrotny = r.GetBoolean(12)
+            }));
+    
     public Task<List<UrzadzenieZWersja>> UrzadzeniaZWersjaAsync() => QueryAsync(
         """
         SELECT u.id, u.nazwa, u.producent, u.model, u.numer_seryjny, u.zestaw_id, u.rodzaj_id, r.nazwa, u.version

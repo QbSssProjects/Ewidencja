@@ -87,6 +87,11 @@ internal sealed class DataProxy : IExtensionDataApi
 
     public async Task<IReadOnlyList<SetDto>> GetSetsAsync(CancellationToken ct = default) =>
         await _rpc.ReadAsync<List<SetDto>>(RpcOperations.SetsList, null, ct);
+    public async Task<IReadOnlyList<DatasetInfoDto>> GetDatasetsAsync(CancellationToken ct = default) =>
+        await _rpc.ReadAsync<List<DatasetInfoDto>>(RpcOperations.DatasetsList, null, ct);
+
+    public Task<DatasetPageDto> GetDatasetPageAsync(DatasetRequest request, CancellationToken ct = default) =>
+        _rpc.ReadAsync<DatasetPageDto>(RpcOperations.DatasetsGet, request, ct);
 
     public Task<OperationResult> CreateDeviceAsync(CreateDeviceRequest r, CancellationToken ct = default) =>
         _rpc.WriteAsync(RpcOperations.DevicesCreate, r, ct);

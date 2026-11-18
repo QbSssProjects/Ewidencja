@@ -56,6 +56,8 @@ internal sealed class ExtensionGateway
         [RpcOperations.ActionRegister] = new(Permissions.UiDevicesActionsRegister, Category.Ui),
         [RpcOperations.ActionUnregister] = new(Permissions.UiDevicesActionsRegister, Category.Ui),
         [RpcOperations.FilesSave] = new(Permissions.FilesExport, Category.File),
+        [RpcOperations.DatasetsList] = new(null, Category.Read),   // uprawnienia zależą od datasetu: sprawdzane niżej
+        [RpcOperations.DatasetsGet] = new(null, Category.Read),
     };
 
     private readonly PermissionManager _perms;
@@ -67,16 +69,21 @@ internal sealed class ExtensionGateway
     private readonly ExtensionActions _actions;
     private readonly FileExportService _files;
     private readonly InvocationTracker _invocations;
+    
+    private readonly DatasetService _datasets;
 
     private readonly object _rateLock = new();
     private readonly Dictionary<(string, Category), Queue<DateTime>> _rate = new();
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _parallel = new();
+    
+    
 
     public ExtensionGateway(
         PermissionManager perms, PolicyEngine policy, ExtensionDataService data, ExtensionGrid devicesGrid,
         ExtensionActions actions, FileExportService files, InvocationTracker invocations,
-        ExtensionAudit audit, RuntimeLimits limits)
+        DatasetService datasets, ExtensionAudit audit, RuntimeLimits limits)
     {
+        _datasets = datasets;
         _actions = actions;
         _files = files;
         _invocations = invocations;
@@ -164,6 +171,35 @@ internal sealed class ExtensionGateway
 
             case RpcOperations.SetsList:
                 return Ok(req, await _data.ListSetsAsync());
+            
+            case RpcOperations.DatasetsList:
+                return Ok(req, _datasets.Describe(p => _perms.IsGranted(ext.Id, p)));
+
+            case RpcOperations.DatasetsGet:
+            {
+                var r = Parse<DatasetRequest>(req);
+                info.Target = r.Name;
+
+                // dataset złożony z kilku źródeł wymaga WSZYSTKICH ich uprawnień (np. devices-wide: urządzenia i parametry)
+                var required = DatasetService.RequiredPermissions(r.Name ?? "");
+                if (required is null) return Fail(req, "not_found", "Unknown dataset.");
+
+                info.Permission = string.Join(",", required);
+                var missing = required.FirstOrDefault(p => !_perms.IsGranted(ext.Id, p));
+                if (missing is not null) return Fail(req, "denied", $"Permission not granted: {missing}.");
+
+                var (page, code, error) = await _datasets.GetPageAsync(r);
+                if (page is null)
+                {
+                    info.Succeeded = false;
+                    info.Reason = error;
+                    return Fail(req, code!, error!);
+                }
+
+                info.Details = $"offset={page.Offset}; rows={page.Rows.Count}; total={page.TotalRows}";
+                return Ok(req, page);
+            }
+            
 
             case RpcOperations.DevicesGet:
             {

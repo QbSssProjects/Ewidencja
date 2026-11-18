@@ -274,6 +274,20 @@
   "ext_action_timeout": "Akcja przekroczyła limit czasu.",
   "perm_ui.devices.actions.register": "dodawanie przycisków akcji w oknie urządzeń",
   "perm_files.export": "zapis plików w miejscu wskazanym przez Ciebie (okno zapisu)",
-  "perm_files.export.folder": "zapis plików bez pytania, do folderu Dokumenty\\Inwentarz\\Exports\\<rozszerzenie>"
+  "perm_files.export.folder": "zapis plików bez pytania, do folderu Dokumenty\\Inwentarz\\Exports\\<rozszerzenie>",
+  "ds_set_id": "ID zestawu",
+  "ds_kind_id": "ID rodzaju",
+  "ds_type": "Typ",
+  "ds_default_unit": "Jednostka domyślna",
+  "ds_role": "Rola",
+  "ds_device_id": "ID urządzenia",
+  "ds_device_name": "Urządzenie",
+  "ds_parameter_id": "ID parametru",
+  "ds_parameter": "Parametr",
+  "ds_value": "Wartość",
+  "ds_number": "Liczba",
+  "ds_unit": "Jednostka",
+  "perm_database.kinds.read": "odczyt rodzajów urządzeń",
+  "perm_database.parameters.read": "odczyt definicji parametrów i ich wartości przy urządzeniach"
   
 }

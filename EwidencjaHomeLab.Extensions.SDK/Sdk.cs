@@ -47,6 +47,12 @@ public interface IExtensionDataApi
     Task<IReadOnlyList<DeviceDto>> GetDevicesAsync(CancellationToken cancellationToken = default);
     Task<DeviceDto?> GetDeviceAsync(string id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SetDto>> GetSetsAsync(CancellationToken cancellationToken = default);
+    
+    /// <summary>Datasety dostępne dla tego rozszerzenia (zależnie od przyznanych uprawnień).</summary>
+    Task<IReadOnlyList<DatasetInfoDto>> GetDatasetsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Jedna strona datasetu. Do pobrania całości użyj <c>GetTableAsync</c> (SDK.Export), które składa strony w tabelę.</summary>
+    Task<DatasetPageDto> GetDatasetPageAsync(DatasetRequest request, CancellationToken cancellationToken = default);
 
     Task<OperationResult> CreateDeviceAsync(CreateDeviceRequest request, CancellationToken cancellationToken = default);
     Task<OperationResult> UpdateDeviceAsync(UpdateDeviceRequest request, CancellationToken cancellationToken = default);
