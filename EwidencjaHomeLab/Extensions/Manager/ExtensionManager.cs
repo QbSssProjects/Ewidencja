@@ -62,12 +62,13 @@ public sealed class ExtensionManager
     internal ExtensionManager(InwentarzRepository repo, RejestrZmian rejestr, ExtensionGrid devicesGrid, ExtensionActions actions)
     {
         _datasets = new DatasetService(repo);
+        _uploads = new FileUploadService(_files);   // <-- brakowało
         
         _devicesGrid = devicesGrid;
         _actions = actions;
         _data = new ExtensionDataService(repo, rejestr);
         _gateway = new ExtensionGateway(_perms, new PolicyEngine(_perms.ConfirmWrites), _data, devicesGrid,
-            actions, _files, _invocations, _datasets, _audit, _limits);
+            actions, _files, _uploads, _invocations, _datasets, _audit, _limits);
         _gateway.Log = text => Message?.Invoke(text);
         _perms.Changed += OnPermissionsChanged;
     }

@@ -83,12 +83,13 @@ internal sealed class ExtensionGateway
 
     public ExtensionGateway(
         PermissionManager perms, PolicyEngine policy, ExtensionDataService data, ExtensionGrid devicesGrid,
-        ExtensionActions actions, FileExportService files, InvocationTracker invocations,
+        ExtensionActions actions, FileExportService files, FileUploadService uploads, InvocationTracker invocations,
         DatasetService datasets, ExtensionAudit audit, RuntimeLimits limits)
     {
         _datasets = datasets;
         _actions = actions;
         _files = files;
+        _uploads = uploads;                          // <-- brakowało
         _invocations = invocations;
         _perms = perms;
         _policy = policy;
