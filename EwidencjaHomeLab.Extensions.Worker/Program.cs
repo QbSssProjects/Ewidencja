@@ -41,7 +41,7 @@ internal sealed class WorkerHost
     
     private readonly string _entry;
     private readonly string _id;
-    private readonly RpcPeer _peer;
+    private readonly RpcOperations.RpcPeer _peer;
     private readonly TaskCompletionSource _exit = new();
     private IExtension? _extension;
 
@@ -49,14 +49,14 @@ internal sealed class WorkerHost
     {
         _entry = entry;
         _id = id;
-        _peer = new RpcPeer(stream, HandleAsync);
+        _peer = new RpcOperations.RpcPeer(stream, HandleAsync);
     }
 
     public async Task<int> RunAsync(string token)
     {
         _peer.Start();
 
-        var hello = await _peer.CallAsync(_id, RpcOperations.SessionHello, new HelloPayload(token), TimeSpan.FromSeconds(10));
+        var hello = await _peer.CallAsync(_id, RpcOperations.SessionHello, new RpcOperations.HelloPayload(token), TimeSpan.FromSeconds(10));
         if (!hello.Success) return 2;
 
         // kod rozszerzenia wykona się dopiero po lifecycle.initialize, czyli po tym, jak host ustawi limity procesu
@@ -64,7 +64,7 @@ internal sealed class WorkerHost
         return 0;
     }
 
-    private async Task<RpcResponse> HandleAsync(RpcRequest request, CancellationToken ct)
+    private async Task<RpcOperations.RpcResponse> HandleAsync(RpcOperations.RpcRequest request, CancellationToken ct)
     {
         try
         {
@@ -74,31 +74,31 @@ internal sealed class WorkerHost
                     _extension = Load();
                     _context = new WorkerContext(_peer, _id);
                     await _extension.InitializeAsync(_context, ct);
-                    return new RpcResponse(request.RequestId, true, null, null);
+                    return new RpcOperations.RpcResponse(request.RequestId, true, null, null);
 
                 case RpcOperations.ActionInvoke:
                 {
-                    var invocation = request.Payload?.Deserialize<ActionInvocation>(RpcJson.Options);
+                    var invocation = request.Payload?.Deserialize<ActionInvocation>(RpcOperations.RpcJson.Options);
                     if (invocation is null || _context is null)
-                        return new RpcResponse(request.RequestId, false, null, "Invalid invocation.", "invalid");
+                        return new RpcOperations.RpcResponse(request.RequestId, false, null, "Invalid invocation.", "invalid");
 
                     var result = await _context.Actions.InvokeAsync(invocation, ct);
-                    return new RpcResponse(request.RequestId, true, JsonSerializer.SerializeToElement(result, RpcJson.Options), null);
+                    return new RpcOperations.RpcResponse(request.RequestId, true, JsonSerializer.SerializeToElement(result, RpcOperations.RpcJson.Options), null);
                 }
 
                 case RpcOperations.LifecycleShutdown:
                     if (_extension is not null) await _extension.ShutdownAsync(ct);
                     _ = Task.Run(async () => { await Task.Delay(200); _exit.TrySetResult(); });
-                    return new RpcResponse(request.RequestId, true, null, null);
+                    return new RpcOperations.RpcResponse(request.RequestId, true, null, null);
                 
 
                 default:
-                    return new RpcResponse(request.RequestId, false, null, "Unknown operation.", "unknown_operation");
+                    return new RpcOperations.RpcResponse(request.RequestId, false, null, "Unknown operation.", "unknown_operation");
             }
         }
         catch (Exception ex)
         {
-            return new RpcResponse(request.RequestId, false, null, ex.Message, "extension_error");
+            return new RpcOperations.RpcResponse(request.RequestId, false, null, ex.Message, "extension_error");
         }
     }
 

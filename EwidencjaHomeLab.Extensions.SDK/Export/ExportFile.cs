@@ -11,8 +11,11 @@ public sealed record ExportFile(string FileName, byte[] Content, string ContentT
 
 public static class ExportLimits
 {
-    /// <summary>Limit hosta na jeden plik (ramka RPC 1 MB). Większe eksporty trzeba podzielić albo zawęzić filtrami i kolumnami.</summary>
-    public const int MaxFileBytes = 512 * 1024;
+    /// <summary>Do tego rozmiaru plik idzie jedną wiadomością (ramka RPC 1 MB, base64 powiększa dane o 1/3).</summary>
+    public const int MaxSingleMessageBytes = 512 * 1024;
+
+    /// <summary>Limit hosta na plik przesyłany w kawałkach.</summary>
+    public const int MaxFileBytes = 50 * 1024 * 1024;
 }
 
 public static class ExportFileName
@@ -33,13 +36,24 @@ public static class ExportFileName
 
 public static class ExportFileExtensions
 {
-    /// <summary>Zapisuje gotowy plik. Zbyt duży plik jest odrzucany lokalnie, zanim trafi do hosta.</summary>
-    public static Task<OperationResult> SaveAsync(
-        this IExtensionFilesApi files, ExportFile file, FileSaveMode mode = FileSaveMode.Ask, CancellationToken cancellationToken = default) =>
-        file.Size > ExportLimits.MaxFileBytes
-            ? Task.FromResult(OperationResult.Failure(
-                "invalid", $"The file is too large ({file.Size / 1024} KB, limit {ExportLimits.MaxFileBytes / 1024} KB). Narrow the data or columns."))
-            : files.SaveAsync(file.FileName, file.Content, mode, cancellationToken);
+    /// <summary>
+    /// Zapisuje gotowy plik: małe jedną wiadomością, duże automatycznie w kawałkach (z kontrolą SHA-256).
+    /// Plik większy niż <see cref="ExportLimits.MaxFileBytes"/> jest odrzucany lokalnie, zanim trafi do hosta.
+    /// </summary>
+    public static async Task<OperationResult> SaveAsync(
+        this IExtensionFilesApi files, ExportFile file, FileSaveMode mode = FileSaveMode.Ask, CancellationToken cancellationToken = default)
+    {
+        if (file.Size > ExportLimits.MaxFileBytes)
+            return OperationResult.Failure(
+                "invalid", $"The file is too large ({file.Size / (1024 * 1024)} MB, limit {ExportLimits.MaxFileBytes / (1024 * 1024)} MB). Narrow the data or columns.");
+    
+        if (file.Size <= ExportLimits.MaxSingleMessageBytes)
+            return await files.SaveAsync(file.FileName, file.Content, mode, cancellationToken);
+    
+        await using var writer = await files.OpenWriteAsync(file.FileName, mode, cancellationToken);
+        await writer.WriteAsync(file.Content, cancellationToken);
+        return await writer.CommitAsync(cancellationToken);
+    }
 
     /// <summary>Pobiera cały dataset (strona po stronie) jako tabelę eksportu. maxRows chroni przed pobieraniem ogromnych zbiorów.</summary>
     public static async Task<ExportTable> GetTableAsync(

@@ -18,11 +18,16 @@ public static class Permissions
     public const string FilesExportFolder = "files.export.folder";   // zapis bez pytania, wyłącznie do folderu eksportów rozszerzenia
     public const string KindsRead = "database.kinds.read";
     public const string ParametersRead = "database.parameters.read";   // definicje parametrów i ich wartości przy urządzeniach
+    public const string SetsCreate = "database.sets.create";
+    public const string SetsUpdate = "database.sets.update";
+    public const string SetsDelete = "database.sets.delete";       // z archiwizacją; tylko puste zestawy
+    public const string ParametersWrite = "database.parameters.write";   // wartości parametrów urządzeń i zestawów (wymaga też *.update obiektu)
     
     
     public static readonly IReadOnlyList<string> Supported = new[]
     {
-        DevicesRead, DevicesCreate, DevicesUpdate, DevicesDelete, SetsRead, KindsRead, ParametersRead,
+        DevicesRead, DevicesCreate, DevicesUpdate, DevicesDelete, SetsRead, SetsCreate, SetsUpdate, SetsDelete,
+        KindsRead, ParametersRead, ParametersWrite,
         UiDevicesColumnsRegister, UiDevicesRowsRead,
         UiDevicesActionsRegister, FilesExport, FilesExportFolder
     };

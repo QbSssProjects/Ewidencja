@@ -288,7 +288,19 @@
   "ds_number": "Number",
   "ds_unit": "Unit",
   "perm_database.kinds.read": "read device kinds",
-  "perm_database.parameters.read": "read parameter definitions and their values on devices"
+  "perm_database.parameters.read": "read parameter definitions and their values on devices",
+  "ext_analysis_clean": "Security analysis (static): no risky calls found. This is not a guarantee of safety.",
+  "ext_analysis_findings": "Security analysis (static, not a guarantee). Blocked: {0}, warnings: {1}, info: {2}.\n{3}",
+  "ext_blocked": "{0} (blocked by security analysis)",
+  "ext_confirm_delete_set": "Extension “{0}” wants to DELETE set {1}. The record will be archived but will disappear from the application.\n\nAllow it?",
+  "ext_confirm_bulk": "Allowing covers all data changes made by THIS action (up to {0}). Deletions still need a separate confirmation.",
+  "ext_op_create_set": "add a set",
+  "ext_op_update_set": "change a set",
+  "ext_op_set_parameters": "change parameters",
+  "perm_database.sets.create": "add sets (with confirmation)",
+  "perm_database.sets.update": "change sets (with confirmation)",
+  "perm_database.sets.delete": "delete empty sets with archiving (always with confirmation)",
+  "perm_database.parameters.write": "change parameter values of devices and sets (with confirmation; also needs the right to change the object)"
   
   
   

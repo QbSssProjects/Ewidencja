@@ -26,4 +26,12 @@ internal sealed record RuntimeLimits
     public int DeletesPerMinute { get; init; } = 5;
     public int MaxParallelRequests { get; init; } = 8;
     public int MaxColumnsPerExtension { get; init; } = 3;
+    
+    public int ChunksPerMinute { get; init; } = 1200;
+    public int MaxChunkBytes { get; init; } = 256 * 1024;
+    public int MaxUploadBytes { get; init; } = 50 * 1024 * 1024;
+
+    /// <summary>Zmian danych w jednej akcji, gdy użytkownik zgodził się na wszystkie zmiany z tej akcji.</summary>
+    public int MaxWritesPerInvocation { get; init; } = 500;
+    
 }

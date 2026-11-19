@@ -12,7 +12,14 @@ internal sealed class InvocationTracker
     {
         public required string Id { get; init; }
         public required string ExtensionId { get; init; }
-        public int FilesSaved; // pole (nie właściwość): licznik zwiększany przez Interlocked
+        public int FilesSaved; // pola (nie właściwości): liczniki zwiększane przez Interlocked
+        public int Writes;
+
+        /// <summary>Użytkownik zgodził się na zmiany danych z TEJ akcji (jedno potwierdzenie zamiast jednego na rekord). Usuwanie nadal pyta za każdym razem.</summary>
+        public volatile bool WritesApproved;
+
+        /// <summary>Użytkownik odmówił: reszta zmian z tej akcji jest odrzucana bez ponownego pytania.</summary>
+        public volatile bool WritesDenied;
     }
 
     private readonly ConcurrentDictionary<string, Invocation> _active = new();

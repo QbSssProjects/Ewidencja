@@ -14,7 +14,8 @@ using EwidencjaHomeLab.Extensions.Files;
 
 namespace EwidencjaHomeLab.Extensions.Manager;
 
-public enum ExtensionState { Disabled, Starting, Running, Failed, Invalid }
+public enum ExtensionState { Disabled, Starting, Running, Failed, Invalid, Blocked }
+
 
 /// <summary>Rozszerzenie znalezione w katalogu Extensions (Invalid = zły manifest lub plik; nigdy nie jest uruchamiane).</summary>
 public sealed class InstalledExtension
@@ -29,6 +30,9 @@ public sealed class InstalledExtension
     public string? Error { get; internal set; }
 
     internal ExtensionProcess? Process { get; set; }
+    /// <summary>Wynik analizy statycznej paczki (liczony przy wykrywaniu i przed każdym startem).</summary>
+    public AnalysisReport? Analysis { get; internal set; }
+    
     
     
 }
@@ -52,6 +56,7 @@ public sealed class ExtensionManager
     private readonly FileExportService _files = new();
     private readonly InvocationTracker _invocations = new();
     private readonly DatasetService _datasets;
+    private readonly FileUploadService _uploads;
     
     
     internal ExtensionManager(InwentarzRepository repo, RejestrZmian rejestr, ExtensionGrid devicesGrid, ExtensionActions actions)
@@ -108,6 +113,7 @@ public sealed class ExtensionManager
         finally
         {
             _invocations.End(invocation.Id);
+            _uploads.AbortInvocation(invocation.Id); // niedokończone zapisy znikają razem z akcją
         }
 
         _audit.Record(new ExtensionAuditEntry(
@@ -125,6 +131,7 @@ public sealed class ExtensionManager
     {
         _devicesGrid.RemoveOwner(extensionId);
         _actions.RemoveOwner(extensionId);
+        _uploads.AbortExtension(extensionId);
     }
 
     public static string ExtensionsDirectory => Path.Combine(AppContext.BaseDirectory, "Extensions");
@@ -180,7 +187,7 @@ public sealed class ExtensionManager
         try
         {
             var manifest = JsonSerializer.Deserialize<ExtensionManifest>(
-                File.ReadAllText(Path.Combine(dir, "manifest.json")), RpcJson.Options);
+                File.ReadAllText(Path.Combine(dir, "manifest.json")), RpcOperations.RpcJson.Options);
             if (manifest is null) return Invalid("empty manifest");
 
             var errors = ManifestValidator.Validate(manifest);
@@ -192,10 +199,16 @@ public sealed class ExtensionManager
             if (!entry.StartsWith(Path.GetFullPath(dir) + Path.DirectorySeparatorChar, StringComparison.Ordinal) || !File.Exists(entry))
                 return Invalid("entry point not found in the package");
 
+            // analiza statyczna całej paczki (wszystkie .dll i pliki), nie tylko pliku wejściowego
+            var report = SecurityAnalyzer.Analyze(dir, manifest, PackageSha256(dir));
+            _audit.WriteAnalysis(manifest.Id, report);
+
             return new InstalledExtension
             {
                 Id = manifest.Id, Name = manifest.Name, Directory = dir, Manifest = manifest,
-                EntryPointPath = entry, State = ExtensionState.Disabled
+                EntryPointPath = entry, Analysis = report,
+                State = report.Blocked ? ExtensionState.Blocked : ExtensionState.Disabled,
+                Error = report.Blocked ? BlockedSummary(report) : null
             };
         }
         catch (Exception ex)
@@ -204,7 +217,38 @@ public sealed class ExtensionManager
         }
     }
 
-    private static string Sha256(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+    /// <summary>Skrót CAŁEJ paczki (ścieżki i zawartość wszystkich plików): zmiana dowolnego pliku, także zależności, unieważnia zgodę.</summary>
+    private static string PackageSha256(string directory)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var root = Path.GetFullPath(directory);
+
+        foreach (var file in System.IO.Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                     .OrderBy(f => Path.GetRelativePath(root, f).Replace('\\', '/'), StringComparer.Ordinal))
+        {
+            hash.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetRelativePath(root, file).Replace('\\', '/') + "\n"));
+            hash.AppendData(SHA256.HashData(File.ReadAllBytes(file)));
+        }
+
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static string BlockedSummary(AnalysisReport report) => string.Join("; ",
+        report.Findings.Where(f => f.Severity == FindingSeverity.Blocked).Take(3).Select(f => $"{f.Code} ({f.Evidence})"));
+
+    /// <summary>Skrót analizy do okna zgody: liczba znalezisk wg wagi i najważniejsze z nich.</summary>
+    private static string AnalysisSummary(AnalysisReport report)
+    {
+        if (report.Findings.Count == 0) return Loc.T("ext_analysis_clean");
+
+        var top = string.Join("\n", report.Findings.Take(8).Select(f =>
+            $"• [{f.Severity}] {f.Code}: {f.Message}{(f.Evidence is null ? "" : " (" + f.Evidence + ")")}"));
+
+        return Loc.T("ext_analysis_findings",
+            report.Findings.Count(f => f.Severity == FindingSeverity.Blocked),
+            report.Findings.Count(f => f.Severity == FindingSeverity.Warning),
+            report.Findings.Count(f => f.Severity == FindingSeverity.Info), top);
+    }
 
     // ---------- uruchamianie ----------
 
@@ -217,7 +261,7 @@ public sealed class ExtensionManager
 
     public async Task ToggleAsync(InstalledExtension ext)
     {
-        if (ext.Manifest is null || ext.State == ExtensionState.Invalid) return;
+        if (ext.Manifest is null || ext.State is ExtensionState.Invalid or ExtensionState.Blocked) return;
 
         if (ext.State is ExtensionState.Running or ExtensionState.Starting)
         {
@@ -226,7 +270,19 @@ public sealed class ExtensionManager
             return;
         }
 
-        var sha = Sha256(ext.EntryPointPath);
+        var sha = PackageSha256(ext.Directory);
+
+// paczka mogła się zmienić od wykrycia: analiza od nowa, zablokowana nie ruszy
+        ext.Analysis = SecurityAnalyzer.Analyze(ext.Directory, ext.Manifest, sha);
+        if (ext.Analysis.Blocked)
+        {
+            ext.State = ExtensionState.Blocked;
+            ext.Error = BlockedSummary(ext.Analysis);
+            _audit.WriteAnalysis(ext.Id, ext.Analysis);
+            Changed?.Invoke();
+            return;
+        }
+
         if (!_perms.IsApproved(ext.Id, sha))
         {
             // pierwsze włączenie (albo plik się zmienił): użytkownik widzi autora, hash i uprawnienia
@@ -246,7 +302,8 @@ public sealed class ExtensionManager
     {
         var m = ext.Manifest!;
         var permissions = string.Join("\n", m.Permissions.Select(p => $"• {p}: {Loc.T("perm_" + p)}"));
-        return Loc.T("ext_confirm_enable", m.Name, m.Version, m.Author ?? "—", m.Description ?? "", sha, permissions);
+        return Loc.T("ext_confirm_enable", m.Name, m.Version, m.Author ?? "—", m.Description ?? "", sha, permissions,
+            ext.Analysis is null ? "" : AnalysisSummary(ext.Analysis));
     }
 
     private async Task StartAsync(InstalledExtension ext)
@@ -259,8 +316,16 @@ public sealed class ExtensionManager
             return;
         }
 
-        // hash liczony tuż przed startem; zmieniony plik wymaga ponownej zgody
-        if (!_perms.IsApproved(ext.Id, Sha256(ext.EntryPointPath)))
+        // skrót i analiza liczone tuż przed startem; zmieniona paczka wymaga ponownej zgody, zablokowana nie startuje
+        var sha = PackageSha256(ext.Directory);
+        if (SecurityAnalyzer.Analyze(ext.Directory, ext.Manifest!, sha).Blocked)
+        {
+            _perms.SetEnabled(ext.Id, false);
+            Fail(ext, "Blocked by the security analysis.");
+            return;
+        }
+
+        if (!_perms.IsApproved(ext.Id, sha))
         {
             _perms.SetEnabled(ext.Id, false);
             Fail(ext, "The package changed since it was approved.");

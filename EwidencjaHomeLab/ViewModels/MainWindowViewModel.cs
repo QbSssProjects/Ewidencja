@@ -92,10 +92,16 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 // Zapis z rozszerzenia -> te same odświeżenia, co po zapisie z formularza (zawsze w wątku UI).
         Rozszerzenia.AfterWrite = (zbior, _) => Dispatcher.UIThread.Post(() =>
         {
-            if (zbior != "devices") return;
-            //ToString może sprawiać problemy
-            _ = Urzadzenia.OdswiezAsync(Urzadzenia.Wybrane?.Id).ToString();
-            _ = Zestawy.OdswiezCzlonkowAsync().ToString();
+            if (zbior == "devices")
+            {
+                _ = Urzadzenia.OdswiezAsync(Urzadzenia.Wybrane?.Id).ToString();
+                _ = Zestawy.OdswiezCzlonkowAsync().ToString();
+            }
+            else if (zbior == "sets")
+            {
+                _ = Zestawy.OdswiezAsync(Zestawy.Wybrany?.Id).ToString();
+                _ = Urzadzenia.OdswiezAsync(Urzadzenia.Wybrane?.Id).ToString();
+            }
         });
 
         Rozszerzenia.Message = tekst => Dispatcher.UIThread.Post(() => Status = tekst);

@@ -1,4 +1,5 @@
 using EwidencjaHomeLab.Extensions.Contracts;
+using EwidencjaHomeLab.Extensions.SDK;
 
 namespace EwidencjaHomeLab.Extensions.SDK;
 
@@ -56,6 +57,18 @@ public interface IExtensionDataApi
 
     Task<OperationResult> CreateDeviceAsync(CreateDeviceRequest request, CancellationToken cancellationToken = default);
     Task<OperationResult> UpdateDeviceAsync(UpdateDeviceRequest request, CancellationToken cancellationToken = default);
+    
+    Task<OperationResult> CreateSetAsync(CreateSetRequest request, CancellationToken cancellationToken = default);
+    Task<OperationResult> UpdateSetAsync(UpdateSetRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Usuwa PUSTY zestaw z archiwizacją. Zawsze wymaga potwierdzenia użytkownika.</summary>
+    Task<OperationResult> DeleteSetAsync(DeleteSetRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ustawia wartości parametrów urządzenia lub zestawu (wymaga database.parameters.write oraz *.update obiektu).
+    /// Zmieniane są tylko wskazane parametry. Wszystkie wartości są walidowane przed zapisem (wszystko albo nic).
+    /// </summary>
+    Task<OperationResult> SetParameterValuesAsync(SetParameterValuesRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Usunięcie z archiwizacją poprzedniego stanu. Zawsze wymaga potwierdzenia użytkownika.</summary>
     Task<OperationResult> DeleteDeviceAsync(DeleteDeviceRequest request, CancellationToken cancellationToken = default);
@@ -108,7 +121,24 @@ public interface IExtensionFilesApi
 {
     /// <summary>Ask: okno zapisu (files.export). ExportFolder: zapis bez pytania do folderu rozszerzenia (files.export.folder).</summary>
     Task<OperationResult> SaveAsync(string fileName, byte[] content, FileSaveMode mode = FileSaveMode.Ask, CancellationToken cancellationToken = default);
+    
+    /// <summary>
+    /// Zapis dużego pliku w kawałkach (do 50 MB). Zapisuj strumieniowo przez WriteAsync i zakończ CommitAsync;
+    /// zwolnienie bez commitu przerywa zapis i usuwa dane tymczasowe.
+    /// </summary>
+    Task<IExtensionFileWriter> OpenWriteAsync(string fileName, FileSaveMode mode = FileSaveMode.Ask, CancellationToken cancellationToken = default);
 }
+
+public interface IExtensionFileWriter : IAsyncDisposable
+{
+    Task WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default);
+
+    /// <summary>Kończy zapis. Host sprawdza rozmiar i SHA-256, po czym zapisuje plik (okno zapisu albo folder eksportów).</summary>
+    Task<OperationResult> CommitAsync(CancellationToken cancellationToken = default);
+
+    Task AbortAsync(CancellationToken cancellationToken = default);
+}
+
 
 public static class FilesApiExtensions
 {

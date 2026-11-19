@@ -288,6 +288,18 @@
   "ds_number": "Liczba",
   "ds_unit": "Jednostka",
   "perm_database.kinds.read": "odczyt rodzajów urządzeń",
-  "perm_database.parameters.read": "odczyt definicji parametrów i ich wartości przy urządzeniach"
+  "perm_database.parameters.read": "odczyt definicji parametrów i ich wartości przy urządzeniach",
+  "ext_analysis_clean": "Analiza bezpieczeństwa (statyczna): nie znaleziono ryzykownych wywołań. To nie jest gwarancja bezpieczeństwa.",
+  "ext_analysis_findings": "Analiza bezpieczeństwa (statyczna, to nie gwarancja). Zablokowane: {0}, ostrzeżenia: {1}, informacje: {2}.\n{3}",
+  "ext_blocked": "{0} (zablokowane przez analizę bezpieczeństwa)",
+  "ext_confirm_delete_set": "Rozszerzenie „{0}” chce USUNĄĆ zestaw {1}. Rekord zostanie zarchiwizowany, ale zniknie z aplikacji.\n\nZezwolić?",
+  "ext_confirm_bulk": "Zezwolenie obejmuje wszystkie zmiany danych wykonane przez TĘ akcję (do {0}). Usuwanie nadal wymaga osobnego potwierdzenia.",
+  "ext_op_create_set": "dodać zestaw",
+  "ext_op_update_set": "zmienić zestaw",
+  "ext_op_set_parameters": "zmienić parametry",
+  "perm_database.sets.create": "dodawanie zestawów (z potwierdzeniem)",
+  "perm_database.sets.update": "zmiana zestawów (z potwierdzeniem)",
+  "perm_database.sets.delete": "usuwanie pustych zestawów z archiwizacją (zawsze z potwierdzeniem)",
+  "perm_database.parameters.write": "zmiana wartości parametrów urządzeń i zestawów (z potwierdzeniem; wymaga też prawa do zmiany obiektu)"
   
 }

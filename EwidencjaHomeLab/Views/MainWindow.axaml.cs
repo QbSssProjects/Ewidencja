@@ -163,6 +163,13 @@ public partial class MainWindow : Window
                     { Header = Loc.T("ext_invalid", ext.Name, ext.Error), IsEnabled = false });
                 continue;
             }
+            if (ext.State == ExtensionState.Blocked)
+            {
+                var zablokowane = new MenuItem { Header = Loc.T("ext_blocked", ext.Name), IsEnabled = false };
+                ToolTip.SetTip(zablokowane, ext.Error);
+                MenuRozszerzenia.Items.Add(zablokowane);
+                continue;
+            }
 
             var korzen = new MenuItem { Header = $"{ext.Manifest.Name} {ext.Manifest.Version}" };
             ToolTip.SetTip(korzen, ext.Error ?? ext.Manifest.Description);

@@ -24,37 +24,99 @@ internal sealed class FileExportService
     /// <returns>Komunikat błędu albo null. Dozwolone: .csv .tsv .txt .json .xml .md .pdf, bez ścieżek i znaków specjalnych.</returns>
     private static string? Validate(string? fileName, byte[]? content, int maxBytes, out string name)
     {
-        name = "";
+        var nameError = ValidateName(fileName, out name);
+        if (nameError is not null) return nameError;
 
-        if (string.IsNullOrWhiteSpace(fileName) || fileName.Length > 100) return "Invalid file name.";
-
-        var n = fileName.Trim();
-        var invalid = Path.GetInvalidFileNameChars();
-        if (n.Any(c => char.IsControl(c) || invalid.Contains(c) || c is '/' or '\\' or ':')
-            || n.StartsWith('.') || n.EndsWith('.') || n.EndsWith(' '))
-            return "Invalid file name.";
-
-        var extension = Path.GetExtension(n).ToLowerInvariant();
-        if (extension != ".pdf" && !TextExtensions.Contains(extension)) return "File type not allowed.";
-
-        if (Reserved.Contains(n.Split('.')[0])) return "Reserved file name.";
+        var extension = Path.GetExtension(name).ToLowerInvariant();
 
         if (content is null || content.Length == 0) return "The file is empty.";
         if (content.Length > maxBytes) return $"The file is too large (limit {maxBytes / 1024} KB).";
 
-        if (extension == ".pdf")
-        {
-            if (content.Length < 5 || content[0] != '%' || content[1] != 'P' || content[2] != 'D' || content[3] != 'F' || content[4] != '-')
-                return "Content is not a PDF.";
-        }
-        else if (Array.IndexOf(content, (byte)0) >= 0)
-        {
-            return "Binary content is not allowed in a text file.";
-        }
-
-        name = n;
-        return null;
+        return ValidateChunk(extension, content, first: true);
     }
+    /// <summary>Kontrola zawartości (kawałka): PDF musi zaczynać się od %PDF-, pliki tekstowe nie mogą zawierać bajtów zerowych.</summary>
+internal static string? ValidateChunk(string extension, byte[] chunk, bool first)
+{
+    if (extension == ".pdf")
+    {
+        if (first && (chunk.Length < 5 || chunk[0] != '%' || chunk[1] != 'P' || chunk[2] != 'D' || chunk[3] != 'F' || chunk[4] != '-'))
+            return "Content is not a PDF.";
+    }
+    else if (Array.IndexOf(chunk, (byte)0) >= 0)
+    {
+        return "Binary content is not allowed in a text file.";
+    }
+
+    return null;
+}
+
+/// <summary>Nazwa pliku: bez ścieżek i znaków specjalnych, z dozwolonym rozszerzeniem, bez nazw zastrzeżonych.</summary>
+internal static string? ValidateName(string? fileName, out string name)
+{
+    name = "";
+
+    if (string.IsNullOrWhiteSpace(fileName) || fileName.Length > 100) return "Invalid file name.";
+
+    var n = fileName.Trim();
+    var invalid = Path.GetInvalidFileNameChars();
+    if (n.Any(c => char.IsControl(c) || invalid.Contains(c) || c is '/' or '\\' or ':')
+        || n.StartsWith('.') || n.EndsWith('.') || n.EndsWith(' '))
+        return "Invalid file name.";
+
+    var extension = Path.GetExtension(n).ToLowerInvariant();
+    if (extension != ".pdf" && !TextExtensions.Contains(extension)) return "File type not allowed.";
+
+    if (Reserved.Contains(n.Split('.')[0])) return "Reserved file name.";
+
+    name = n;
+    return null;
+}
+
+/// <summary>Dostarcza plik z pliku tymczasowego (duże pliki): okno zapisu albo folder eksportów, bez wczytywania całości do pamięci.</summary>
+public async Task<(OperationResult Result, string? Path)> DeliverFileAsync(
+    string extensionName, string extensionId, string name, string tempPath, FileSaveMode mode)
+{
+    if (mode == FileSaveMode.Ask)
+    {
+        if (PickSaveFile is null) return (OperationResult.Failure("error", "No save dialog available."), null);
+
+        var file = await PickSaveFile(name, extensionName);
+        if (file is null) return (OperationResult.Failure("user_rejected", "The user cancelled the save dialog."), null);
+
+        await using var destination = await file.OpenWriteAsync();
+        if (destination.CanSeek) destination.SetLength(0);
+        await using var source = File.OpenRead(tempPath);
+        await source.CopyToAsync(destination);
+
+        return (OperationResult.Ok(file.Name), file.Path?.ToString());
+    }
+
+    var directory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Inwentarz", "Exports", extensionId);
+    Directory.CreateDirectory(directory);
+
+    var baseName = Path.GetFileNameWithoutExtension(name);
+    var extension = Path.GetExtension(name);
+
+    for (var i = 0; i < 100; i++)
+    {
+        var path = Path.Combine(directory, i == 0 ? name : $"{baseName} ({i}){extension}");
+
+        try
+        {
+            await using var destination = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            await using var source = File.OpenRead(tempPath);
+            await source.CopyToAsync(destination);
+            return (OperationResult.Ok(Path.GetFileName(path)), path);
+        }
+        catch (IOException) when (File.Exists(path))
+        {
+            // zajęta nazwa: próbujemy następnej
+        }
+    }
+
+    return (OperationResult.Failure("error", "Could not create a unique file name."), null);
+}
 
     /// <summary>Tryb Ask: użytkownik widzi, kto zapisuje, i sam wybiera miejsce.</summary>
     public async Task<(OperationResult Result, string? Path)> SaveWithDialogAsync(

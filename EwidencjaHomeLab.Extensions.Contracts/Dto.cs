@@ -8,8 +8,31 @@ namespace EwidencjaHomeLab.Extensions.Contracts;
 public sealed record DeviceDto(
     string Id, string Name, string? Manufacturer, string? Model, string? SerialNumber,
     string? SetId, long? KindId, string? KindName, long Version);
+public sealed record CreateSetRequest(string Name, string? Description = null);
+public sealed record UpdateSetRequest(string SetId, long ExpectedVersion, IReadOnlyDictionary<string, JsonElement> Changes);
 
-public sealed record SetDto(string Id, string Name, string? Description);
+public sealed record DeleteSetRequest(string SetId, long ExpectedVersion, string? Reason = null);
+
+
+public sealed record SetDto(string Id, string Name, string? Description, long Version);
+
+
+/// <summary>
+/// Wartość jednego parametru. Values null lub puste = wyczyszczenie wartości. Zapis zależy od typu parametru:
+/// Tekst: 1 wartość; Liczba: "12.5" (kropka) + opcjonalnie Unit, domyślnie jednostka domyślna parametru; Pojemnosc: liczba bajtów;
+/// TakNie: "true"/"false"; Data: "yyyy-MM-dd"; Wybor: nazwy opcji (kilka tylko dla listy wielokrotnego wyboru).
+/// </summary>
+public sealed record ParameterValueInput(long ParameterId, IReadOnlyList<string>? Values = null, string? Unit = null);
+
+/// <summary>Target: "device" albo "set". Zmieniane są tylko wskazane parametry, reszta zostaje. Parametry z rolą (np. status) są zablokowane.</summary>
+public sealed record SetParameterValuesRequest(string Target, string ObjectId, IReadOnlyList<ParameterValueInput> Values);
+
+// przy FileSaveRequest:
+// przesyłanie dużych plików w kawałkach: begin -> append* (kolejne numery) -> commit (kontrola rozmiaru i SHA-256) albo abort
+public sealed record FileBeginRequest(string InvocationId, string FileName, FileSaveMode Mode = FileSaveMode.Ask);
+public sealed record FileAppendRequest(string UploadId, int Sequence, byte[] Chunk);
+public sealed record FileCommitRequest(string UploadId, long TotalBytes, string? Sha256 = null);
+public sealed record FileAbortRequest(string UploadId);
 
 public sealed record CreateDeviceRequest(
     string Name, string? Manufacturer = null, string? Model = null, string? SerialNumber = null,
