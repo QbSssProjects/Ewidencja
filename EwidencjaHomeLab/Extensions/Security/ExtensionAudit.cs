@@ -25,21 +25,6 @@ internal sealed class ExtensionAudit
     private readonly List<ExtensionAuditEntry> _recent = new();
     private readonly string _directory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Inwentarz", "audit");
-    
-    /// <summary>Zapisuje raport analizy bezpieczeństwa (JSON) obok dziennika, żeby dało się go przejrzeć po fakcie.</summary>
-    public void WriteAnalysis(string extensionId, AnalysisReport report)
-    {
-        try
-        {
-            Directory.CreateDirectory(_directory);
-            var file = Path.Combine(_directory, $"analysis-{extensionId}-{report.PackageSha256[..Math.Min(8, report.PackageSha256.Length)]}.json");
-            File.WriteAllText(file, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
-        }
-        catch
-        {
-            // raport jest pomocniczy; brak zapisu nie blokuje działania
-        }
-    }
 
     public IReadOnlyList<ExtensionAuditEntry> Recent
     {

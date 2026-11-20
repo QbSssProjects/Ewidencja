@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+/*using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using EwidencjaHomeLab.Extensions.Contracts;
 using EwidencjaHomeLab.Extensions.Runtime;
@@ -33,7 +33,7 @@ internal sealed class FileUploadService
         {
             Stream.Dispose();
             Hash.Dispose();
-            try { File.Delete(TempPath); } catch { /* plik tymczasowy zostanie usunięty przy następnym starcie */ }
+            try { File.Delete(TempPath); } catch { /* plik tymczasowy zostanie usunięty przy następnym starcie */ /*}/*
         }
     }
 
@@ -153,4 +153,4 @@ internal sealed class FileUploadService
     {
         if (_uploads.TryRemove(upload.Id, out _)) upload.Dispose();
     }
-}
+}*/

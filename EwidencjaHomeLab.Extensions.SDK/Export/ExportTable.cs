@@ -1,4 +1,4 @@
-using System.Globalization;
+/*using System.Globalization;
 using EwidencjaHomeLab.Extensions.Contracts;
 
 namespace EwidencjaHomeLab.Extensions.SDK.Export;
@@ -184,4 +184,4 @@ public sealed class TableBuilder
     }
 
     public ExportTable Build() => new(_columns, _rows);
-}
+}*/

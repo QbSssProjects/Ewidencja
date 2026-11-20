@@ -1,4 +1,4 @@
-using System.Text;
+/*using System.Text;
 using EwidencjaHomeLab.Extensions.Contracts;
 
 namespace EwidencjaHomeLab.Extensions.SDK.Export;
@@ -84,4 +84,4 @@ public static class ExportFileExtensions
 
     internal static byte[] Utf8(string text, bool bom) =>
         (bom ? Encoding.UTF8.GetPreamble() : Array.Empty<byte>()).Concat(Encoding.UTF8.GetBytes(text)).ToArray();
-}
+}*/

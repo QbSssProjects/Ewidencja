@@ -1,0 +1,58 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:EwidencjaHomeLab.ViewModels"
+        x:Class="EwidencjaHomeLab.Views.OdinstalowanieWindow"
+        x:DataType="vm:OdinstalowanieViewModel"
+        Title="{Binding L[win_uninstall_title]}"
+        Width="640" SizeToContent="Height" MaxHeight="760" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <ScrollViewer>
+    <StackPanel Margin="20" Spacing="10">
+      <TextBlock Text="{Binding Naglowek}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding Baza}" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding Obiekty}" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding L[uninst_other_databases]}" TextWrapping="Wrap" FontSize="12" Opacity="0.7" />
+
+      <RadioButton GroupName="polityka" IsChecked="{Binding Zachowaj}">
+        <StackPanel>
+          <TextBlock Text="{Binding L[uninst_keep]}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding L[uninst_keep_desc]}" TextWrapping="Wrap" FontSize="12" Opacity="0.75" />
+        </StackPanel>
+      </RadioButton>
+      <RadioButton GroupName="polityka" IsChecked="{Binding Usun}">
+        <StackPanel>
+          <TextBlock Text="{Binding L[uninst_delete]}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding L[uninst_delete_desc]}" TextWrapping="Wrap" FontSize="12" Opacity="0.75" />
+        </StackPanel>
+      </RadioButton>
+
+      <Border IsVisible="{Binding PokazOpcjeUsuwania}" BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="10">
+        <StackPanel Spacing="8">
+          <StackPanel IsVisible="{Binding MaBlokady}" Spacing="4">
+            <TextBlock Text="{Binding L[uninst_blockers]}" FontWeight="SemiBold" Foreground="IndianRed" />
+            <TextBlock Text="{Binding Blokady}" TextWrapping="Wrap" />
+          </StackPanel>
+          <TextBlock Text="{Binding L[uninst_to_drop]}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding ListaObiektow}" TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace" FontSize="12" />
+          <Expander Header="{Binding L[uninst_show_sql]}">
+            <TextBox Text="{Binding Polecenia}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace" FontSize="12" MaxHeight="200" />
+          </Expander>
+          <CheckBox Content="{Binding L[uninst_backup]}" IsChecked="{Binding Kopia}" />
+          <CheckBox IsChecked="{Binding Potwierdzone}" IsEnabled="{Binding MoznaUsunac}">
+            <TextBlock Text="{Binding L[uninst_confirm_irreversible]}" TextWrapping="Wrap" />
+          </CheckBox>
+        </StackPanel>
+      </Border>
+
+      <StackPanel IsVisible="{Binding MaOstrzezenia}" Spacing="4">
+        <TextBlock Text="{Binding L[uninst_warnings]}" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Ostrzezenia}" TextWrapping="Wrap" FontSize="12" />
+      </StackPanel>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Content="{Binding L[btn_uninstall]}" Command="{Binding OdinstalujCommand}" IsEnabled="{Binding MoznaOdinstalowac}" />
+        <Button Content="{Binding L[btn_cancel]}" Command="{Binding AnulujCommand}" IsCancel="True" IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

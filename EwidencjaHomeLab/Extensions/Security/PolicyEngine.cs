@@ -52,52 +52,6 @@ internal static class DeviceValidation
     }
 }
 
-internal static class SetAndParameterValidation
-{
-    public static string? ValidateCreate(CreateSetRequest r)
-    {
-        if (string.IsNullOrWhiteSpace(r.Name) || r.Name.Length > 200) return "Name is required (max 200 characters).";
-        return r.Description is { Length: > 2000 } ? "Description is too long." : null;
-    }
-
-    public static string? ValidateChanges(IReadOnlyDictionary<string, JsonElement>? changes)
-    {
-        if (changes is null || changes.Count == 0) return "No changes specified.";
-
-        foreach (var (key, value) in changes)
-        {
-            var name = key.Equals("Name", StringComparison.OrdinalIgnoreCase);
-            if (!name && !key.Equals("Description", StringComparison.OrdinalIgnoreCase)) return $"Field not allowed: {key}.";
-
-            if (value.ValueKind is not (JsonValueKind.String or JsonValueKind.Null)) return $"Invalid value for {key}.";
-
-            var text = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-            if (text is not null && text.Length > (name ? 200 : 2000)) return $"Value of {key} is too long.";
-            if (name && string.IsNullOrWhiteSpace(text)) return "Name is required.";
-        }
-
-        return null;
-    }
-
-    public static string? ValidateParameterValues(SetParameterValuesRequest r)
-    {
-        if (r.Target is not ("device" or "set")) return "Target must be \"device\" or \"set\".";
-        if (string.IsNullOrWhiteSpace(r.ObjectId) || r.ObjectId.Length > 64) return "ObjectId is required.";
-        if (r.Values is null || r.Values.Count is 0 or > 100) return "Provide 1-100 parameter values.";
-        if (r.Values.Select(v => v.ParameterId).Distinct().Count() != r.Values.Count) return "Duplicate ParameterId.";
-
-        foreach (var v in r.Values)
-        {
-            if (v.ParameterId <= 0) return "Invalid ParameterId.";
-            if (v.Unit is { Length: > 20 }) return "Unit is too long.";
-            if (v.Values is { Count: > 50 } || (v.Values?.Any(x => x is { Length: > 2000 }) ?? false)) return "Too many or too long values.";
-        }
-
-        return null;
-    }
-}
-
-
 /// <summary>
 /// Silnik warunków operacji. Dla zapisów: (1) walidacja pól i typów, (2) zasady potwierdzania.
 /// Usuwanie zawsze wymaga potwierdzenia; tworzenie i zmiana, gdy użytkownik nie wyłączył tego dla danego rozszerzenia.
@@ -113,11 +67,6 @@ internal sealed class PolicyEngine
         var error = request switch
         {
             CreateDeviceRequest c => DeviceValidation.ValidateCreate(c),
-            CreateSetRequest c => SetAndParameterValidation.ValidateCreate(c),
-            UpdateSetRequest u => string.IsNullOrWhiteSpace(u.SetId) ? "SetId is required." : SetAndParameterValidation.ValidateChanges(u.Changes),
-            DeleteSetRequest d => string.IsNullOrWhiteSpace(d.SetId) ? "SetId is required." : null,
-            SetParameterValuesRequest p => SetAndParameterValidation.ValidateParameterValues(p),
-            
             UpdateDeviceRequest u => string.IsNullOrWhiteSpace(u.DeviceId)
                 ? "DeviceId is required."
                 : DeviceValidation.ValidateChanges(u.Changes),
@@ -131,9 +80,6 @@ internal sealed class PolicyEngine
         {
             RpcOperations.DevicesDelete => PolicyResult.Allow(confirm: true),
             RpcOperations.DevicesCreate or RpcOperations.DevicesUpdate => PolicyResult.Allow(_confirmWrites(extensionId)),
-            RpcOperations.DevicesDelete or RpcOperations.SetsDelete => PolicyResult.Allow(confirm: true),
-            RpcOperations.DevicesCreate or RpcOperations.DevicesUpdate or RpcOperations.SetsCreate
-                or RpcOperations.SetsUpdate or RpcOperations.ParametersSetValues => PolicyResult.Allow(_confirmWrites(extensionId)),
             _ => PolicyResult.Allow()
         };
     }

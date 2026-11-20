@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+/*using System.Text.RegularExpressions;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -125,4 +125,4 @@ public sealed partial class ActionButtonViewModel : ObservableObject
             Refresh(_hasSelection);
         }
     }
-}
+}*/

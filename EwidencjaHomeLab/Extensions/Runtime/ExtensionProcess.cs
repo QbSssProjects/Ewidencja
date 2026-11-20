@@ -31,7 +31,7 @@ internal sealed class ExtensionProcess : IDisposable
 
     private Process? _process;
     private NamedPipeServerStream? _pipe;
-    private RpcOperations.RpcPeer? _peer;
+    private RpcPeer? _peer;
     private JobObject? _job;
     private string _token = "";
     private bool _authenticated;
@@ -110,13 +110,13 @@ internal sealed class ExtensionProcess : IDisposable
             connect.CancelAfter(_limits.ConnectTimeout);
 
             await _pipe.WaitForConnectionAsync(connect.Token);
-            _peer = new RpcOperations.RpcPeer(_pipe, HandleAsync, _limits.MaxMessageBytes);
+            _peer = new RpcPeer(_pipe, HandleAsync, _limits.MaxMessageBytes);
             _peer.Start();
             await _hello.Task.WaitAsync(connect.Token);
 
             var init = await _peer.CallAsync(
                 _extension.Id, RpcOperations.LifecycleInitialize,
-                new RpcOperations.InitializePayload(ManifestValidator.SupportedApiVersion), _limits.InitializeTimeout, _cts.Token);
+                new InitializePayload(ManifestValidator.SupportedApiVersion), _limits.InitializeTimeout, _cts.Token);
 
             if (!init.Success) throw new InvalidOperationException(init.Error ?? "Initialization failed.");
 
@@ -130,7 +130,7 @@ internal sealed class ExtensionProcess : IDisposable
     }
 
     /// <summary>Uwierzytelnia kanał (token sesji), a potem przekazuje żądania do bramy.</summary>
-    private async Task<RpcOperations.RpcResponse> HandleAsync(RpcOperations.RpcRequest request, CancellationToken ct)
+    private async Task<RpcResponse> HandleAsync(RpcRequest request, CancellationToken ct)
     {
         if (!_authenticated)
         {
@@ -138,22 +138,22 @@ internal sealed class ExtensionProcess : IDisposable
             if (!ok)
             {
                 _ = Task.Run(() => Kill("authentication failed"));
-                return new RpcOperations.RpcResponse(request.RequestId, false, null, "Unauthenticated.", "denied");
+                return new RpcResponse(request.RequestId, false, null, "Unauthenticated.", "denied");
             }
 
             _authenticated = true;
             _hello.TrySetResult();
-            return new RpcOperations.RpcResponse(request.RequestId, true, null, null);
+            return new RpcResponse(request.RequestId, true, null, null);
         }
 
         return await _gateway.HandleAsync(_extension, request, ct);
     }
 
-    private bool TokenMatches(RpcOperations.RpcRequest request)
+    private bool TokenMatches(RpcRequest request)
     {
         try
         {
-            var hello = request.Payload?.Deserialize<RpcOperations.HelloPayload>(RpcOperations.RpcJson.Options);
+            var hello = request.Payload?.Deserialize<HelloPayload>(RpcJson.Options);
             if (hello is null) return false;
 
             return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(hello.Token), Encoding.UTF8.GetBytes(_token));
@@ -199,16 +199,6 @@ internal sealed class ExtensionProcess : IDisposable
                 return;
             }
         }
-    }
-    /// <summary>Przekazuje kliknięcie przycisku do workera i czeka na wynik (limit czasu = timeout; przekroczenie zgłasza OperationCanceledException).</summary>
-    public async Task<ActionResult> InvokeActionAsync(ActionInvocation invocation, TimeSpan timeout)
-    {
-        if (_peer is null) throw new InvalidOperationException("The extension is not running.");
-
-        var response = await _peer.CallAsync(_extension.Id, RpcOperations.ActionInvoke, invocation, timeout, _cts.Token);
-        if (!response.Success) return new ActionResult(false, response.Error);
-
-        return response.Data?.Deserialize<ActionResult>(RpcOperations.RpcJson.Options) ?? new ActionResult(false, "Empty result.");
     }
 
     /// <summary>Wyłączenie: najpierw prośba o zamknięcie, po limicie czasu wymuszone zakończenie (kill switch).</summary>

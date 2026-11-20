@@ -1,4 +1,5 @@
 using System.Text.Json;
+using EwidencjaHomeLab.Extensions.Contracts;
 
 namespace EwidencjaHomeLab.Extensions.Security;
 
@@ -15,6 +16,9 @@ public sealed class ExtensionGrant
 
     /// <summary>Gdy true (domyślnie), tworzenie i zmiana danych wymagają potwierdzenia użytkownika. Usuwanie zawsze.</summary>
     public bool ConfirmWrites { get; set; } = true;
+
+    /// <summary>Rozszerzenie wbudowane, które użytkownik odinstalował (plików programu nie usuwamy, tylko je ukrywamy).</summary>
+    public bool Hidden { get; set; }
 }
 
 /// <summary>
@@ -49,7 +53,8 @@ internal sealed class PermissionManager
     public bool IsGranted(string extensionId, string permission)
     {
         lock (_lock)
-            return _grants.TryGetValue(extensionId, out var g) && g.Enabled && g.Granted.Contains(permission);
+            return _grants.TryGetValue(extensionId, out var g) && g.Enabled && !g.Hidden && g.Granted.Contains(permission) &&
+                   !Permissions.NeverGranted.Contains(permission);
     }
 
     public bool ConfirmWrites(string extensionId) => Get(extensionId).ConfirmWrites;
@@ -62,7 +67,9 @@ internal sealed class PermissionManager
         Update(extensionId, g =>
         {
             g.ApprovedSha256 = sha256;
-            g.Granted = permissions.Distinct().ToList();
+            g.Hidden = false;
+            // manifest tylko prosi; uprawnień spoza katalogu i tych, których host nie przyznaje w tej wersji, nie zapisujemy
+            g.Granted = permissions.Where(p => Permissions.IsSupported(p) && !Permissions.NeverGranted.Contains(p)).Distinct().ToList();
         });
 
     public void SetEnabled(string extensionId, bool enabled) => Update(extensionId, g => g.Enabled = enabled);
@@ -71,8 +78,27 @@ internal sealed class PermissionManager
         Update(extensionId, g =>
         {
             g.Granted.Remove(permission);
-            if (granted) g.Granted.Add(permission);
+            if (granted && Permissions.IsSupported(permission) && !Permissions.NeverGranted.Contains(permission)) g.Granted.Add(permission);
         });
+
+    public void SetHidden(string extensionId, bool hidden) => Update(extensionId, g =>
+    {
+        g.Hidden = hidden;
+        if (hidden) g.Enabled = false;
+    });
+
+    /// <summary>Odinstalowanie: zapomina zgody, hash i uprawnienia (ponowna instalacja wymaga ponownej zgody).</summary>
+    public void Forget(string extensionId, bool keepHiddenMarker)
+    {
+        lock (_lock)
+        {
+            if (keepHiddenMarker) _grants[extensionId] = new ExtensionGrant { ExtensionId = extensionId, Hidden = true };
+            else _grants.Remove(extensionId);
+            Save();
+        }
+
+        Changed?.Invoke(extensionId);
+    }
 
     private void Update(string extensionId, Action<ExtensionGrant> change)
     {

@@ -4,10 +4,10 @@
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ApplicationManifest>app.manifest</ApplicationManifest>
-	    <ImplicitUsings>enable</ImplicitUsings>
+        <ImplicitUsings>enable</ImplicitUsings>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
- <ApplicationIcon>Assets/icon.ico</ApplicationIcon>
-    <Win32Resource></Win32Resource>
+        <ApplicationIcon>Assets/icon.ico</ApplicationIcon>
+        <Win32Resource></Win32Resource>
     </PropertyGroup>
 
     <ItemGroup>
@@ -27,17 +27,19 @@
     </ItemGroup>
 
     <ItemGroup>
-      <AvaloniaResource Include="Assets\**" />
+        <AvaloniaResource Include="Assets\**" />
     </ItemGroup>
-<ItemGroup>
-    <Content Include="Assets\**\*">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-</ItemGroup>
-<ItemGroup>
-  <ProjectReference Include="..\EwidencjaHomeLab.Extensions.Contracts\EwidencjaHomeLab.Extensions.Contracts.csproj" />
-</ItemGroup>
+    <ItemGroup>
+        <Content Include="Assets\**\*">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        </Content>
+    </ItemGroup>
+    <ItemGroup>
+        <!-- cykl życia bazy (profile, walidacja, migracje, schematy rozszerzeń) – biblioteka bez zależności od UI -->
+        <ProjectReference Include="..\EwidencjaHomeLab.Database\EwidencjaHomeLab.Database.csproj" />
+        <InternalsVisibleTo Include="EwidencjaHomeLab.Tests" />
+    </ItemGroup>
 
     <ItemGroup>
         <!-- aplikacja zna tylko kontrakty; Worker i przykład budują się razem z nią, ale nie są do niej linkowane -->
@@ -54,5 +56,5 @@
         <Copy SourceFiles="@(WorkerFiles)" DestinationFiles="@(WorkerFiles->'$(OutDir)Worker\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
         <Copy SourceFiles="@(SampleFiles)" DestinationFiles="@(SampleFiles->'$(OutDir)Extensions\qbsss.device-barcode\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     </Target>
-    
+
 </Project>

@@ -1,4 +1,4 @@
-using System.Reflection.Metadata;
+/*using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using System.Text.RegularExpressions;
@@ -282,4 +282,4 @@ public static class SecurityAnalyzer
                 "permission.unused", "Uprawnienie z manifestu bez widocznego użycia w kodzie (nadmiarowe?)", p));
         }
     }
-}
+}*/

@@ -1,5 +1,4 @@
 using EwidencjaHomeLab.Extensions.Contracts;
-using EwidencjaHomeLab.Extensions.SDK;
 
 namespace EwidencjaHomeLab.Extensions.SDK;
 
@@ -18,6 +17,12 @@ public interface IExtensionContext
 {
     IExtensionDataApi Data { get; }
     IExtensionUiApi UI { get; }
+
+    /// <summary>Stan i migracje własnego schematu (API 1.1). DDL wykonuje host, nie worker.</summary>
+    IExtensionSchemaApi Schema { get; }
+
+    /// <summary>Dane we własnych tabelach rozszerzenia (API 1.1).</summary>
+    IExtensionStorageApi Storage { get; }
     IExtensionLogger Logger { get; }
     IExtensionInformation Information { get; }
 }
@@ -48,27 +53,9 @@ public interface IExtensionDataApi
     Task<IReadOnlyList<DeviceDto>> GetDevicesAsync(CancellationToken cancellationToken = default);
     Task<DeviceDto?> GetDeviceAsync(string id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SetDto>> GetSetsAsync(CancellationToken cancellationToken = default);
-    
-    /// <summary>Datasety dostępne dla tego rozszerzenia (zależnie od przyznanych uprawnień).</summary>
-    Task<IReadOnlyList<DatasetInfoDto>> GetDatasetsAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>Jedna strona datasetu. Do pobrania całości użyj <c>GetTableAsync</c> (SDK.Export), które składa strony w tabelę.</summary>
-    Task<DatasetPageDto> GetDatasetPageAsync(DatasetRequest request, CancellationToken cancellationToken = default);
 
     Task<OperationResult> CreateDeviceAsync(CreateDeviceRequest request, CancellationToken cancellationToken = default);
     Task<OperationResult> UpdateDeviceAsync(UpdateDeviceRequest request, CancellationToken cancellationToken = default);
-    
-    Task<OperationResult> CreateSetAsync(CreateSetRequest request, CancellationToken cancellationToken = default);
-    Task<OperationResult> UpdateSetAsync(UpdateSetRequest request, CancellationToken cancellationToken = default);
-
-    /// <summary>Usuwa PUSTY zestaw z archiwizacją. Zawsze wymaga potwierdzenia użytkownika.</summary>
-    Task<OperationResult> DeleteSetAsync(DeleteSetRequest request, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Ustawia wartości parametrów urządzenia lub zestawu (wymaga database.parameters.write oraz *.update obiektu).
-    /// Zmieniane są tylko wskazane parametry. Wszystkie wartości są walidowane przed zapisem (wszystko albo nic).
-    /// </summary>
-    Task<OperationResult> SetParameterValuesAsync(SetParameterValuesRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Usunięcie z archiwizacją poprzedniego stanu. Zawsze wymaga potwierdzenia użytkownika.</summary>
     Task<OperationResult> DeleteDeviceAsync(DeleteDeviceRequest request, CancellationToken cancellationToken = default);
@@ -77,77 +64,48 @@ public interface IExtensionDataApi
 public interface IExtensionUiApi
 {
     IExtensionGridApi Grid { get; }
-    IExtensionActionsApi Actions { get; }
-}
-/// <summary>Kontekst jednego kliknięcia przycisku. Pliki można zapisywać TYLKO przez <see cref="Files"/> i tylko, dopóki akcja trwa.</summary>
-public sealed class ActionInvocationContext
-{
-    public ActionInvocationContext(string invocationId, string actionId, string? deviceId, IExtensionFilesApi files)
-    {
-        InvocationId = invocationId;
-        ActionId = actionId;
-        DeviceId = deviceId;
-        Files = files;
-    }
 
-    public string InvocationId { get; }
-    public string ActionId { get; }
-
-    /// <summary>Zaznaczone urządzenie (null dla akcji bez wymogu zaznaczenia). Dane urządzenia pobierz przez <see cref="IExtensionDataApi"/>.</summary>
-    public string? DeviceId { get; }
-
-    public IExtensionFilesApi Files { get; }
+    /// <summary>Własne zakładki (wymaga ui.tabs.register).</summary>
+    IExtensionTabsApi Tabs { get; }
 }
 
-public delegate Task<ActionResult> ActionHandler(ActionInvocationContext context, CancellationToken cancellationToken);
-
-public interface IExtensionActionsApi
+/// <summary>Rejestracja zakładek. Host tworzy kontrolki; rozszerzenie podaje wyłącznie deklarację.</summary>
+public interface IExtensionTabsApi
 {
-    /// <summary>
-    /// Dodaje przycisk (wymaga ui.devices.actions.register). Przycisk rysuje host; kliknięcie wywołuje <paramref name="handler"/>
-    /// w procesie rozszerzenia. Przycisk znika po wyłączeniu rozszerzenia.
-    /// </summary>
-    Task RegisterAsync(ActionDefinition action, ActionHandler handler, CancellationToken cancellationToken = default);
+    Task RegisterTabAsync(ExtensionTabDefinition definition, CancellationToken cancellationToken = default);
 
-    Task UnregisterAsync(string actionId, CancellationToken cancellationToken = default);
+    Task UnregisterTabAsync(string tabId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
-/// Zapis plików przez hosta. Rozszerzenie nie dostaje ścieżek ani uchwytów: podaje nazwę i bajty,
-/// a host decyduje o miejscu (okno zapisu albo folder eksportów) i zwraca tylko nazwę zapisanego pliku.
-/// Dozwolone rozszerzenia: .csv .tsv .txt .json .xml .md .pdf; limit 512 KB na plik, 3 pliki na akcję.
+/// Kontrolowane API schematu rozszerzenia. Migracje są zadeklarowane w manifeście (pliki migrations/*.json w pakiecie);
+/// rozszerzenie może jedynie poprosić o wykonanie zadeklarowanej migracji – host sprawdza uprawnienia, manifest,
+/// checksum, zakres obiektów i pyta użytkownika o zgodę.
 /// </summary>
-public interface IExtensionFilesApi
+public interface IExtensionSchemaApi
 {
-    /// <summary>Ask: okno zapisu (files.export). ExportFolder: zapis bez pytania do folderu rozszerzenia (files.export.folder).</summary>
-    Task<OperationResult> SaveAsync(string fileName, byte[] content, FileSaveMode mode = FileSaveMode.Ask, CancellationToken cancellationToken = default);
-    
-    /// <summary>
-    /// Zapis dużego pliku w kawałkach (do 50 MB). Zapisuj strumieniowo przez WriteAsync i zakończ CommitAsync;
-    /// zwolnienie bez commitu przerywa zapis i usuwa dane tymczasowe.
-    /// </summary>
-    Task<IExtensionFileWriter> OpenWriteAsync(string fileName, FileSaveMode mode = FileSaveMode.Ask, CancellationToken cancellationToken = default);
+    Task<ExtensionSchemaStateDto> GetSchemaStateAsync(CancellationToken cancellationToken = default);
+
+    Task<MigrationPlanDto> PreviewMigrationsAsync(CancellationToken cancellationToken = default);
+
+    Task<MigrationResultDto> RequestMigrationAsync(string migrationId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<ExtensionSchemaObjectDto>> GetOwnedObjectsAsync(CancellationToken cancellationToken = default);
 }
 
-public interface IExtensionFileWriter : IAsyncDisposable
+/// <summary>Dane we własnych tabelach (database.extension-data.read / .write). Brak dostępu do tabel Core i innych rozszerzeń.</summary>
+public interface IExtensionStorageApi
 {
-    Task WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default);
+    Task<ExtensionRowsDto> ListAsync(string table, int limit = 100, int offset = 0, CancellationToken cancellationToken = default);
 
-    /// <summary>Kończy zapis. Host sprawdza rozmiar i SHA-256, po czym zapisuje plik (okno zapisu albo folder eksportów).</summary>
-    Task<OperationResult> CommitAsync(CancellationToken cancellationToken = default);
+    Task<OperationResult> InsertAsync(string table, IReadOnlyDictionary<string, System.Text.Json.JsonElement> values,
+        CancellationToken cancellationToken = default);
 
-    Task AbortAsync(CancellationToken cancellationToken = default);
-}
+    Task<OperationResult> UpdateAsync(string table, IReadOnlyDictionary<string, System.Text.Json.JsonElement> key,
+        IReadOnlyDictionary<string, System.Text.Json.JsonElement> values, CancellationToken cancellationToken = default);
 
-
-public static class FilesApiExtensions
-{
-    /// <summary>Zapisuje tekst jako UTF-8. Domyślnie z BOM, żeby Excel poprawnie czytał polskie znaki w CSV.</summary>
-    public static Task<OperationResult> SaveTextAsync(
-        this IExtensionFilesApi files, string fileName, string text, FileSaveMode mode = FileSaveMode.Ask,
-        bool utf8Bom = true, CancellationToken cancellationToken = default) =>
-        files.SaveAsync(fileName, new System.Text.UTF8Encoding(utf8Bom).GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(text)).ToArray(),
-            mode, cancellationToken);
+    Task<OperationResult> DeleteAsync(string table, IReadOnlyDictionary<string, System.Text.Json.JsonElement> key,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IExtensionGridApi
