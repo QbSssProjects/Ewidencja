@@ -8,7 +8,6 @@ using EwidencjaHomeLab.Extensions.Runtime;
 using EwidencjaHomeLab.Extensions.Security;
 using EwidencjaHomeLab.Extensions.UI;
 using EwidencjaHomeLab.Localization;
-using EwidencjaHomeLab.Extensions.Files;
 
 namespace EwidencjaHomeLab.Extensions.Gateway;
 
@@ -19,7 +18,7 @@ namespace EwidencjaHomeLab.Extensions.Gateway;
 /// </summary>
 internal sealed class ExtensionGateway
 {
-    private enum Category { Read, Write, Delete, Ui, File, FileChunk, Log }
+    private enum Category { Read, Write, Delete, Ui, Log }
 
     private sealed record Op(string? Permission, Category Category);
 
@@ -27,12 +26,9 @@ internal sealed class ExtensionGateway
     {
         public string? Target, Permission, Details, Reason;
         public bool Succeeded = true;
-        public InvocationTracker.Invocation? Invocation;   // akcja użytkownika, w ramach której przyszło żądanie
     }
 
-    private sealed class InvalidPayloadException : Exception
-    {
-    }
+    private sealed class InvalidPayloadException : Exception { }
 
     private static readonly IReadOnlyDictionary<string, Op> Catalog = new Dictionary<string, Op>
     {
@@ -46,20 +42,18 @@ internal sealed class ExtensionGateway
         [RpcOperations.GridRegisterColumn] = new(Permissions.UiDevicesColumnsRegister, Category.Ui),
         [RpcOperations.GridUnregisterColumn] = new(Permissions.UiDevicesColumnsRegister, Category.Ui),
         [RpcOperations.LogWrite] = new(null, Category.Log),
-        [RpcOperations.ActionRegister] = new(Permissions.UiDevicesActionsRegister, Category.Ui),
-        [RpcOperations.ActionUnregister] = new(Permissions.UiDevicesActionsRegister, Category.Ui),
-        [RpcOperations.FilesSave] = new(Permissions.FilesExport, Category.File),
-        [RpcOperations.DatasetsList] = new(null, Category.Read),   // uprawnienia zależą od datasetu: sprawdzane niżej
-        [RpcOperations.DatasetsGet] = new(null, Category.Read),
-        [RpcOperations.SetsCreate] = new(Permissions.SetsCreate, Category.Write),
-        [RpcOperations.SetsUpdate] = new(Permissions.SetsUpdate, Category.Write),
-        [RpcOperations.SetsDelete] = new(Permissions.SetsDelete, Category.Delete),
-        [RpcOperations.ParametersSetValues] = new(Permissions.ParametersWrite, Category.Write),
-        [RpcOperations.FilesBegin] = new(Permissions.FilesExport, Category.File),
-        [RpcOperations.FilesAppend] = new(Permissions.FilesExport, Category.FileChunk),
-        [RpcOperations.FilesCommit] = new(Permissions.FilesExport, Category.FileChunk),
-        [RpcOperations.FilesAbort] = new(Permissions.FilesExport, Category.FileChunk),
 
+        // API 1.1: zakładki, własny schemat i własne dane (zawsze w obrębie obiektów zarejestrowanych dla rozszerzenia)
+        [RpcOperations.TabsRegister] = new(Permissions.UiTabsRegister, Category.Ui),
+        [RpcOperations.TabsUnregister] = new(Permissions.UiTabsRegister, Category.Ui),
+        [RpcOperations.SchemaState] = new(Permissions.ExtensionSchemaRead, Category.Read),
+        [RpcOperations.SchemaPreview] = new(Permissions.ExtensionSchemaRead, Category.Read),
+        [RpcOperations.SchemaObjects] = new(Permissions.ExtensionSchemaRead, Category.Read),
+        [RpcOperations.SchemaMigrate] = new(Permissions.ExtensionSchemaMigrate, Category.Write),
+        [RpcOperations.ExtDataList] = new(Permissions.ExtensionDataRead, Category.Read),
+        [RpcOperations.ExtDataInsert] = new(Permissions.ExtensionDataWrite, Category.Write),
+        [RpcOperations.ExtDataUpdate] = new(Permissions.ExtensionDataWrite, Category.Write),
+        [RpcOperations.ExtDataDelete] = new(Permissions.ExtensionDataWrite, Category.Delete)
     };
 
     private readonly PermissionManager _perms;
@@ -68,29 +62,19 @@ internal sealed class ExtensionGateway
     private readonly ExtensionGrid _devicesGrid;
     private readonly ExtensionAudit _audit;
     private readonly RuntimeLimits _limits;
-    private readonly ExtensionActions _actions;
-    private readonly FileExportService _files;
-    private readonly InvocationTracker _invocations;
-    private readonly FileUploadService _uploads;
-    
-    private readonly DatasetService _datasets;
+    private readonly ExtensionDatabaseBridge _db;
+    private readonly ExtensionTabRegistry _tabs;
 
     private readonly object _rateLock = new();
     private readonly Dictionary<(string, Category), Queue<DateTime>> _rate = new();
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _parallel = new();
-    
-    
 
     public ExtensionGateway(
         PermissionManager perms, PolicyEngine policy, ExtensionDataService data, ExtensionGrid devicesGrid,
-        ExtensionActions actions, FileExportService files, FileUploadService uploads, InvocationTracker invocations,
-        DatasetService datasets, ExtensionAudit audit, RuntimeLimits limits)
+        ExtensionAudit audit, RuntimeLimits limits, ExtensionDatabaseBridge db, ExtensionTabRegistry tabs)
     {
-        _datasets = datasets;
-        _actions = actions;
-        _files = files;
-        _uploads = uploads;                          // <-- brakowało
-        _invocations = invocations;
+        _db = db;
+        _tabs = tabs;
         _perms = perms;
         _policy = policy;
         _data = data;
@@ -104,10 +88,10 @@ internal sealed class ExtensionGateway
 
     public Action<string>? Log { get; set; }
 
-    public async Task<RpcOperations.RpcResponse> HandleAsync(InstalledExtension ext, RpcOperations.RpcRequest req, CancellationToken ct)
+    public async Task<RpcResponse> HandleAsync(InstalledExtension ext, RpcRequest req, CancellationToken ct)
     {
         var info = new CallInfo();
-        RpcOperations.RpcResponse response;
+        RpcResponse response;
 
         try
         {
@@ -134,8 +118,7 @@ internal sealed class ExtensionGateway
         return response;
     }
 
-    private async Task<RpcOperations.RpcResponse> DispatchAsync(InstalledExtension ext, RpcOperations.RpcRequest req, CallInfo info,
-        CancellationToken ct)
+    private async Task<RpcResponse> DispatchAsync(InstalledExtension ext, RpcRequest req, CallInfo info, CancellationToken ct)
     {
         // 1) tożsamość i operacja z katalogu
         if (!string.Equals(req.ExtensionId, ext.Id, StringComparison.Ordinal))
@@ -149,18 +132,23 @@ internal sealed class ExtensionGateway
         if (op.Permission is not null && !_perms.IsGranted(ext.Id, op.Permission))
             return Fail(req, "denied", $"Permission not granted: {op.Permission}.");
 
-        // 3) limity: częstotliwość i równoległość. Zmiany danych w akcji, na którą użytkownik się zgodził, mają własny limit (na akcję)
-        info.Invocation = req.InvocationId is null ? null : _invocations.Get(ext.Id, req.InvocationId);
+        // 3) limity: częstotliwość i równoległość
+        if (!TryAcquireRate(ext.Id, op.Category)) return Fail(req, "rate_limited", "Too many requests.");
 
-        var coveredByApproval = op.Category == Category.Write && info.Invocation is { WritesApproved: true };
-        if (!coveredByApproval && !TryAcquireRate(ext.Id, op.Category)) return Fail(req, "rate_limited", "Too many requests.");
-        return await ExecuteAsync(ext, req, info, ct);
-        
-        
+        var slots = _parallel.GetOrAdd(ext.Id, _ => new SemaphoreSlim(_limits.MaxParallelRequests));
+        if (!await slots.WaitAsync(0, ct)) return Fail(req, "rate_limited", "Too many parallel requests.");
+
+        try
+        {
+            return await ExecuteAsync(ext, req, info, ct);
+        }
+        finally
+        {
+            slots.Release();
+        }
     }
 
-    private async Task<RpcOperations.RpcResponse> ExecuteAsync(InstalledExtension ext, RpcOperations.RpcRequest req, CallInfo info,
-        CancellationToken ct)
+    private async Task<RpcResponse> ExecuteAsync(InstalledExtension ext, RpcRequest req, CallInfo info, CancellationToken ct)
     {
         switch (req.Operation)
         {
@@ -169,39 +157,10 @@ internal sealed class ExtensionGateway
 
             case RpcOperations.SetsList:
                 return Ok(req, await _data.ListSetsAsync());
-            
-            case RpcOperations.DatasetsList:
-                return Ok(req, _datasets.Describe(p => _perms.IsGranted(ext.Id, p)));
-
-            case RpcOperations.DatasetsGet:
-            {
-                var r = Parse<DatasetRequest>(req);
-                info.Target = r.Name;
-
-                // dataset złożony z kilku źródeł wymaga WSZYSTKICH ich uprawnień (np. devices-wide: urządzenia i parametry)
-                var required = DatasetService.RequiredPermissions(r.Name ?? "");
-                if (required is null) return Fail(req, "not_found", "Unknown dataset.");
-
-                info.Permission = string.Join(",", required);
-                var missing = required.FirstOrDefault(p => !_perms.IsGranted(ext.Id, p));
-                if (missing is not null) return Fail(req, "denied", $"Permission not granted: {missing}.");
-
-                var (page, code, error) = await _datasets.GetPageAsync(r);
-                if (page is null)
-                {
-                    info.Succeeded = false;
-                    info.Reason = error;
-                    return Fail(req, code!, error!);
-                }
-
-                info.Details = $"offset={page.Offset}; rows={page.Rows.Count}; total={page.TotalRows}";
-                return Ok(req, page);
-            }
-            
 
             case RpcOperations.DevicesGet:
             {
-                var p = Parse<RpcOperations.IdPayload>(req);
+                var p = Parse<IdPayload>(req);
                 info.Target = p.Id;
                 var device = await _data.GetDeviceAsync(p.Id);
                 return device is null ? Fail(req, "not_found", "Device does not exist.") : Ok(req, device);
@@ -218,110 +177,20 @@ internal sealed class ExtensionGateway
             case RpcOperations.DevicesUpdate:
             {
                 var r = Parse<UpdateDeviceRequest>(req);
-                var changes = string.Join("\n",
-                    (r.Changes ?? new Dictionary<string, JsonElement>()).Select(c => $"• {c.Key} → {c.Value}"));
-                return await WriteAsync(ext, req, info, r, r.DeviceId, "update", changes,
-                    () => _data.UpdateDeviceAsync(ext.Id, r));
+                var changes = string.Join("\n", (r.Changes ?? new Dictionary<string, JsonElement>()).Select(c => $"• {c.Key} → {c.Value}"));
+                return await WriteAsync(ext, req, info, r, r.DeviceId, "update", changes, () => _data.UpdateDeviceAsync(ext.Id, r));
             }
-            
-            case RpcOperations.SetsCreate:
-{
-    var r = Parse<CreateSetRequest>(req);
-    return await WriteAsync(ext, req, info, r, r.Name, "create-set",
-        $"• Name: {r.Name}\n• Description: {r.Description}", () => _data.CreateSetAsync(r));
-}
-
-case RpcOperations.SetsUpdate:
-{
-    var r = Parse<UpdateSetRequest>(req);
-    var changes = string.Join("\n", (r.Changes ?? new Dictionary<string, JsonElement>()).Select(c => $"• {c.Key} → {c.Value}"));
-    return await WriteAsync(ext, req, info, r, r.SetId, "update-set", changes, () => _data.UpdateSetAsync(ext.Id, r));
-}
-
-case RpcOperations.SetsDelete:
-{
-    var r = Parse<DeleteSetRequest>(req);
-    return await WriteAsync(ext, req, info, r, r.SetId, "delete-set", r.Reason ?? "", () => _data.DeleteSetAsync(ext.Id, r));
-}
-
-case RpcOperations.ParametersSetValues:
-{
-    var r = Parse<SetParameterValuesRequest>(req);
-
-    // zmiana parametrów obiektu wymaga także prawa do zmiany samego obiektu
-    var objectPermission = r.Target == "set" ? Permissions.SetsUpdate : Permissions.DevicesUpdate;
-    if (!_perms.IsGranted(ext.Id, objectPermission))
-        return Fail(req, "denied", $"Permission not granted: {objectPermission}.");
-
-    var lines = string.Join("\n", r.Values.Select(v => $"• #{v.ParameterId}: {(v.Values is { Count: > 0 } ? string.Join(", ", v.Values) : "∅")}{(v.Unit is null ? "" : " " + v.Unit)}"));
-    return await WriteAsync(ext, req, info, r, $"{r.Target}:{r.ObjectId}", "set-parameters", lines, () => _data.SetParameterValuesAsync(ext.Id, r));
-}
-
-case RpcOperations.FilesBegin:
-{
-    var r = Parse<FileBeginRequest>(req);
-    info.Target = r.FileName;
-
-    var invocation = _invocations.Get(ext.Id, r.InvocationId);
-    if (invocation is null) return Fail(req, "denied", "Files can only be saved while a user-initiated action is running.");
-
-    if (r.Mode == FileSaveMode.ExportFolder && !_perms.IsGranted(ext.Id, Permissions.FilesExportFolder))
-        return Fail(req, "denied", $"Permission not granted: {Permissions.FilesExportFolder}.");
-
-    if (Interlocked.Increment(ref invocation.FilesSaved) > _limits.MaxFilesPerInvocation)
-        return Fail(req, "rate_limited", "Too many files in one action.");
-
-    var result = _uploads.Begin(ext.Id, ext.Name, invocation.Id, r);
-    info.Succeeded = result.Success;
-    info.Reason = result.Error;
-    info.Details = $"mode={r.Mode}; chunked";
-    return Ok(req, result);
-}
-
-case RpcOperations.FilesAppend:
-{
-    var r = Parse<FileAppendRequest>(req);
-    info.Target = r.UploadId;
-    var result = await _uploads.AppendAsync(ext.Id, r, _limits);
-    info.Succeeded = result.Success;
-    info.Reason = result.Error;
-    return Ok(req, result);
-}
-
-case RpcOperations.FilesCommit:
-{
-    var r = Parse<FileCommitRequest>(req);
-    info.Target = r.UploadId;
-
-    var (result, path, sha) = await _uploads.CommitAsync(ext.Id, r);
-    info.Succeeded = result.Success;
-    info.Reason = result.Error;
-    info.Details = $"size={r.TotalBytes}; sha256={sha}; path={path}";
-
-    if (result.Success) Log?.Invoke(Loc.T("ext_file_saved", ext.Name, result.Id));
-    return Ok(req, result);
-}
-
-case RpcOperations.FilesAbort:
-{
-    var r = Parse<FileAbortRequest>(req);
-    info.Target = r.UploadId;
-    return Ok(req, _uploads.Abort(ext.Id, r.UploadId));
-}
 
             case RpcOperations.DevicesDelete:
             {
                 var r = Parse<DeleteDeviceRequest>(req);
-                return await WriteAsync(ext, req, info, r, r.DeviceId, "delete", r.Reason ?? "",
-                    () => _data.DeleteDeviceAsync(ext.Id, r));
+                return await WriteAsync(ext, req, info, r, r.DeviceId, "delete", r.Reason ?? "", () => _data.DeleteDeviceAsync(ext.Id, r));
             }
 
             case RpcOperations.GridGet:
             {
                 var r = Parse<GridRequest>(req);
-                return r.GridId == _devicesGrid.Id
-                    ? Ok(req, _devicesGrid.Snapshot())
-                    : Fail(req, "not_found", "Unknown grid.");
+                return r.GridId == _devicesGrid.Id ? Ok(req, _devicesGrid.Snapshot()) : Fail(req, "not_found", "Unknown grid.");
             }
 
             case RpcOperations.GridRegisterColumn:
@@ -333,8 +202,7 @@ case RpcOperations.FilesAbort:
                 var error = _devicesGrid.Register(ext.Id, r.Column!, _limits.MaxColumnsPerExtension);
                 info.Succeeded = error is null;
                 info.Reason = error;
-                return Ok(req,
-                    error is null ? OperationResult.Ok(r.Column!.Id) : OperationResult.Failure("invalid", error));
+                return Ok(req, error is null ? OperationResult.Ok(r.Column!.Id) : OperationResult.Failure("invalid", error));
             }
 
             case RpcOperations.GridUnregisterColumn:
@@ -345,57 +213,69 @@ case RpcOperations.FilesAbort:
                 info.Target = r.ColumnId;
                 var removed = _devicesGrid.Unregister(ext.Id, r.ColumnId);
                 info.Succeeded = removed;
-                return Ok(req,
-                    removed
-                        ? OperationResult.Ok(r.ColumnId)
-                        : OperationResult.Failure("not_found", "Column does not exist or is not yours."));
+                return Ok(req, removed ? OperationResult.Ok(r.ColumnId) : OperationResult.Failure("not_found", "Column does not exist or is not yours."));
             }
-            
-            case RpcOperations.ActionRegister:
+
+            case RpcOperations.TabsRegister:
             {
-                var r = Parse<RegisterActionRequest>(req);
-                info.Target = r.Action?.Id;
-                var error = _actions.Register(ext.Id, r.Action!, _limits.MaxActionsPerExtension);
+                var r = Parse<RegisterTabRequest>(req);
+                info.Target = r.Tab?.Id;
+                var error = _tabs.Register(ext.Id, ext.Name, ext.Manifest!, r.Tab);
                 info.Succeeded = error is null;
                 info.Reason = error;
-                return Ok(req, error is null ? OperationResult.Ok(r.Action!.Id) : OperationResult.Failure("invalid", error));
+                return Ok(req, error is null ? OperationResult.Ok(r.Tab!.Id) : OperationResult.Failure("invalid", error));
             }
 
-            case RpcOperations.ActionUnregister:
+            case RpcOperations.TabsUnregister:
             {
-                var r = Parse<UnregisterActionRequest>(req);
-                info.Target = r.ActionId;
-                var removed = _actions.Unregister(ext.Id, r.ActionId);
+                var r = Parse<UnregisterTabRequest>(req);
+                info.Target = r.TabId;
+                var removed = _tabs.Unregister(ext.Id, r.TabId);
                 info.Succeeded = removed;
-                return Ok(req, removed ? OperationResult.Ok(r.ActionId) : OperationResult.Failure("not_found", "Action does not exist or is not yours."));
+                return Ok(req, removed ? OperationResult.Ok(r.TabId) : OperationResult.Failure("not_found", "Tab does not exist or is not yours."));
             }
 
-            case RpcOperations.FilesSave:
+            case RpcOperations.SchemaState:
+                return Ok(req, await _db.StateAsync(ext.Package!, ct));
+
+            case RpcOperations.SchemaPreview:
+                if (!_db.HasActive || ext.Manifest!.Database is null) return Ok(req, new MigrationPlanDto(ext.Id, Array.Empty<MigrationStepDto>()));
+                return Ok(req, await _db.PreviewAsync(ext.Package!, ct));
+
+            case RpcOperations.SchemaObjects:
+                if (!_db.HasActive) return Ok(req, Array.Empty<ExtensionSchemaObjectDto>());
+                return Ok(req, await _db.OwnedObjectsAsync(ext.Id, ct));
+
+            case RpcOperations.SchemaMigrate:
+                return await MigrateAsync(ext, req, info, Parse<MigrationRequest>(req), ct);
+
+            case RpcOperations.ExtDataList:
             {
-                var r = Parse<FileSaveRequest>(req);
-                info.Target = r.FileName;
+                var r = Parse<ExtensionRowsRequest>(req);
+                info.Target = r.Table;
+                if (!_db.HasActive) return Fail(req, "no_database", "No active database.");
+                var rows = await _db.ListAsync(ext.Id, r, ct);
+                return rows is null ? Fail(req, "not_found", "Table does not exist or is not owned by the extension.") : Ok(req, rows);
+            }
 
-                // zapis tylko w trakcie akcji wywołanej kliknięciem tego użytkownika
-                var invocation = _invocations.Get(ext.Id, r.InvocationId);
-                if (invocation is null)
-                    return Fail(req, "denied", "Files can only be saved while a user-initiated action is running.");
+            case RpcOperations.ExtDataInsert:
+            {
+                var r = Parse<ExtensionInsertRequest>(req);
+                return await OwnDataAsync(req, info, r.Table, $"insert {r.Values?.Count ?? 0} values", () => _db.InsertAsync(ext.Id, r, ct));
+            }
 
-                if (r.Mode == FileSaveMode.ExportFolder && !_perms.IsGranted(ext.Id, Permissions.FilesExportFolder))
-                    return Fail(req, "denied", $"Permission not granted: {Permissions.FilesExportFolder}.");
+            case RpcOperations.ExtDataUpdate:
+            {
+                var r = Parse<ExtensionUpdateRequest>(req);
+                return await OwnDataAsync(req, info, r.Table, $"update key {string.Join(",", r.Key?.Keys ?? Enumerable.Empty<string>())}",
+                    () => _db.UpdateAsync(ext.Id, r, ct));
+            }
 
-                if (Interlocked.Increment(ref invocation.FilesSaved) > _limits.MaxFilesPerInvocation)
-                    return Fail(req, "rate_limited", "Too many files in one action.");
-
-                var (result, path) = r.Mode == FileSaveMode.ExportFolder
-                    ? await _files.SaveToFolderAsync(ext.Id, r.FileName, r.Content, _limits.MaxFileBytes)
-                    : await _files.SaveWithDialogAsync(ext.Name, r.FileName, r.Content, _limits.MaxFileBytes);
-
-                info.Succeeded = result.Success;
-                info.Reason = result.Error;
-                info.Details = $"mode={r.Mode}; size={r.Content?.Length ?? 0}; path={path}";
-
-                if (result.Success) Log?.Invoke(Loc.T("ext_file_saved", ext.Name, result.Id));
-                return Ok(req, result);
+            case RpcOperations.ExtDataDelete:
+            {
+                var r = Parse<ExtensionDeleteRequest>(req);
+                return await OwnDataAsync(req, info, r.Table, $"delete key {string.Join(",", r.Key?.Keys ?? Enumerable.Empty<string>())}",
+                    () => _db.DeleteAsync(ext.Id, r, ct));
             }
 
             case RpcOperations.LogWrite:
@@ -412,9 +292,8 @@ case RpcOperations.FilesAbort:
     }
 
     /// <summary>Wspólna ścieżka zapisów: polityki → potwierdzenie użytkownika → Application Service.</summary>
-    private async Task<RpcOperations.RpcResponse> WriteAsync(
-        InstalledExtension ext, RpcOperations.RpcRequest req, CallInfo info, object request, string? target, string verb,
-        string details,
+    private async Task<RpcResponse> WriteAsync(
+        InstalledExtension ext, RpcRequest req, CallInfo info, object request, string? target, string verb, string details,
         Func<Task<OperationResult>> execute)
     {
         info.Target = target;
@@ -430,49 +309,15 @@ case RpcOperations.FilesAbort:
 
         if (decision.NeedsConfirmation)
         {
-            var destructive = verb is "delete" or "delete-set";
-            var invocation = info.Invocation;
+            var text = verb == "delete"
+                ? Loc.T("ext_confirm_delete", ext.Name, target)
+                : Loc.T("ext_confirm_write", ext.Name, Loc.T("ext_op_" + verb), target) + "\n\n" + details;
 
-            if (!destructive && invocation is { WritesDenied: true })
+            if (Confirm is null || !await Confirm(text))
             {
                 info.Succeeded = false;
-                info.Reason = "The user rejected changes from this action.";
+                info.Reason = "The user rejected the operation.";
                 return Fail(req, "user_rejected", info.Reason);
-            }
-
-            if (!destructive && invocation is { WritesApproved: true })
-            {
-                // jedno potwierdzenie na akcję, ale z limitem liczby zmian
-                if (Interlocked.Increment(ref invocation.Writes) > _limits.MaxWritesPerInvocation)
-                    return Fail(req, "rate_limited", "Too many changes in one action.");
-            }
-            else
-            {
-                var text = verb switch
-                {
-                    "delete" => Loc.T("ext_confirm_delete", ext.Name, target),
-                    "delete-set" => Loc.T("ext_confirm_delete_set", ext.Name, target),
-                    _ => Loc.T("ext_confirm_write", ext.Name, Loc.T("ext_op_" + verb.Replace('-', '_')), target) + "\n\n" + details
-                };
-
-                // zmiana danych z akcji kliknięcia: użytkownik zatwierdza od razu wszystkie zmiany z tej akcji (do limitu)
-                if (!destructive && invocation is not null)
-                    text += "\n\n" + Loc.T("ext_confirm_bulk", _limits.MaxWritesPerInvocation);
-
-                if (Confirm is null || !await Confirm(text))
-                {
-                    if (!destructive && invocation is not null) invocation.WritesDenied = true;
-
-                    info.Succeeded = false;
-                    info.Reason = "The user rejected the operation.";
-                    return Fail(req, "user_rejected", info.Reason);
-                }
-
-                if (!destructive && invocation is not null)
-                {
-                    invocation.WritesApproved = true;
-                    Interlocked.Increment(ref invocation.Writes);
-                }
             }
         }
 
@@ -482,6 +327,59 @@ case RpcOperations.FilesAbort:
         return Ok(req, result);
     }
 
+    /// <summary>Dane we własnym schemacie: bez potwierdzeń (to dane rozszerzenia), ale z audytem i limitami.</summary>
+    private async Task<RpcResponse> OwnDataAsync(RpcRequest req, CallInfo info, string? table, string details, Func<Task<OperationResult>> execute)
+    {
+        info.Target = table;
+        info.Details = details;
+        if (!_db.HasActive) return Fail(req, "no_database", "No active database.");
+
+        var result = await execute();
+        info.Succeeded = result.Success;
+        info.Reason = result.Error;
+        return Ok(req, result);
+    }
+
+    /// <summary>
+    /// Prośba rozszerzenia o migrację własnego schematu. Decyduje użytkownik (podgląd planu); migracje usuwające dane
+    /// są odrzucane – wykonuje się je wyłącznie z Menedżera rozszerzeń, z potwierdzeniem kopii zapasowej.
+    /// </summary>
+    private async Task<RpcResponse> MigrateAsync(InstalledExtension ext, RpcRequest req, CallInfo info, MigrationRequest r, CancellationToken ct)
+    {
+        info.Target = r.MigrationId;
+        if (ext.Manifest!.Database is null) return Fail(req, "invalid", "The extension declares no database schema.");
+        if (!_db.HasActive) return Fail(req, "no_database", "No active database.");
+
+        var plan = await _db.PreviewAsync(ext.Package!, ct);
+        var idx = plan.Steps.ToList().FindIndex(s => s.Id == r.MigrationId);
+        if (idx < 0)
+        {
+            var state = await _db.StateAsync(ext.Package!, ct);
+            return Ok(req, new MigrationResultDto(true, r.MigrationId, null, null, state.InstalledVersion)); // już wykonana
+        }
+
+        var steps = plan.Steps.Take(idx + 1).ToList();
+        if (steps.Any(s => s.Destructive))
+            return Fail(req, "destructive_requires_manager", "Destructive migrations can only be run from the Extension Manager.");
+        if (steps.Any(s => s.Operations.Any(o => o.StartsWith("ERROR:", StringComparison.Ordinal))))
+            return Fail(req, "invalid", string.Join("; ", steps.SelectMany(s => s.Operations).Where(o => o.StartsWith("ERROR:"))));
+
+        var text = Loc.T("ext_confirm_migration_request", ext.Name, ext.Manifest.Database.Schema,
+            string.Join("\n", steps.Select(s => $"• {s.Id}: {string.Join("; ", s.Operations.Take(8))}")));
+        info.Details = text.Length > 500 ? text[..500] : text;
+        if (Confirm is null || !await Confirm(text))
+        {
+            info.Succeeded = false;
+            info.Reason = "The user rejected the operation.";
+            return Fail(req, "user_rejected", info.Reason);
+        }
+
+        var outcome = await _db.ApplyAsync(ext.Package!, r.MigrationId, allowDestructive: false, ct);
+        info.Succeeded = outcome.Success;
+        info.Reason = outcome.Error;
+        return Ok(req, new MigrationResultDto(outcome.Success, r.MigrationId, outcome.Error, outcome.ErrorCode, outcome.SchemaVersion));
+    }
+
     private bool TryAcquireRate(string extensionId, Category category)
     {
         var limit = category switch
@@ -489,11 +387,7 @@ case RpcOperations.FilesAbort:
             Category.Delete => _limits.DeletesPerMinute,
             Category.Write => _limits.WritesPerMinute,
             Category.Log => _limits.ReadsPerMinute * 2,
-            Category.File => _limits.FilesPerMinute,
-            Category.FileChunk => _limits.ChunksPerMinute,
-            _ => _limits.ReadsPerMinute,
-            
-            
+            _ => _limits.ReadsPerMinute
         };
 
         var now = DateTime.UtcNow;
@@ -510,13 +404,13 @@ case RpcOperations.FilesAbort:
         }
     }
 
-    private static T Parse<T>(RpcOperations.RpcRequest request) where T : class
+    private static T Parse<T>(RpcRequest request) where T : class
     {
         if (request.Payload is not { } payload) throw new InvalidPayloadException();
 
         try
         {
-            return payload.Deserialize<T>(RpcOperations.RpcJson.Options) ?? throw new InvalidPayloadException();
+            return payload.Deserialize<T>(RpcJson.Options) ?? throw new InvalidPayloadException();
         }
         catch (JsonException)
         {
@@ -524,9 +418,9 @@ case RpcOperations.FilesAbort:
         }
     }
 
-    private static RpcOperations.RpcResponse Ok(RpcOperations.RpcRequest request, object data) =>
-        new(request.RequestId, true, JsonSerializer.SerializeToElement(data, data.GetType(), RpcOperations.RpcJson.Options), null);
+    private static RpcResponse Ok(RpcRequest request, object data) =>
+        new(request.RequestId, true, JsonSerializer.SerializeToElement(data, data.GetType(), RpcJson.Options), null);
 
-    private static RpcOperations.RpcResponse Fail(RpcOperations.RpcRequest request, string code, string message) =>
+    private static RpcResponse Fail(RpcRequest request, string code, string message) =>
         new(request.RequestId, false, null, message, code);
 }

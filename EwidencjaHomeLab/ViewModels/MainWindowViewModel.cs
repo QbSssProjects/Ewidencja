@@ -5,14 +5,17 @@ using EwidencjaHomeLab.Settings;
 using EwidencjaHomeLab.Localization;
 using Avalonia.Threading;
 using EwidencjaHomeLab.Extensions.Manager;
+using EwidencjaHomeLab.Database;
+using EwidencjaHomeLab.Database.Connections;
 
 namespace EwidencjaHomeLab.ViewModels;
 
 public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private readonly InwentarzRepository _repo;
-    private readonly DbSettingsStore _store;
+    private readonly HostDatabase _db;
     private readonly UiSettingsStore _ui;
+    private int _laczenie;
 
     public RejestrZmian Rejestr { get; }
     public UrzadzeniaViewModel Urzadzenia { get; }
@@ -23,12 +26,20 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public RaportyViewModel Raporty { get; }
     public SzybkieWyszukiwanieViewModel Szybkie { get; }
     public WyszukiwanieViewModel Wyszukiwanie { get; }
-
     /// <summary>Extension Manager: wykrywanie, zgody użytkownika i cykl życia rozszerzeń (osobne procesy).</summary>
     public ExtensionManager Rozszerzenia { get; }
+    
 
+    /// <summary>Profile połączeń, sekrety, audyt i cykl życia schematu.</summary>
+    public HostDatabase Baza => _db;
 
-    public DbSettings Ustawienia { get; private set; } = new();
+    /// <summary>Okno raportu walidacji (ustawia je okno główne). Brak = połączenie z różnicami jest odrzucane.</summary>
+    public Func<WalidacjaViewModel, Task<WalidacjaDecyzja>>? PokazWalidacje { get; set; }
+
+    /// <summary>Opis aktywnego profilu na pasku stanu.</summary>
+    public string AktywnyProfilOpis => _db.Active is { } a
+        ? Loc.T("st_active_profile", a.DisplayName, a.DatabaseName, $"{a.Host}:{a.Port}")
+        : Loc.T("conn_not_connected");
 
     /// <summary>Indeks aktywnej zakładki: 0 = urządzenia, 1 = zestawy (dalej rodzaje, definicje, jednostki, raporty).</summary>
     [ObservableProperty] private int _aktywnaZakladka;
@@ -39,11 +50,16 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// <summary>Zakończenie startowego łączenia; okno czeka na nie, zanim zdecyduje, czy pokazać ustawienia.</summary>
     public Task Inicjalizacja { get; }
 
-    public MainWindowViewModel(InwentarzRepository repo, DbSettingsStore store, UiSettingsStore ui)
+    public MainWindowViewModel(InwentarzRepository repo, HostDatabase db, UiSettingsStore ui)
     {
         _repo = repo;
-        _store = store;
+        _db = db;
         _ui = ui;
+        _db.ActiveChanged += () => Dispatcher.UIThread.Post(() =>
+        {
+            OnPropertyChanged(nameof(AktywnyProfilOpis));
+            OnPropertyChanged(nameof(Skonfigurowane));
+        });
 
         Rejestr = new RejestrZmian(repo);
         Urzadzenia = new UrzadzeniaViewModel(repo, Rejestr);
@@ -84,31 +100,25 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         // Zmiana urządzeń -> lista członków zaznaczonego zestawu.
         Urzadzenia.Zmieniono += () => _ = Zestawy.OdswiezCzlonkowAsync();
-
+        
         // Extension Framework: rozszerzenia działają w osobnych procesach, a ten obiekt jest jedynym mostem do aplikacji.
-        Rozszerzenia = new ExtensionManager(repo, Rejestr, Urzadzenia.Siatka, Urzadzenia.Akcje);
-        Urzadzenia.UruchomAkcje = (przycisk, id) => Rozszerzenia.InvokeActionAsync(przycisk, id);
+        Rozszerzenia = new ExtensionManager(repo, Rejestr, Urzadzenia.Siatka, db);
 
 // Zapis z rozszerzenia -> te same odświeżenia, co po zapisie z formularza (zawsze w wątku UI).
         Rozszerzenia.AfterWrite = (zbior, _) => Dispatcher.UIThread.Post(() =>
         {
-            if (zbior == "devices")
-            {
-                _ = Urzadzenia.OdswiezAsync(Urzadzenia.Wybrane?.Id).ToString();
-                _ = Zestawy.OdswiezCzlonkowAsync().ToString();
-            }
-            else if (zbior == "sets")
-            {
-                _ = Zestawy.OdswiezAsync(Zestawy.Wybrany?.Id).ToString();
-                _ = Urzadzenia.OdswiezAsync(Urzadzenia.Wybrane?.Id).ToString();
-            }
+            if (zbior != "devices") return;
+            //ToString może sprawiać problemy
+            _ = Urzadzenia.OdswiezAsync(Urzadzenia.Wybrane?.Id).ToString();
+            _ = Zestawy.OdswiezCzlonkowAsync().ToString();
         });
 
         Rozszerzenia.Message = tekst => Dispatcher.UIThread.Post(() => Status = tekst);
 
         Rozszerzenia.Discover();
-        _ = Rozszerzenia.StartEnabledAsync(); // uruchamia wcześniej włączone i zatwierdzone rozszerzenia
+        _db.Lifecycle.Packages = Rozszerzenia.Packages;
 
+        // rozszerzenia startują po aktywacji bazy (ich schemat zależy od bazy), patrz AktywujAsync
         Inicjalizacja = InicjalizujAsync();
         _ = PetlaSprzataniaAsync();
     }
@@ -166,25 +176,152 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             await SprzatajRaportyAsync();
     }
 
+    /// <summary>
+    /// Start: ostatni profil jest tylko zaznaczany. Łączymy się sami wyłącznie wtedy, gdy użytkownik włączył
+    /// automatyczne łączenie, a hasło profilu jest zapamiętane w magazynie systemowym.
+    /// </summary>
     private async Task InicjalizujAsync()
     {
-        Ustawienia = _store.Load();
+        var p = _db.Preferred;
+        if (p is null || !_db.Document.AutoConnectOnStartup || !_db.HasStoredSecret(p))
+        {
+            Status = p is null ? Loc.T("st_no_profiles") : Loc.T("st_no_conn_profile", p.DisplayName);
+            return;
+        }
 
-        if (!Ustawienia.MoznaPolaczycAutomatycznie)
+        await PolaczAsync(p);
+    }
+
+    /// <summary>
+    /// Przełączenie aktywnej bazy (sekcja 3.6), atomowe z punktu widzenia UI: połączenie → rozpoznanie silnika →
+    /// walidacja (i ewentualna kontrolowana naprawa) → dopiero wtedy nowa baza staje się aktywnym kontekstem,
+    /// a poprzednie połączenie jest zwalniane. Błąd na dowolnym etapie nie zmienia aktywnego kontekstu.
+    /// </summary>
+    public async Task<bool> PolaczAsync(ConnectionProfile p)
+    {
+        if (Interlocked.Exchange(ref _laczenie, 1) == 1) return false;
+        try
+        {
+            Status = Loc.T("st_connecting_to", p.DisplayName);
+            var check = await Task.Run(() => _db.Lifecycle.CheckAsync(p));
+            if (!check.Connected)
+            {
+                Status = Loc.T("st_conn_fail", check.Error);
+                _db.Audit.Record("connection.switch", false, "connect_failed", check.Error, p.Id);
+                return false;
+            }
+
+            for (var runda = 0; ; runda++)
+            {
+                var bezNapraw = check.CanActivate && check.Report.AutomaticRepairs.Count == 0 && check.Report.ManualRepairs.Count == 0;
+                if (bezNapraw)
+                {
+                    if (check.NeedsBaseline)
+                        check = (await Task.Run(() => _db.Lifecycle.RepairAsync(p, check, new RepairOptions()))).After; // tylko metadane
+                    break;
+                }
+
+                if (PokazWalidacje is null || runda > 3)
+                {
+                    Status = Loc.T("st_validation_blocked");
+                    return false;
+                }
+
+                var decyzja = await PokazWalidacje(new WalidacjaViewModel(_db.Lifecycle, p, check, trybPolaczenia: true));
+                if (decyzja.Akcja == WalidacjaAkcja.Anuluj)
+                {
+                    _db.Audit.Record("connection.switch", false, "cancelled_by_user", null, p.Id);
+                    Status = _db.Active is null ? Loc.T("st_switch_cancelled") : Loc.T("st_switch_cancelled_kept", _db.Active.DisplayName);
+                    return false;
+                }
+
+                if (decyzja.Akcja == WalidacjaAkcja.Polacz) break;
+                if (decyzja.Akcja == WalidacjaAkcja.PolaczMimoTo)
+                {
+                    _db.Audit.Record("connection.accept_differences", true, null,
+                        string.Join("; ", check.Report.Problems.Take(20).Select(f => f.ToString())), p.Id);
+                    break;
+                }
+
+                Status = Loc.T("st_repairing");
+                var wynik = await Task.Run(() => _db.Lifecycle.RepairAsync(p, check, decyzja.Opcje));
+                check = wynik.After;
+                if (!check.Connected) { Status = Loc.T("st_conn_fail", check.Error); return false; }
+                if (wynik.Error is not null) Status = Loc.T("st_repair_partial", wynik.Error);
+                if (check.CanActivate && check.Report.AutomaticRepairs.Count == 0 && check.Report.ManualRepairs.Count == 0) break;
+            }
+
+            await AktywujAsync(p, check);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Status = Loc.T("st_conn_fail", SecretRedactor.Describe(ex));
+            return false;
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _laczenie, 0);
+        }
+    }
+
+    private async Task AktywujAsync(ConnectionProfile p, LifecycleCheck check)
+    {
+        // rozszerzenia pracują na aktywnej bazie: zatrzymujemy je przed podmianą kontekstu
+        await Rozszerzenia.StopAllAsync();
+
+        _repo.Konfiguruj(_db.Factory.Build(p, ConnectionPurpose.Runtime)); // zwalnia poprzednie źródło połączeń
+        p.LastUsedAt = p.LastSuccessfulConnectionAt = DateTimeOffset.UtcNow;
+        _db.Document.LastSelectedProfileId = p.Id;
+        _db.Save();
+        _db.SetActive(p, check);
+        _db.Audit.Record("connection.switch", true, check.Report.HasErrors ? "accepted_with_errors" : "ok", p.Description, p.Id);
+
+        await SprzatajRaportyAsync();
+        await Definicje.OdswiezAsync();
+        await Jednostki.OdswiezAsync();
+        await Rodzaje.OdswiezAsync();
+        await Zestawy.OdswiezAsync();
+        await Urzadzenia.OdswiezAsync();
+        await Raporty.OdswiezAsync();
+
+        await Rozszerzenia.OnDatabaseActivatedAsync();
+        Status = Loc.T("st_connected_profile", p.DisplayName, p.Description);
+    }
+
+    /// <summary>Rozłączenie: zatrzymuje rozszerzenia, zwalnia źródło połączeń i czyści kontekst aktywnej bazy.</summary>
+    public async Task RozlaczAsync()
+    {
+        if (_db.Active is not { } p) return;
+        await Rozszerzenia.StopAllAsync();
+        _repo.Rozlacz();
+        _db.SetActive(null, null);
+        _db.Audit.Record("connection.disconnect", true, null, null, p.Id);
+        Status = Loc.T("st_disconnected", p.DisplayName);
+    }
+
+    /// <summary>Walidacja na żądanie (panel diagnostyczny) dla aktywnej bazy.</summary>
+    public async Task WalidujAktywnaAsync()
+    {
+        if (_db.Active is not { } p)
         {
             Status = Loc.T("st_no_conn");
             return;
         }
 
-        await PolaczAsync(Ustawienia);
-    }
+        Status = Loc.T("st_validating");
+        var check = await Task.Run(() => _db.Lifecycle.CheckAsync(p));
+        while (PokazWalidacje is not null && check.Connected)
+        {
+            var decyzja = await PokazWalidacje(new WalidacjaViewModel(_db.Lifecycle, p, check, trybPolaczenia: false));
+            if (decyzja.Akcja != WalidacjaAkcja.Napraw) break;
+            Status = Loc.T("st_repairing");
+            check = (await Task.Run(() => _db.Lifecycle.RepairAsync(p, check, decyzja.Opcje))).After;
+        }
 
-    /// <summary>Wywoływane po zatwierdzeniu okna ustawień: zapisuje plik i łączy się z nową bazą.</summary>
-    public Task ZastosujAsync(DbSettings ustawienia) => RunAsync(async () =>
-    {
-        _store.Save(ustawienia);
-        await PolaczAsync(ustawienia);
-    });
+        _db.LastCheck = check;
+        Status = check.Connected ? Loc.T("st_validation_done", check.Report.Problems.Count()) : Loc.T("st_conn_fail", check.Error);
+    }
 
     /// <summary>
     /// Przełącza język. Teksty z XAML-a zmieniają się natychmiast (Loc zgłasza zmianę), a listy z etykietami
@@ -218,24 +355,4 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             Raporty.OdswiezAsync());
     });
 
-    private Task PolaczAsync(DbSettings ustawienia) => RunAsync(async () =>
-    {
-        Ustawienia = ustawienia;
-        var connectionString = ustawienia.BuildConnectionString();
-
-        Status = Loc.T("st_connecting_to", ustawienia.Opis);
-        await InwentarzRepository.TestujPolaczenieAsync(connectionString); // wyjątek trafi do statusu
-        _repo.Konfiguruj(connectionString);
-
-        await SprzatajRaportyAsync();
-
-        await Definicje.OdswiezAsync();
-        await Jednostki.OdswiezAsync();
-        await Rodzaje.OdswiezAsync();
-        await Zestawy.OdswiezAsync();
-        await Urzadzenia.OdswiezAsync();
-        await Raporty.OdswiezAsync();
-
-        Status = Loc.T("st_connected", ustawienia.Opis);
-    });
 }

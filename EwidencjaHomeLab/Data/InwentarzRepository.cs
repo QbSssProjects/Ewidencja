@@ -45,6 +45,17 @@ public sealed partial class InwentarzRepository
         stary?.Dispose();
     }
 
+    /// <summary>Zwalnia źródło połączeń (rozłączenie albo przełączenie profilu). Kolejne zapytania zgłoszą brak konfiguracji.</summary>
+    public void Rozlacz()
+    {
+        var stary = _ds;
+        _ds = null;
+        stary?.Dispose();
+    }
+
+    /// <summary>Otwiera połączenie z aktywnej puli (dla warstwy rozszerzeń: dane we własnych schematach).</summary>
+    internal ValueTask<NpgsqlConnection> OtworzPolaczenieAsync() => Ds.OpenConnectionAsync();
+
     /// <summary>Sprawdza, czy podany connection string pozwala wykonać zapytanie testowe.</summary>
     /// <param name="connectionString">Connection string do przetestowania.</param>
     /// <returns>Zadanie kończy się powodzeniem po wykonaniu zapytania <c>SELECT 1</c>.</returns>

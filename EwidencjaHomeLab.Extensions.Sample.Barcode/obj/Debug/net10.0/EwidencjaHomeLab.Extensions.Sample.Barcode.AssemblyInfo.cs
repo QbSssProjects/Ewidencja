@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("DeviceBarcode")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8dd6f2be123db5df5c1823a0934c32274041e06e")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+74f7c7ad3aa53ee510073c3815293214cc5610d8")]
 [assembly: System.Reflection.AssemblyProductAttribute("DeviceBarcode")]
 [assembly: System.Reflection.AssemblyTitleAttribute("DeviceBarcode")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

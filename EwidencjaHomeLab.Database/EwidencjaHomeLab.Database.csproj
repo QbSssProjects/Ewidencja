@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+    <!--
+      Warstwa cyklu życia bazy: profile połączeń, magazyn sekretów, wykrywanie możliwości silnika,
+      rejestr schematu (ehm_meta), walidacja, migracje, bezpieczna naprawa i schematy rozszerzeń.
+      Bez zależności od Avalonii, żeby dało się ją testować jednostkowo i integracyjnie.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <LangVersion>latest</LangVersion>
+        <RootNamespace>EwidencjaHomeLab.Database</RootNamespace>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="NpgsqlYugabyteDB" Version="9.0.2.2" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\EwidencjaHomeLab.Extensions.Contracts\EwidencjaHomeLab.Extensions.Contracts.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="EwidencjaHomeLab.Tests" />
+    </ItemGroup>
+</Project>

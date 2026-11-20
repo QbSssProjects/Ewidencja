@@ -1,4 +1,4 @@
-using System.Text;
+/*using System.Text;
 using EwidencjaHomeLab.Extensions.Contracts;
 
 namespace EwidencjaHomeLab.Extensions.SDK.Export;
@@ -78,4 +78,4 @@ public sealed class TextTableBuilder
 
         return new ExportFile(ExportFileName.WithExtension(fileName, ".txt"), ExportFileExtensions.Utf8(sb.ToString(), false), "text/plain");
     }
-}
+}*/

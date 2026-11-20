@@ -19,9 +19,9 @@ public partial class App : Application
         {
             // Żadnych danych do bazy w kodzie: repozytorium startuje "puste",
             // a połączenie ustawia MainWindowViewModel z pliku ustawień użytkownika
-            // albo z okna Plik -> Ustawienia bazy danych.
+            // albo z okna Plik -> Połączenia z bazą danych.
             var repo = new InwentarzRepository();
-            var store = new DbSettingsStore();
+            var db = new HostDatabase(); // profile połączeń (import starego settings.json bez zapisu hasła w pliku)
             var ui = new UiSettingsStore();
 
             // Język musi być ustawiony przed utworzeniem okna i modeli widoku.
@@ -29,7 +29,7 @@ public partial class App : Application
 
             desktop.MainWindow = new MainWindow
             {
-                DataContext = new MainWindowViewModel(repo, store, ui)
+                DataContext = new MainWindowViewModel(repo, db, ui)
             };
         }
 

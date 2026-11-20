@@ -8,31 +8,8 @@ namespace EwidencjaHomeLab.Extensions.Contracts;
 public sealed record DeviceDto(
     string Id, string Name, string? Manufacturer, string? Model, string? SerialNumber,
     string? SetId, long? KindId, string? KindName, long Version);
-public sealed record CreateSetRequest(string Name, string? Description = null);
-public sealed record UpdateSetRequest(string SetId, long ExpectedVersion, IReadOnlyDictionary<string, JsonElement> Changes);
 
-public sealed record DeleteSetRequest(string SetId, long ExpectedVersion, string? Reason = null);
-
-
-public sealed record SetDto(string Id, string Name, string? Description, long Version);
-
-
-/// <summary>
-/// Wartość jednego parametru. Values null lub puste = wyczyszczenie wartości. Zapis zależy od typu parametru:
-/// Tekst: 1 wartość; Liczba: "12.5" (kropka) + opcjonalnie Unit, domyślnie jednostka domyślna parametru; Pojemnosc: liczba bajtów;
-/// TakNie: "true"/"false"; Data: "yyyy-MM-dd"; Wybor: nazwy opcji (kilka tylko dla listy wielokrotnego wyboru).
-/// </summary>
-public sealed record ParameterValueInput(long ParameterId, IReadOnlyList<string>? Values = null, string? Unit = null);
-
-/// <summary>Target: "device" albo "set". Zmieniane są tylko wskazane parametry, reszta zostaje. Parametry z rolą (np. status) są zablokowane.</summary>
-public sealed record SetParameterValuesRequest(string Target, string ObjectId, IReadOnlyList<ParameterValueInput> Values);
-
-// przy FileSaveRequest:
-// przesyłanie dużych plików w kawałkach: begin -> append* (kolejne numery) -> commit (kontrola rozmiaru i SHA-256) albo abort
-public sealed record FileBeginRequest(string InvocationId, string FileName, FileSaveMode Mode = FileSaveMode.Ask);
-public sealed record FileAppendRequest(string UploadId, int Sequence, byte[] Chunk);
-public sealed record FileCommitRequest(string UploadId, long TotalBytes, string? Sha256 = null);
-public sealed record FileAbortRequest(string UploadId);
+public sealed record SetDto(string Id, string Name, string? Description);
 
 public sealed record CreateDeviceRequest(
     string Name, string? Manufacturer = null, string? Model = null, string? SerialNumber = null,
@@ -74,54 +51,44 @@ public sealed record GridRowDto(string Id, IReadOnlyDictionary<string, string?> 
 public sealed record GridSnapshot(string GridId, IReadOnlyList<GridColumnInfo> Columns, IReadOnlyList<GridRowDto> Rows);
 
 public sealed record LogRequest(string Level, string Message);
-
-// ---------------------------------- datasety (dane tabelaryczne do eksportu) ----------------------------------
-
-[JsonConverter(typeof(JsonStringEnumConverter))]
-public enum DatasetColumnType { Text, Integer, Number, Boolean, Date, DateTime }
-
-/// <summary>Kolumna datasetu. Id jest stabilne (nie zależy od języka), Header jest w języku aplikacji.</summary>
-public sealed record DatasetColumnDto(string Id, string Header, DatasetColumnType Type);
-
-/// <summary>Opis datasetu dostępnego dla rozszerzenia (tylko takie, do których ma wszystkie wymagane uprawnienia).</summary>
-public sealed record DatasetInfoDto(string Name, IReadOnlyList<string> RequiredPermissions, IReadOnlyList<DatasetColumnDto> Columns);
-
-/// <summary>Strona datasetu. Filters: SetId, KindId (dla datasetów urządzeń). Host sam skraca stronę, gdy jest za duża na jedną ramkę.</summary>
-public sealed record DatasetRequest(string Name, int Offset = 0, int Limit = 500, IReadOnlyDictionary<string, string>? Filters = null);
+// ---------------------------------- API 1.1: zakładki ----------------------------------
 
 /// <summary>
-/// Wartości komórek w postaci kanonicznej (niezależnej od kultury): liczby "12.5", logiczne "true"/"false",
-/// daty "yyyy-MM-dd". Typ kolumny mówi, jak je traktować. Pobieraj strony od Offset, aż Offset + liczba wierszy dojdzie do TotalRows.
+/// Deklaracja zakładki. Host sam tworzy kontrolki Avalonii i zarządza jej cyklem życia; rozszerzenie nie przekazuje XAML,
+/// kontrolek ani delegatów. ViewType "data-table" + DataSourceId "table:&lt;nazwa&gt;" = tabela z własnego schematu rozszerzenia.
+/// Icon: nazwa z katalogu ikon hosta (np. "puzzle", "barcode", "printer", "table").
 /// </summary>
-public sealed record DatasetPageDto(
-    string Name, IReadOnlyList<DatasetColumnDto> Columns, IReadOnlyList<IReadOnlyList<string?>> Rows, int Offset, int TotalRows);
+public sealed record ExtensionTabDefinition(string Id, string Title, string Icon, int Order, string ViewType, string DataSourceId);
 
-// ---------------------------------- akcje i pliki ----------------------------------
+public sealed record RegisterTabRequest(ExtensionTabDefinition Tab);
+public sealed record UnregisterTabRequest(string TabId);
 
-/// <summary>Miejsca na przyciski. "devices.report" = obok przycisku „Generuj PDF” urządzenia, "devices.toolbar" = pasek nad tabelą.</summary>
-public static class ActionPlacements
-{
-    public const string DevicesReport = "devices.report";
-    public const string DevicesToolbar = "devices.toolbar";
+// ---------------------------------- API 1.1: schemat rozszerzenia ----------------------------------
 
-    public static bool IsSupported(string? placement) => placement is DevicesReport or DevicesToolbar;
-}
+/// <param name="State">UpToDate, MigrationRequired, NotInstalled, Retained, NoDatabase, Unavailable.</param>
+public sealed record ExtensionSchemaStateDto(
+    string? Schema, string InstalledVersion, string TargetVersion, IReadOnlyList<string> PendingMigrations, string State);
 
-/// <summary>Deklaracja przycisku. Rozszerzenie podaje tekst i miejsce, a przycisk rysuje host.</summary>
-public sealed record ActionDefinition(
-    string Id, string Label, string Placement, string? ToolTip = null, bool RequiresSelection = true);
+public sealed record MigrationStepDto(string Id, string From, string To, string? Description, IReadOnlyList<string> Operations, bool Destructive);
 
-public sealed record RegisterActionRequest(ActionDefinition Action);
-public sealed record UnregisterActionRequest(string ActionId);
+public sealed record MigrationPlanDto(string ExtensionId, IReadOnlyList<MigrationStepDto> Steps);
 
-/// <summary>Kliknięcie użytkownika. Zawiera tylko identyfikatory; dane rozszerzenie pobiera przez własne uprawnienia.</summary>
-public sealed record ActionInvocation(string InvocationId, string ActionId, string Placement, string? DeviceId);
+public sealed record MigrationRequest(string MigrationId);
 
-/// <summary>Wynik akcji; Message trafia na pasek statusu (max 200 znaków).</summary>
-public sealed record ActionResult(bool Success, string? Message = null);
+public sealed record MigrationResultDto(bool Success, string? MigrationId, string? Error, string? ErrorCode, string SchemaVersion);
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
-public enum FileSaveMode { Ask, ExportFolder }
+public sealed record ExtensionSchemaObjectDto(string ObjectType, string Schema, string Name, string? Parent, string Ownership, string State);
 
-/// <summary>Plik do zapisu. InvocationId musi należeć do trwającej akcji wywołanej przez użytkownika.</summary>
-public sealed record FileSaveRequest(string InvocationId, string FileName, byte[] Content, FileSaveMode Mode = FileSaveMode.Ask);
+// ---------------------------------- API 1.1: dane własne rozszerzenia ----------------------------------
+
+/// <summary>Tabela = nazwa tabeli z własnego schematu (bez prefiksu schematu). Kolumny i typy weryfikuje host.</summary>
+public sealed record ExtensionRowsRequest(string Table, int Limit = 100, int Offset = 0);
+
+public sealed record ExtensionRowsDto(string Table, IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> Rows);
+
+public sealed record ExtensionInsertRequest(string Table, IReadOnlyDictionary<string, JsonElement> Values);
+
+public sealed record ExtensionUpdateRequest(
+    string Table, IReadOnlyDictionary<string, JsonElement> Key, IReadOnlyDictionary<string, JsonElement> Values);
+
+public sealed record ExtensionDeleteRequest(string Table, IReadOnlyDictionary<string, JsonElement> Key);

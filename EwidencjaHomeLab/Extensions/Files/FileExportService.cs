@@ -1,4 +1,4 @@
-using Avalonia.Platform.Storage;
+/*using Avalonia.Platform.Storage;
 using EwidencjaHomeLab.Extensions.Contracts;
 
 namespace EwidencjaHomeLab.Extensions.Files;
@@ -170,4 +170,4 @@ public async Task<(OperationResult Result, string? Path)> DeliverFileAsync(
 
         return (OperationResult.Failure("error", "Could not create a unique file name."), null);
     }
-}
+}*/

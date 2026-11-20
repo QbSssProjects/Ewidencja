@@ -830,6 +830,20 @@
           }
         }
       },
+      "EwidencjaHomeLab.Database/1.0.0": {
+        "type": "project",
+        "framework": ".NETCoreApp,Version=v10.0",
+        "dependencies": {
+          "EwidencjaHomeLab.Extensions.Contracts": "1.0.0",
+          "NpgsqlYugabyteDB": "9.0.2.2"
+        },
+        "compile": {
+          "bin/placeholder/EwidencjaHomeLab.Database.dll": {}
+        },
+        "runtime": {
+          "bin/placeholder/EwidencjaHomeLab.Database.dll": {}
+        }
+      },
       "EwidencjaHomeLab.Extensions.Contracts/1.0.0": {
         "type": "project",
         "framework": ".NETCoreApp,Version=v10.0",
@@ -2020,6 +2034,11 @@
         "zxing.net.nuspec"
       ]
     },
+    "EwidencjaHomeLab.Database/1.0.0": {
+      "type": "project",
+      "path": "../EwidencjaHomeLab.Database/EwidencjaHomeLab.Database.csproj",
+      "msbuildProject": "../EwidencjaHomeLab.Database/EwidencjaHomeLab.Database.csproj"
+    },
     "EwidencjaHomeLab.Extensions.Contracts/1.0.0": {
       "type": "project",
       "path": "../EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj",
@@ -2034,6 +2053,7 @@
       "Avalonia.Themes.Fluent >= 12.1.4",
       "AvaloniaUI.DiagnosticsSupport >= 2.2.3",
       "CommunityToolkit.Mvvm >= 8.4.2",
+      "EwidencjaHomeLab.Database >= 1.0.0",
       "EwidencjaHomeLab.Extensions.Contracts >= 1.0.0",
       "NpgsqlYugabyteDB >= 9.0.2.2",
       "QuestPDF >= 2026.9.1",
@@ -2068,6 +2088,9 @@
           "framework": "net10.0",
           "targetAlias": "net10.0",
           "projectReferences": {
+            "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Database\\EwidencjaHomeLab.Database.csproj": {
+              "projectPath": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Database\\EwidencjaHomeLab.Database.csproj"
+            },
             "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Contracts\\EwidencjaHomeLab.Extensions.Contracts.csproj": {
               "projectPath": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Contracts\\EwidencjaHomeLab.Extensions.Contracts.csproj"
             }

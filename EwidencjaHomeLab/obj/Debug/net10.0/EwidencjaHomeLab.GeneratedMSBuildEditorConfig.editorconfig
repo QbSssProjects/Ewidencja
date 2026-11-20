@@ -9,7 +9,7 @@ build_property.AvaloniaNameGeneratorAttachDevTools = true
 build_property.AvaloniaUseCompiledBindingsByDefault = true
 build_property.AvaloniaMainPackageVersion = 12.1.4
 build_property.AvaloniaPreviewerNetCoreToolPath = C:\Users\kubek\.nuget\packages\avalonia\12.1.4\buildTransitive\\..\tools\net8.0\designer\Avalonia.Designer.HostApp.dll
-build_property.AvaloniaResourcePaths = F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Assets\icon.ico,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Assets\Lang\en.json,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Assets\Lang\pl.json,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Assets\icon.ico,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\App.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\MainWindow.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\ParametryEditor.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\PytanieWindow.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\RaportWindow.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\UstawieniaBazyWindow.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\WyszukiwanieWindow.axaml
+build_property.AvaloniaResourcePaths = F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Assets\icon.ico,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Assets\Lang\en.json,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Assets\Lang\pl.json,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Assets\icon.ico,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\App.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\MainWindow.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\MenedzerRozszerzenWindow.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\OdinstalowanieWindow.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\ParametryEditor.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\PolaczeniaWindow.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\PytanieWindow.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\RaportWindow.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\UstawieniaBazyWindow.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\WalidacjaWindow.axaml,F:\projekty\EwidencjaHL\EwidencjaHomeLab\EwidencjaHomeLab\Views\WyszukiwanieWindow.axaml
 build_property.MvvmToolkitEnableINotifyPropertyChangingSupport = true
 build_property._MvvmToolkitIsUsingWindowsRuntimePack = false
 build_property.CsWinRTComponent = 
@@ -39,7 +39,16 @@ build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
 [F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/Views/MainWindow.axaml]
 build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
 
+[F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/Views/MenedzerRozszerzenWindow.axaml]
+build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
+
+[F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/Views/OdinstalowanieWindow.axaml]
+build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
+
 [F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/Views/ParametryEditor.axaml]
+build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
+
+[F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/Views/PolaczeniaWindow.axaml]
 build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
 
 [F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/Views/PytanieWindow.axaml]
@@ -49,6 +58,9 @@ build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
 build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
 
 [F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/Views/UstawieniaBazyWindow.axaml]
+build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
+
+[F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/Views/WalidacjaWindow.axaml]
 build_metadata.AdditionalFiles.SourceItemGroup = AvaloniaXaml
 
 [F:/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab/Views/WyszukiwanieWindow.axaml]

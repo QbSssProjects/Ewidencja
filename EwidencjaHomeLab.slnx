@@ -1,7 +1,9 @@
 <Solution>
   <Project Path="EwidencjaHomeLab/EwidencjaHomeLab.csproj" />
+  <Project Path="EwidencjaHomeLab.Database/EwidencjaHomeLab.Database.csproj" />
   <Project Path="EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj" />
   <Project Path="EwidencjaHomeLab.Extensions.SDK/EwidencjaHomeLab.Extensions.SDK.csproj" />
   <Project Path="EwidencjaHomeLab.Extensions.Worker/EwidencjaHomeLab.Extensions.Worker.csproj" />
   <Project Path="EwidencjaHomeLab.Extensions.Sample.Barcode/EwidencjaHomeLab.Extensions.Sample.Barcode.csproj" />
+  
 </Solution>

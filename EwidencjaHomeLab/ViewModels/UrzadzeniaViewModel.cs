@@ -5,7 +5,6 @@ using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Models;
 using EwidencjaHomeLab.Localization;
 using EwidencjaHomeLab.Extensions.UI;
-using EwidencjaHomeLab.Extensions.Contracts;
 
 namespace EwidencjaHomeLab.ViewModels;
 
@@ -15,16 +14,6 @@ public partial class UrzadzeniaViewModel : ViewModelBase
     private readonly RejestrZmian _rejestr;
     private bool _wypelnianie; // true, gdy formularz jest wypełniany programowo (nie przez użytkownika)
 
-    
-    /// <summary>Przyciski dodane przez rozszerzenia (rejestr + dwa miejsca: obok „Generuj PDF” i na pasku nad tabelą).</summary>
-    public ExtensionActions Akcje { get; } = new();
-
-    public ObservableCollection<ActionButtonViewModel> PrzyciskiRaportu { get; } = new();
-    public ObservableCollection<ActionButtonViewModel> PrzyciskiPaska { get; } = new();
-
-    /// <summary>Uruchamia akcję rozszerzenia dla (przycisk, id zaznaczonego urządzenia); ustawia ją okno główne.</summary>
-    public Func<ActionButton, string?, Task>? UruchomAkcje { get; set; }
-    
     public ObservableCollection<Urzadzenie> Lista { get; } = new();
     public ObservableCollection<Zestaw> ZestawyDoWyboru { get; } = new();
     public ObservableCollection<RodzajUrzadzenia> RodzajeDoWyboru { get; } = new();
@@ -48,35 +37,16 @@ public partial class UrzadzeniaViewModel : ViewModelBase
     [ObservableProperty] private string _numerSeryjny = "";
     [ObservableProperty] private Zestaw? _wybranyZestaw = Zestaw.Brak;
     [ObservableProperty] private RodzajUrzadzenia? _wybranyRodzaj = RodzajUrzadzenia.Brak;
-    
+
     public UrzadzeniaViewModel(InwentarzRepository repo, RejestrZmian rejestr)
     {
-        
         _repo = repo;
         _rejestr = rejestr;
         Parametry = new ParametryEditorViewModel(repo, rejestr, dlaUrzadzenia: true);
         Siatka.AddAppColumn("id", "lbl_id", 110, 1000, w => w.Id);
         Siatka.AddAppColumn("nazwa", "lbl_name", 170, 1100, w => w.Tekst("nazwa"));
         Siatka.AddAppColumn("rodzaj", "lbl_kind", 100, 1200, w => w.Tekst("rodzaj_nazwa"));
-        Akcje.Changed += PrzebudujPrzyciski;
     }
-    
-    private void PrzebudujPrzyciski()
-    {
-        PrzyciskiRaportu.Clear();
-        PrzyciskiPaska.Clear();
-
-        foreach (var przycisk in Akcje.Buttons)
-        {
-            var vm = new ActionButtonViewModel(przycisk, UruchomAkcjeAsync);
-            vm.Refresh(Wybrane is not null);
-            (przycisk.Placement == ActionPlacements.DevicesReport ? PrzyciskiRaportu : PrzyciskiPaska).Add(vm);
-        }
-    }
-
-// id zaznaczonego urządzenia jest brane w chwili kliknięcia
-    private Task UruchomAkcjeAsync(ActionButton przycisk) => UruchomAkcje?.Invoke(przycisk, Wybrane?.Id) ?? Task.CompletedTask;
-    
 
     partial void OnWybranyWierszChanged(GridRow? value)
     {
@@ -87,7 +57,6 @@ public partial class UrzadzeniaViewModel : ViewModelBase
     {
         Wypelnij(value);
         _ = Parametry.WczytajAsync(value?.Id, value?.RodzajId);
-        foreach (var przycisk in PrzyciskiRaportu.Concat(PrzyciskiPaska)) przycisk.Refresh(value is not null);
     }
 
     /// <summary>Zmiana rodzaju w formularzu od razu przefiltrowuje listę parametrów (zapisane wartości zostają).</summary>

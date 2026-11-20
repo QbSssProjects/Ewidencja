@@ -10,13 +10,14 @@ using EwidencjaHomeLab.ViewModels;
 using QuestPDF.Fluent;
 using EwidencjaHomeLab.Localization;
 using EwidencjaHomeLab.Extensions.Manager;
-using Avalonia.Platform.Storage;
+using EwidencjaHomeLab.Extensions.UI;
 
 namespace EwidencjaHomeLab.Views;
 
 public partial class MainWindow : Window
 {
     private readonly Action _odbudujMenuRozszerzen;
+    private readonly Action _odbudujZakladkiRozszerzen;
     private MainWindowViewModel? _podpiety;
 
     public MainWindow()
@@ -24,12 +25,13 @@ public partial class MainWindow : Window
         InitializeComponent();
         BudujMenuJezyka();
         _odbudujMenuRozszerzen = () => Dispatcher.UIThread.Post(BudujMenuRozszerzen);
+        _odbudujZakladkiRozszerzen = () => Dispatcher.UIThread.Post(BudujZakladkiRozszerzen);
 
         // Kontekst danych ustawia się dopiero po konstruktorze, więc na niego czekamy.
         DataContextChanged += (_, _) => PodepnijRejestr();
 
         // Po otwarciu okna: jeśli nie udało się połączyć automatycznie
-        // (brak ustawień, hasło niezapamiętane albo błąd połączenia), od razu pokazujemy ustawienia.
+        // (brak profili, hasło niezapamiętane, wyłączone auto-łączenie albo błąd), od razu pokazujemy panel połączeń.
         Opened += async (_, _) =>
         {
             if (DataContext is not MainWindowViewModel main) return;
@@ -93,6 +95,8 @@ public partial class MainWindow : Window
         {
             _podpiety.Rejestr.PotrzebnyRaport -= NaPotrzebnyRaport;
             _podpiety.Rozszerzenia.Changed -= _odbudujMenuRozszerzen;
+            _podpiety.Rozszerzenia.Tabs.Changed -= _odbudujZakladkiRozszerzen;
+            _podpiety.PokazWalidacje = null;
         }
 
         _podpiety = DataContext as MainWindowViewModel;
@@ -101,34 +105,12 @@ public partial class MainWindow : Window
         {
             _podpiety.Rejestr.PotrzebnyRaport += NaPotrzebnyRaport;
             _podpiety.Rozszerzenia.Changed += _odbudujMenuRozszerzen;
+            _podpiety.Rozszerzenia.Tabs.Changed += _odbudujZakladkiRozszerzen;
             _podpiety.Rozszerzenia.Confirm = ZapytajAsync;
-            _podpiety.Rozszerzenia.PickSaveFile = WybierzPlikAsync;
+            _podpiety.PokazWalidacje = PokazWalidacjeAsync;
             BudujMenuRozszerzen();
+            BudujZakladkiRozszerzen();
         }
-    }
-    
-    /// <summary>Okno zapisu pliku dla rozszerzeń: wołane z dowolnego wątku, okno zawsze otwiera się w wątku UI.</summary>
-    private Task<IStorageFile?> WybierzPlikAsync(string proponowanaNazwa, string nazwaRozszerzenia)
-    {
-        var wynik = new TaskCompletionSource<IStorageFile?>();
-
-        Dispatcher.UIThread.Post(async () =>
-        {
-            try
-            {
-                wynik.SetResult(await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-                {
-                    Title = Loc.T("ext_save_title", nazwaRozszerzenia),
-                    SuggestedFileName = proponowanaNazwa
-                }));
-            }
-            catch (Exception ex)
-            {
-                wynik.SetException(ex);
-            }
-        });
-
-        return wynik.Task;
     }
 
     protected override void OnClosed(EventArgs e)
@@ -147,6 +129,11 @@ public partial class MainWindow : Window
 
         if (DataContext is not MainWindowViewModel main) return;
 
+        var menedzer = new MenuItem { Header = Loc.T("menu_extension_manager") };
+        menedzer.Click += async (_, _) => await PokazMenedzerRozszerzenAsync();
+        MenuRozszerzenia.Items.Add(menedzer);
+        MenuRozszerzenia.Items.Add(new Separator());
+
         if (main.Rozszerzenia.Extensions.Count == 0)
         {
             MenuRozszerzenia.Items.Add(new MenuItem { Header = Loc.T("ext_none"), IsEnabled = false });
@@ -163,13 +150,8 @@ public partial class MainWindow : Window
                     { Header = Loc.T("ext_invalid", ext.Name, ext.Error), IsEnabled = false });
                 continue;
             }
-            if (ext.State == ExtensionState.Blocked)
-            {
-                var zablokowane = new MenuItem { Header = Loc.T("ext_blocked", ext.Name), IsEnabled = false };
-                ToolTip.SetTip(zablokowane, ext.Error);
-                MenuRozszerzenia.Items.Add(zablokowane);
-                continue;
-            }
+
+            if (ext.Hidden) continue; // odinstalowane wbudowane – przywrócenie w Menedżerze rozszerzeń
 
             var korzen = new MenuItem { Header = $"{ext.Manifest.Name} {ext.Manifest.Version}" };
             ToolTip.SetTip(korzen, ext.Error ?? ext.Manifest.Description);
@@ -187,6 +169,7 @@ public partial class MainWindow : Window
             foreach (var uprawnienie in ext.Manifest.Permissions)
             {
                 var p = uprawnienie;
+                if (Extensions.Contracts.Permissions.NeverGranted.Contains(p)) continue;
                 var wpis = new MenuItem
                 {
                     Header = p,
@@ -200,6 +183,59 @@ public partial class MainWindow : Window
 
             MenuRozszerzenia.Items.Add(korzen);
         }
+    }
+
+    /// <summary>
+    /// Zakładki rozszerzeń: host buduje TabItemy z deklaracji (po zakładkach wbudowanych, wg kolejności).
+    /// Usunięcie rejestracji (wyłączenie, awaria, odinstalowanie) usuwa zakładkę; aktywna zakładka wraca do pierwszej.
+    /// </summary>
+    private void BudujZakladkiRozszerzen()
+    {
+        if (DataContext is not MainWindowViewModel main) return;
+
+        var obecne = Zakladki.Items.OfType<TabItem>().Where(t => t.Tag is ExtensionTabRegistration).ToList();
+        var nowe = main.Rozszerzenia.Tabs.Snapshot();
+        var zaznaczona = Zakladki.SelectedItem as TabItem;
+
+        foreach (var t in obecne.Where(t => !nowe.Contains((ExtensionTabRegistration)t.Tag!)))
+        {
+            if (ReferenceEquals(zaznaczona, t)) Zakladki.SelectedIndex = 0;
+            Zakladki.Items.Remove(t);
+        }
+
+        foreach (var reg in nowe.Where(r => obecne.All(t => !Equals(t.Tag, r))))
+        {
+            var ikona = ExtensionTabRegistry.Icons.TryGetValue(reg.Definition.Icon, out var i) ? i : "✦";
+            var tab = new TabItem
+            {
+                Header = $"{ikona} {reg.Definition.Title}",
+                Tag = reg,
+                Content = new ExtensionTabView(reg, main.Rozszerzenia.LoadTabRowsAsync)
+            };
+            ToolTip.SetTip(tab, Loc.T("ext_tab_tip", reg.OwnerName));
+            Zakladki.Items.Add(tab);
+        }
+    }
+
+    private async Task PokazMenedzerRozszerzenAsync()
+    {
+        if (DataContext is not MainWindowViewModel main) return;
+        var vm = new MenedzerRozszerzenViewModel(main.Rozszerzenia, () => main.Baza.Active?.DisplayName);
+        await new MenedzerRozszerzenWindow(vm).ShowDialog(this);
+    }
+
+    private Task<WalidacjaDecyzja> PokazWalidacjeAsync(WalidacjaViewModel vm) =>
+        Dispatcher.UIThread.InvokeAsync(async () =>
+            await new WalidacjaWindow(vm).ShowDialog<WalidacjaDecyzja?>(this) ?? new WalidacjaDecyzja(WalidacjaAkcja.Anuluj, new()));
+
+    private async void WalidujBaze(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel main) await main.WalidujAktywnaAsync();
+    }
+
+    private async void Rozlacz(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel main) await main.RozlaczAsync();
     }
 
     /// <summary>Pytanie Tak/Nie dla rozszerzeń; wołane z dowolnego wątku, okno zawsze otwiera się w wątku UI.</summary>
@@ -326,11 +362,8 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainWindowViewModel main) return;
 
-        var vm = new UstawieniaBazyViewModel(main.Ustawienia.Kopia());
-        var okno = new UstawieniaBazyWindow(vm);
-
-        if (await okno.ShowDialog<bool>(this))
-            await main.ZastosujAsync(vm.DoUstawien());
+        var vm = new PolaczeniaViewModel(main.Baza, main);
+        await new PolaczeniaWindow(vm).ShowDialog(this);
     }
 
     private async Task PokazWyszukiwanieAsync()

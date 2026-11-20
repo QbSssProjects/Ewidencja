@@ -1,4 +1,4 @@
-using System.Globalization;
+/*using System.Globalization;
 using EwidencjaHomeLab.Data;
 using EwidencjaHomeLab.Extensions.Contracts;
 using EwidencjaHomeLab.Localization;
@@ -348,4 +348,4 @@ internal sealed class DatasetService
             default: return w.Tekst;
         }
     }
-}
+}*/

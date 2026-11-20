@@ -1,4 +1,4 @@
-using System.Text;
+/*using System.Text;
 using System.Xml;
 
 namespace EwidencjaHomeLab.Extensions.SDK.Export;
@@ -62,4 +62,4 @@ public sealed class XmlExportBuilder
 
         return new ExportFile(ExportFileName.WithExtension(fileName, ".xml"), stream.ToArray(), "application/xml");
     }
-}
+}*/
