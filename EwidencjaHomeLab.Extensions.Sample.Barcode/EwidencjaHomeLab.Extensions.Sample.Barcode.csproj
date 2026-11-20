@@ -12,4 +12,9 @@
         <ProjectReference Include="..\EwidencjaHomeLab.Extensions.SDK\EwidencjaHomeLab.Extensions.SDK.csproj" />
         <None Include="manifest.json" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
+
+    <ItemGroup>
+        <None Include="migrations\**" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
 </Project>
