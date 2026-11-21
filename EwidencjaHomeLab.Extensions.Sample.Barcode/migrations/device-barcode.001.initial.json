@@ -1,0 +1,15 @@
+{
+  "operations": [
+    {
+      "op": "createTable",
+      "table": "label_prints",
+      "columns": [
+        { "name": "id", "type": "bigint", "identity": true, "nullable": false },
+        { "name": "device_id", "type": "text", "nullable": false },
+        { "name": "printed_at", "type": "timestamptz", "nullable": false, "defaultExpression": "now" },
+        { "name": "note", "type": "text" }
+      ],
+      "keys": [ "id" ]
+    }
+  ]
+}
