@@ -53,7 +53,70 @@
           }
         }
       },
-      "EwidencjaHomeLab.Extensions.Contracts/1.0.0": {
+      "EwidencjaHomeLab.Extensions.Contracts/0.0.0-dev.0": {
+        "type": "project",
+        "framework": ".NETCoreApp,Version=v10.0",
+        "compile": {
+          "bin/placeholder/EwidencjaHomeLab.Extensions.Contracts.dll": {}
+        },
+        "runtime": {
+          "bin/placeholder/EwidencjaHomeLab.Extensions.Contracts.dll": {}
+        }
+      }
+    },
+    "net10.0/linux-x64": {
+      "Microsoft.Extensions.DependencyInjection.Abstractions/8.0.2": {
+        "type": "package",
+        "compile": {
+          "lib/net8.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll": {
+            "related": ".xml"
+          }
+        },
+        "runtime": {
+          "lib/net8.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll": {
+            "related": ".xml"
+          }
+        },
+        "build": {
+          "buildTransitive/net6.0/_._": {}
+        }
+      },
+      "Microsoft.Extensions.Logging.Abstractions/8.0.2": {
+        "type": "package",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "8.0.2"
+        },
+        "compile": {
+          "lib/net8.0/Microsoft.Extensions.Logging.Abstractions.dll": {
+            "related": ".xml"
+          }
+        },
+        "runtime": {
+          "lib/net8.0/Microsoft.Extensions.Logging.Abstractions.dll": {
+            "related": ".xml"
+          }
+        },
+        "build": {
+          "buildTransitive/net6.0/Microsoft.Extensions.Logging.Abstractions.targets": {}
+        }
+      },
+      "NpgsqlYugabyteDB/9.0.2.2": {
+        "type": "package",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "8.0.2"
+        },
+        "compile": {
+          "lib/net8.0/YBNpgsql.dll": {
+            "related": ".xml"
+          }
+        },
+        "runtime": {
+          "lib/net8.0/YBNpgsql.dll": {
+            "related": ".xml"
+          }
+        }
+      },
+      "EwidencjaHomeLab.Extensions.Contracts/0.0.0-dev.0": {
         "type": "project",
         "framework": ".NETCoreApp,Version=v10.0",
         "compile": {
@@ -188,7 +251,7 @@
         "postgresql.png"
       ]
     },
-    "EwidencjaHomeLab.Extensions.Contracts/1.0.0": {
+    "EwidencjaHomeLab.Extensions.Contracts/0.0.0-dev.0": {
       "type": "project",
       "path": "../EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj",
       "msbuildProject": "../EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj"
@@ -196,30 +259,29 @@
   },
   "projectFileDependencyGroups": {
     "net10.0": [
-      "EwidencjaHomeLab.Extensions.Contracts >= 1.0.0",
+      "EwidencjaHomeLab.Extensions.Contracts >= 0.0.0-dev.0",
       "NpgsqlYugabyteDB >= 9.0.2.2"
     ]
   },
   "packageFolders": {
-    "C:\\Users\\kubek\\.nuget\\packages\\": {}
+    "/home/qbsss/.nuget/packages/": {}
   },
   "project": {
-    "version": "1.0.0",
+    "version": "0.0.0-dev.0",
     "restore": {
-      "projectUniqueName": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Database\\EwidencjaHomeLab.Database.csproj",
+      "projectUniqueName": "/mnt/f/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab.Database/EwidencjaHomeLab.Database.csproj",
       "projectName": "EwidencjaHomeLab.Database",
-      "projectPath": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Database\\EwidencjaHomeLab.Database.csproj",
-      "packagesPath": "C:\\Users\\kubek\\.nuget\\packages\\",
-      "outputPath": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Database\\obj\\",
+      "projectPath": "/mnt/f/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab.Database/EwidencjaHomeLab.Database.csproj",
+      "packagesPath": "/home/qbsss/.nuget/packages/",
+      "outputPath": "/mnt/f/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab.Database/obj/",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "C:\\Users\\kubek\\AppData\\Roaming\\NuGet\\NuGet.Config"
+        "/home/qbsss/.nuget/NuGet/NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net10.0"
       ],
       "sources": {
-        "C:\\Program Files\\dotnet\\library-packs": {},
         "https://api.nuget.org/v3/index.json": {}
       },
       "frameworks": {
@@ -227,8 +289,8 @@
           "framework": "net10.0",
           "targetAlias": "net10.0",
           "projectReferences": {
-            "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Contracts\\EwidencjaHomeLab.Extensions.Contracts.csproj": {
-              "projectPath": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Contracts\\EwidencjaHomeLab.Extensions.Contracts.csproj"
+            "/mnt/f/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj": {
+              "projectPath": "/mnt/f/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj"
             }
           }
         }
@@ -266,12 +328,26 @@
         ],
         "assetTargetFallback": true,
         "warn": true,
+        "downloadDependencies": [
+          {
+            "name": "Microsoft.AspNetCore.App.Runtime.linux-x64",
+            "version": "[10.0.15, 10.0.15]"
+          },
+          {
+            "name": "Microsoft.NETCore.App.Crossgen2.linux-x64",
+            "version": "[10.0.15, 10.0.15]"
+          },
+          {
+            "name": "Microsoft.NETCore.App.Runtime.linux-x64",
+            "version": "[10.0.15, 10.0.15]"
+          }
+        ],
         "frameworkReferences": {
           "Microsoft.NETCore.App": {
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.401/PortableRuntimeIdentifierGraph.json",
+        "runtimeIdentifierGraphPath": "/home/qbsss/.dotnet/sdk/10.0.404/PortableRuntimeIdentifierGraph.json",
         "packagesToPrune": {
           "Microsoft.CSharp": "(,4.7.32767]",
           "Microsoft.VisualBasic": "(,10.4.32767]",
@@ -546,6 +622,11 @@
           "System.Xml.XPath": "(,4.3.32767]",
           "System.Xml.XPath.XDocument": "(,5.0.32767]"
         }
+      }
+    },
+    "runtimes": {
+      "linux-x64": {
+        "#import": []
       }
     }
   }

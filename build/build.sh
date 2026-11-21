@@ -192,9 +192,10 @@ make_deb() {
   esac
   command -v dpkg-deb >/dev/null || die "Brak dpkg-deb"
 
-  local base="$ART/deb-$rid" root="$ART/deb-$rid/root" opt="/opt/$PKG_NAME"
-  rm -rf "$base"
-  install -d -m 755 "$root/DEBIAN" "$root$opt" "$root/usr/bin" "$root/usr/share/applications"
+   local base root opt="/opt/$PKG_NAME"
+    base="$(mktemp -d)"
+    root="$base/root"
+    install -d -m 755 "$root" "$root/DEBIAN" "$root$opt" "$root/usr/bin" "$root/usr/share/applications"
   cp -a "$ART/$rid/app/." "$root$opt/"
   find "$root$opt" -type d -exec chmod 755 {} +
   find "$root$opt" -type f -exec chmod 644 {} +
