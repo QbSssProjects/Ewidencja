@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Ewidencja HomeLab
+GenericName=Inwentarz sprzętu
+Comment=Inwentarz sprzętu HomeLab
+Exec=/usr/bin/ewidencja-homelab
+Icon=ewidencja-homelab
+Terminal=false
+Categories=Office;Utility;
+StartupWMClass=EwidencjaHomeLab
