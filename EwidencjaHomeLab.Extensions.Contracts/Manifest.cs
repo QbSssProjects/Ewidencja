@@ -26,12 +26,13 @@ public sealed record ExtensionDatabaseManifest(string Schema, string SchemaVersi
 public sealed record ExtensionMigrationRef(
     string Id, string From, string To, string Checksum, string? File = null, string? Description = null, bool Reversible = false);
 
-public sealed record ExtensionUiManifest(IReadOnlyList<ExtensionTabDefinition>? Tabs = null);
+public sealed record ExtensionUiManifest(
+    IReadOnlyList<ExtensionTabDefinition>? Tabs = null, IReadOnlyList<ExtensionActionDefinition>? Actions = null);
 
 public static class ManifestValidator
 {
     /// <summary>1.1: schematy rozszerzeń, dane własne i zakładki. Pakiety 1.0 nadal są zgodne (ta sama wersja główna).</summary>
-    public const string SupportedApiVersion = "1.1";
+    public const string SupportedApiVersion = "1.2";
 
     private static readonly Regex IdRegex = new("^[a-z0-9][a-z0-9._-]{2,63}$", RegexOptions.Compiled);
     private static readonly Regex SchemaRegex = new("^ext_[a-z0-9_]{1,59}$", RegexOptions.Compiled);
@@ -39,6 +40,72 @@ public static class ManifestValidator
     private static readonly Regex ChecksumRegex = new("^SHA256:[0-9a-fA-F]{64}$", RegexOptions.Compiled);
 
     public static readonly IReadOnlyList<string> AllowedTabViewTypes = new[] { "data-table" };
+    
+    private static readonly Regex ActionIdRegex = new("^[a-z0-9][a-z0-9._-]{2,63}$", RegexOptions.Compiled);
+    private static readonly Regex FieldIdRegex = new("^[a-z][a-z0-9_]{0,40}$", RegexOptions.Compiled);
+    private static readonly Regex DbNameRegex = new("^[a-z][a-z0-9_]{0,62}$", RegexOptions.Compiled);
+    private static readonly Regex AcceptRegex = new("^\\.[a-z0-9]{1,8}$", RegexOptions.Compiled);
+
+    public const int MaxActionsPerTab = 8;
+    public const int MaxFormFields = 20;
+
+
+    private static IEnumerable<string> ValidateAction(ExtensionActionDefinition a, ISet<string> tabIds,
+        ISet<string> seen)
+    {
+        var id = a.Id ?? "";
+        if (!ActionIdRegex.IsMatch(id) || !seen.Add(id)) yield return $"invalid or duplicate action id: {id}";
+        if (string.IsNullOrWhiteSpace(a.Title) || a.Title.Length > 40) yield return $"invalid action title: {id}";
+        if (a.Scope is not ("tab" or "row")) yield return $"invalid action scope: {id}";
+        if (!tabIds.Contains(a.TabId ?? "")) yield return $"action {id} refers to an undeclared tab: {a.TabId}";
+        if (a.Confirm is { Length: > 300 }) yield return $"action confirm text too long: {id}";
+        if (a.Form is null) yield break;
+
+        if (a.Form.Fields is not { Count: > 0 and <= MaxFormFields })
+        {
+            yield return $"action {id}: form needs 1–{MaxFormFields} fields";
+            yield break;
+        }
+
+        var fieldIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var f in a.Form.Fields)
+        {
+            var fid = f.Id ?? "";
+            if (!FieldIdRegex.IsMatch(fid) || !fieldIds.Add(fid))
+                yield return $"action {id}: invalid or duplicate field id: {fid}";
+            if (string.IsNullOrWhiteSpace(f.Label) || f.Label.Length > 80)
+                yield return $"action {id}: invalid label of field {fid}";
+            if (!FormFieldTypes.All.Contains(f.Type ?? ""))
+            {
+                yield return $"action {id}: unsupported field type: {f.Type}";
+                continue;
+            }
+
+            if (f.Type == FormFieldTypes.Select)
+            {
+                var hasStatic = f.Options is { Count: > 0 };
+                if (hasStatic == (f.OptionsFrom is not null))
+                    yield return $"action {id}: select {fid} needs exactly one of options / optionsFrom";
+                if (f.OptionsFrom is { } src)
+                {
+                    if (!DbNameRegex.IsMatch(src.Table ?? "") || !DbNameRegex.IsMatch(src.ValueColumn ?? "") ||
+                        !DbNameRegex.IsMatch(src.LabelColumn ?? ""))
+                        yield return $"action {id}: invalid optionsFrom of field {fid}";
+                    foreach (var w in src.Where ?? Array.Empty<QueryFilter>())
+                        if (!DbNameRegex.IsMatch(w.Column ?? "") || !QueryOps.All.Contains(w.Op ?? ""))
+                            yield return $"action {id}: invalid optionsFrom filter of field {fid}";
+                }
+            }
+
+            if (f.Type == FormFieldTypes.File)
+            {
+                if (f.Accept is { } accept && accept.Any(x => !AcceptRegex.IsMatch(x ?? "")))
+                    yield return $"action {id}: invalid accept list of field {fid}";
+                if (f.MaxBytes is { } max && (max <= 0 || max > FileLimits.MaxFileBytes))
+                    yield return $"action {id}: invalid maxBytes of field {fid}";
+            }
+        }
+    }
 
     /// <summary>Nazwa schematu proponowana dla identyfikatora rozszerzenia (np. qbsss.device-barcode → ext_device_barcode).</summary>
     public static string SuggestSchema(string extensionId)
@@ -104,7 +171,20 @@ public static class ManifestValidator
             if (string.IsNullOrWhiteSpace(tab.Title) || tab.Title.Length > 40) errors.Add($"invalid tab title: {tab.Id}");
             if (!AllowedTabViewTypes.Contains(tab.ViewType)) errors.Add($"unsupported tab viewType: {tab.ViewType}");
         }
+        
+        var tabIds = (m.Ui?.Tabs ?? Array.Empty<ExtensionTabDefinition>()).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        var actions = m.Ui?.Actions ?? Array.Empty<ExtensionActionDefinition>();
+
+        if (actions.Count > 0 && !(m.Permissions ?? Array.Empty<string>()).Contains(Contracts.Permissions.UiActionsRegister))
+            errors.Add($"actions require the {Contracts.Permissions.UiActionsRegister} permission");
+
+        var seenActions = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var action in actions) errors.AddRange(ValidateAction(action, tabIds, seenActions));
+        foreach (var group in actions.GroupBy(a => a.TabId))
+            if (group.Count() > MaxActionsPerTab) errors.Add($"tab {group.Key}: more than {MaxActionsPerTab} actions");
 
         return errors;
     }
+    
+    
 }

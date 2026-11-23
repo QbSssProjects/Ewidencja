@@ -8,16 +8,28 @@ using YBNpgsqlTypes;
 namespace EwidencjaHomeLab.Database.Extensions;
 
 /// <summary>
-/// Dane we własnych tabelach rozszerzenia. Tabela musi być zarejestrowana w rejestrze własności jako aktywny obiekt
-/// tego rozszerzenia; kolumny i typy pochodzą z katalogu. Nazwy są cytowane, wartości zawsze idą jako parametry.
+/// Dane we własnych tabelach rozszerzenia. Tabela musi być aktywnym obiektem rozszerzenia w rejestrze własności;
+/// kolumny i typy pochodzą z katalogu, nazwy są cytowane, wartości idą wyłącznie jako parametry.
+/// Kolumny „version” (bigint) i „updated_at” są zarządzane przez host.
 /// </summary>
 public sealed class ExtensionDataStore
 {
     public const int MaxRows = 500;
     public const int MaxTextLength = 64 * 1024;
+    public const int MaxBatchOperations = 200;
+    public const int MaxBatchDeletes = 20;
+    public const int MaxInValues = 100;
+
+    private const string VersionColumn = "version";
+    private const string UpdatedColumn = "updated_at";
 
     private sealed record Col(string Name, string Type, bool Identity, bool NotNull, bool HasDefault);
-    private sealed record TableInfo(string Schema, string Table, IReadOnlyList<Col> Columns, IReadOnlyList<string> PrimaryKey);
+
+    private sealed record TableInfo(string Schema, string Table, IReadOnlyList<Col> Columns, IReadOnlyList<string> PrimaryKey)
+    {
+        public Col? Find(string name) => Columns.FirstOrDefault(c => c.Name == name);
+        public bool IsVersioned => Find(VersionColumn)?.Type == "bigint";
+    }
 
     private static async Task<TableInfo?> ResolveAsync(NpgsqlConnection c, string extId, string table, CancellationToken ct)
     {
@@ -58,15 +70,120 @@ public sealed class ExtensionDataStore
 
     private static string Q(TableInfo t) => $"{SqlText.Ident(t.Schema)}.{SqlText.Ident(t.Table)}";
 
-    public async Task<ExtensionRowsDto?> ListAsync(NpgsqlConnection c, string extId, ExtensionRowsRequest req, CancellationToken ct = default)
+    private static OperationResult NotFound() =>
+        OperationResult.Failure("not_found", "Table does not exist or does not belong to this extension.");
+
+    private static OperationResult Failed(PostgresException ex) =>
+        OperationResult.Failure(ex.SqlState == "23505" ? "duplicate" : "db_error", ex.MessageText);
+
+    // ---------- odczyt ----------
+
+    public Task<ExtensionRowsDto?> ListAsync(NpgsqlConnection c, string extId, ExtensionRowsRequest req, CancellationToken ct = default) =>
+        QueryAsync(c, extId, new ExtensionQueryRequest(req.Table, null, req.OrderBy, req.Limit, req.Offset), ct);
+
+    /// <exception cref="InvalidDataException">Nieprawidłowy filtr lub sortowanie (kod „invalid”).</exception>
+    public async Task<ExtensionRowsDto?> QueryAsync(NpgsqlConnection c, string extId, ExtensionQueryRequest req, CancellationToken ct = default)
     {
         var t = await ResolveAsync(c, extId, req.Table, ct);
         if (t is null) return null;
 
+        await using var cmd = new NpgsqlCommand { Connection = c };
+        var where = BuildWhere(t, req.Where, cmd);
+        var order = BuildOrder(t, req.OrderBy);
         var limit = Math.Clamp(req.Limit, 1, MaxRows);
         var offset = Math.Max(0, req.Offset);
-        var order = t.PrimaryKey.Count > 0 ? " ORDER BY " + string.Join(", ", t.PrimaryKey.Select(SqlText.Ident)) : "";
-        await using var cmd = new NpgsqlCommand($"SELECT * FROM {Q(t)}{order} LIMIT {limit} OFFSET {offset}", c);
+        cmd.CommandText = $"SELECT * FROM {Q(t)}{where}{order} LIMIT {limit} OFFSET {offset}";
+        return await ReadRowsAsync(cmd, t, ct);
+    }
+
+    public async Task<CountDto?> CountAsync(NpgsqlConnection c, string extId, ExtensionCountRequest req, CancellationToken ct = default)
+    {
+        var t = await ResolveAsync(c, extId, req.Table, ct);
+        if (t is null) return null;
+
+        await using var cmd = new NpgsqlCommand { Connection = c };
+        cmd.CommandText = $"SELECT count(*) FROM {Q(t)}{BuildWhere(t, req.Where, cmd)}";
+        return new CountDto(Convert(await cmd.ExecuteScalarAsync(ct) ?? 0L));
+    }
+
+    private static long Convert(object value) => System.Convert.ToInt64(value, CultureInfo.InvariantCulture);
+
+    private static string BuildWhere(TableInfo t, IReadOnlyList<QueryFilter>? filters, NpgsqlCommand cmd)
+    {
+        if (filters is not { Count: > 0 }) return "";
+        if (filters.Count > 10) throw new InvalidDataException("Too many filters (max 10).");
+
+        var parts = new List<string>();
+        foreach (var f in filters)
+        {
+            var col = t.Find(f.Column ?? "") ?? throw new InvalidDataException($"Unknown column: {f.Column}.");
+            var name = SqlText.Ident(col.Name);
+
+            switch (f.Op)
+            {
+                case QueryOps.IsNull:
+                    parts.Add($"{name} IS NULL");
+                    continue;
+                case QueryOps.NotNull:
+                    parts.Add($"{name} IS NOT NULL");
+                    continue;
+                case QueryOps.In:
+                {
+                    if (f.Value is null || f.Value.Value.ValueKind != JsonValueKind.Array) throw new InvalidDataException("'in' needs an array.");
+                    var items = f.Value.Value.EnumerateArray().ToList();
+                    if (items.Count is 0 or > MaxInValues) throw new InvalidDataException($"'in' needs 1–{MaxInValues} values.");
+                    parts.Add($"{name} IN ({string.Join(", ", items.Select(item => "@" + Param(col, item, cmd).ParameterName))})");
+                    continue;
+                }
+            }
+
+            var value = f.Value ?? throw new InvalidDataException($"Filter on {col.Name} needs a value (use isnull for NULL).");
+            if (value.ValueKind == JsonValueKind.Null) throw new InvalidDataException($"Filter on {col.Name}: use isnull instead of a null value.");
+            var p = "@" + Param(col, value, cmd).ParameterName;
+
+            parts.Add(f.Op switch
+            {
+                QueryOps.Eq => $"{name} = {p}",
+                QueryOps.Ne => $"{name} <> {p}",
+                QueryOps.Lt => $"{name} < {p}",
+                QueryOps.Lte => $"{name} <= {p}",
+                QueryOps.Gt => $"{name} > {p}",
+                QueryOps.Gte => $"{name} >= {p}",
+                QueryOps.Prefix when col.Type == "text" => $"left({name}, char_length({p})) = {p}",
+                QueryOps.Contains when col.Type == "text" => $"strpos(lower({name}), lower({p})) > 0",
+                QueryOps.Prefix or QueryOps.Contains => throw new InvalidDataException($"'{f.Op}' works on text columns only."),
+                _ => throw new InvalidDataException($"Unsupported operator: {f.Op}.")
+            });
+        }
+
+        return " WHERE " + string.Join(" AND ", parts);
+    }
+
+    private static string BuildOrder(TableInfo t, IReadOnlyList<QueryOrder>? order)
+    {
+        var parts = new List<string>();
+        foreach (var o in order ?? Array.Empty<QueryOrder>())
+        {
+            var col = t.Find(o.Column ?? "") ?? throw new InvalidDataException($"Unknown column: {o.Column}.");
+            if (col.Type is "jsonb" or "bytea") throw new InvalidDataException($"Cannot sort by {col.Name}.");
+            parts.Add(SqlText.Ident(col.Name) + (o.Descending ? " DESC" : ""));
+        }
+
+        if (parts.Count > 3) throw new InvalidDataException("Too many sort columns (max 3).");
+        parts.AddRange(t.PrimaryKey.Select(SqlText.Ident)); // stabilne stronicowanie
+        return parts.Count == 0 ? "" : " ORDER BY " + string.Join(", ", parts);
+    }
+
+    private static NpgsqlParameter Param(Col col, JsonElement value, NpgsqlCommand cmd)
+    {
+        if (!Convert(col, value, out var p, out var error)) throw new InvalidDataException(error);
+        p!.ParameterName = "q" + cmd.Parameters.Count;
+        cmd.Parameters.Add(p);
+        return p;
+    }
+
+    private static async Task<ExtensionRowsDto> ReadRowsAsync(NpgsqlCommand cmd, TableInfo t, CancellationToken ct)
+    {
         await using var r = await cmd.ExecuteReaderAsync(ct);
 
         var columns = Enumerable.Range(0, r.FieldCount).Select(r.GetName).ToList();
@@ -84,27 +201,98 @@ public sealed class ExtensionDataStore
                     _ => JsonSerializer.SerializeToElement(value, value.GetType())
                 };
             }
+
             rows.Add(row);
         }
 
-        return new ExtensionRowsDto(t.Table, columns, rows);
+        return new ExtensionRowsDto(t.Table, columns, rows, t.PrimaryKey);
     }
+
+    // ---------- zapis pojedynczy ----------
 
     public async Task<OperationResult> InsertAsync(NpgsqlConnection c, string extId, ExtensionInsertRequest req, CancellationToken ct = default)
     {
         var t = await ResolveAsync(c, extId, req.Table, ct);
-        if (t is null) return OperationResult.Failure("not_found", "Table does not exist or does not belong to this extension.");
-        if (req.Values is not { Count: > 0 }) return OperationResult.Failure("invalid", "No values.");
+        return t is null ? NotFound() : await InsertCoreAsync(c, t, req.Values, null, ct);
+    }
 
-        var cmd = new NpgsqlCommand { Connection = c };
-        await using var _ = cmd;
+    public async Task<OperationResult> UpdateAsync(NpgsqlConnection c, string extId, ExtensionUpdateRequest req, CancellationToken ct = default)
+    {
+        var t = await ResolveAsync(c, extId, req.Table, ct);
+        return t is null ? NotFound() : await UpdateCoreAsync(c, t, req.Key, req.Values, req.ExpectedVersion, null, ct);
+    }
+
+    public async Task<OperationResult> DeleteAsync(NpgsqlConnection c, string extId, ExtensionDeleteRequest req, CancellationToken ct = default)
+    {
+        var t = await ResolveAsync(c, extId, req.Table, ct);
+        return t is null ? NotFound() : await DeleteCoreAsync(c, t, req.Key, null, ct);
+    }
+
+    // ---------- wsad: jedna transakcja ----------
+
+    public async Task<BatchResultDto> BatchAsync(NpgsqlConnection c, string extId, ExtensionBatchRequest req, CancellationToken ct = default)
+    {
+        static BatchResultDto Fail(string code, string message, int? index = null) =>
+            new(false, Array.Empty<string?>(), message, code, index);
+
+        var ops = req.Operations;
+        if (ops is not { Count: > 0 }) return Fail("invalid", "No operations.");
+        if (ops.Count > MaxBatchOperations) return Fail("invalid", $"Too many operations (max {MaxBatchOperations}).");
+        if (ops.Count(o => o.Op == BatchOps.Delete) > MaxBatchDeletes) return Fail("invalid", $"Too many deletes (max {MaxBatchDeletes}).");
+
+        var tables = new Dictionary<string, TableInfo>(StringComparer.Ordinal);
+        foreach (var name in ops.Select(o => o.Table ?? "").Distinct(StringComparer.Ordinal))
+        {
+            var t = await ResolveAsync(c, extId, name, ct);
+            if (t is null) return Fail("not_found", $"Table does not exist or does not belong to this extension: {name}.");
+            tables[name] = t;
+        }
+
+        await using var tx = await c.BeginTransactionAsync(ct);
+        var ids = new List<string?>();
+
+        for (var i = 0; i < ops.Count; i++)
+        {
+            var op = ops[i];
+            var t = tables[op.Table ?? ""];
+            var result = op.Op switch
+            {
+                BatchOps.Insert => await InsertCoreAsync(c, t, op.Values, tx, ct),
+                BatchOps.Update => await UpdateCoreAsync(c, t, op.Key, op.Values, op.ExpectedVersion, tx, ct),
+                BatchOps.Delete => await DeleteCoreAsync(c, t, op.Key, tx, ct),
+                _ => OperationResult.Failure("invalid", $"Unknown operation: {op.Op}.")
+            };
+
+            if (!result.Success)
+            {
+                await tx.RollbackAsync(ct);
+                return new BatchResultDto(false, ids, result.Error, result.ErrorCode, i);
+            }
+
+            ids.Add(result.Id);
+        }
+
+        await tx.CommitAsync(ct);
+        return new BatchResultDto(true, ids, null, null, null);
+    }
+
+    // ---------- operacje bazowe (z opcjonalną transakcją) ----------
+
+    private static async Task<OperationResult> InsertCoreAsync(
+        NpgsqlConnection c, TableInfo t, IReadOnlyDictionary<string, JsonElement>? values, NpgsqlTransaction? tx, CancellationToken ct)
+    {
+        if (values is not { Count: > 0 }) return OperationResult.Failure("invalid", "No values.");
+
+        await using var cmd = new NpgsqlCommand { Connection = c, Transaction = tx };
         var names = new List<string>();
         var ps = new List<string>();
-        foreach (var (key, value) in req.Values)
+        foreach (var (key, value) in values)
         {
-            var col = t.Columns.FirstOrDefault(x => x.Name == key);
+            var col = t.Find(key);
             if (col is null) return OperationResult.Failure("invalid", $"Unknown column: {key}.");
-            if (Convert(col, value, out var p, out var err) is false) return OperationResult.Failure("invalid", err!);
+            if (key == VersionColumn) return OperationResult.Failure("invalid", "Column is managed by the host: version.");
+            if (!Convert(col, value, out var p, out var err)) return OperationResult.Failure("invalid", err!);
+
             p!.ParameterName = "p" + names.Count;
             cmd.Parameters.Add(p);
             names.Add(SqlText.Ident(col.Name));
@@ -115,68 +303,93 @@ public sealed class ExtensionDataStore
         cmd.CommandText = $"INSERT INTO {Q(t)} ({string.Join(", ", names)}) VALUES ({string.Join(", ", ps)}){returning}";
         try
         {
-            var id = await cmd.ExecuteScalarAsync(ct);
-            return OperationResult.Ok(id as string);
+            return OperationResult.Ok(await cmd.ExecuteScalarAsync(ct) as string);
         }
         catch (PostgresException ex)
         {
-            return OperationResult.Failure("db_error", ex.MessageText);
+            return Failed(ex);
         }
     }
 
-    public async Task<OperationResult> UpdateAsync(NpgsqlConnection c, string extId, ExtensionUpdateRequest req, CancellationToken ct = default)
+    private static async Task<OperationResult> UpdateCoreAsync(
+        NpgsqlConnection c, TableInfo t, IReadOnlyDictionary<string, JsonElement>? key, IReadOnlyDictionary<string, JsonElement>? values,
+        long? expectedVersion, NpgsqlTransaction? tx, CancellationToken ct)
     {
-        var t = await ResolveAsync(c, extId, req.Table, ct);
-        if (t is null) return OperationResult.Failure("not_found", "Table does not exist or does not belong to this extension.");
-        if (req.Values is not { Count: > 0 }) return OperationResult.Failure("invalid", "No values.");
+        if (values is not { Count: > 0 }) return OperationResult.Failure("invalid", "No values.");
+        if (expectedVersion is not null && !t.IsVersioned) return OperationResult.Failure("invalid", "The table has no bigint 'version' column.");
 
-        await using var cmd = new NpgsqlCommand { Connection = c };
+        await using var cmd = new NpgsqlCommand { Connection = c, Transaction = tx };
         var sets = new List<string>();
-        foreach (var (key, value) in req.Values)
+        foreach (var (name, value) in values)
         {
-            var col = t.Columns.FirstOrDefault(x => x.Name == key);
-            if (col is null || t.PrimaryKey.Contains(key)) return OperationResult.Failure("invalid", $"Column not allowed: {key}.");
+            var col = t.Find(name);
+            if (col is null || t.PrimaryKey.Contains(name) || name == VersionColumn)
+                return OperationResult.Failure("invalid", $"Column not allowed: {name}.");
             if (!Convert(col, value, out var p, out var err)) return OperationResult.Failure("invalid", err!);
+
             p!.ParameterName = "v" + sets.Count;
             cmd.Parameters.Add(p);
             sets.Add($"{SqlText.Ident(col.Name)} = @{p.ParameterName}");
         }
 
-        if (KeyClause(t, req.Key, cmd) is not { } where) return OperationResult.Failure("invalid", "The key must contain exactly the primary key columns.");
-        cmd.CommandText = $"UPDATE {Q(t)} SET {string.Join(", ", sets)} WHERE {where}";
+        if (t.IsVersioned) sets.Add($"{SqlText.Ident(VersionColumn)} = {SqlText.Ident(VersionColumn)} + 1");
+        if (t.Find(UpdatedColumn)?.Type == "timestamp with time zone" && !values.ContainsKey(UpdatedColumn))
+            sets.Add($"{SqlText.Ident(UpdatedColumn)} = now()");
+
+        var clause = KeyClause(t, key, cmd);
+        if (clause is null) return OperationResult.Failure("invalid", "The key must contain exactly the primary key columns.");
+
+        if (expectedVersion is { } expected)
+        {
+            cmd.Parameters.Add(new NpgsqlParameter("ev", expected));
+            clause += $" AND {SqlText.Ident(VersionColumn)} = @ev";
+        }
+
+        cmd.CommandText = $"UPDATE {Q(t)} SET {string.Join(", ", sets)} WHERE {clause}";
         try
         {
-            var n = await cmd.ExecuteNonQueryAsync(ct);
-            return n == 1 ? OperationResult.Ok() : OperationResult.Failure("not_found", "Row does not exist.");
+            if (await cmd.ExecuteNonQueryAsync(ct) == 1) return OperationResult.Ok();
+            if (expectedVersion is not null && await RowExistsAsync(c, t, key, tx, ct))
+                return OperationResult.Failure("conflict", "The row was modified by someone else (version mismatch).");
+            return OperationResult.Failure("not_found", "Row does not exist.");
         }
         catch (PostgresException ex)
         {
-            return OperationResult.Failure("db_error", ex.MessageText);
+            return Failed(ex);
         }
     }
 
-    public async Task<OperationResult> DeleteAsync(NpgsqlConnection c, string extId, ExtensionDeleteRequest req, CancellationToken ct = default)
+    private static async Task<OperationResult> DeleteCoreAsync(
+        NpgsqlConnection c, TableInfo t, IReadOnlyDictionary<string, JsonElement>? key, NpgsqlTransaction? tx, CancellationToken ct)
     {
-        var t = await ResolveAsync(c, extId, req.Table, ct);
-        if (t is null) return OperationResult.Failure("not_found", "Table does not exist or does not belong to this extension.");
+        await using var cmd = new NpgsqlCommand { Connection = c, Transaction = tx };
+        if (KeyClause(t, key, cmd) is not { } where) return OperationResult.Failure("invalid", "The key must contain exactly the primary key columns.");
 
-        await using var cmd = new NpgsqlCommand { Connection = c };
-        if (KeyClause(t, req.Key, cmd) is not { } where) return OperationResult.Failure("invalid", "The key must contain exactly the primary key columns.");
         cmd.CommandText = $"DELETE FROM {Q(t)} WHERE {where}";
         try
         {
-            var n = await cmd.ExecuteNonQueryAsync(ct);
-            return n == 1 ? OperationResult.Ok() : OperationResult.Failure("not_found", "Row does not exist.");
+            return await cmd.ExecuteNonQueryAsync(ct) == 1 ? OperationResult.Ok() : OperationResult.Failure("not_found", "Row does not exist.");
         }
         catch (PostgresException ex)
         {
-            return OperationResult.Failure("db_error", ex.MessageText);
+            return Failed(ex);
         }
+    }
+
+    private static async Task<bool> RowExistsAsync(
+        NpgsqlConnection c, TableInfo t, IReadOnlyDictionary<string, JsonElement>? key, NpgsqlTransaction? tx, CancellationToken ct)
+    {
+        await using var cmd = new NpgsqlCommand { Connection = c, Transaction = tx };
+        if (KeyClause(t, key, cmd) is not { } where) return false;
+
+        cmd.CommandText = $"SELECT 1 FROM {Q(t)} WHERE {where}";
+        return await cmd.ExecuteScalarAsync(ct) is not null;
     }
 
     private static string? KeyClause(TableInfo t, IReadOnlyDictionary<string, JsonElement>? key, NpgsqlCommand cmd)
     {
         if (key is null || t.PrimaryKey.Count == 0 || key.Count != t.PrimaryKey.Count || t.PrimaryKey.Any(k => !key.ContainsKey(k))) return null;
+
         var parts = new List<string>();
         foreach (var k in t.PrimaryKey)
         {
@@ -219,7 +432,12 @@ public sealed class ExtensionDataStore
                 _ => throw new NotSupportedException()
             };
 
-            if (value is string s && s.Length > MaxTextLength) { error = $"Value of {col.Name} is too long."; return false; }
+            if (value is string s && s.Length > MaxTextLength)
+            {
+                error = $"Value of {col.Name} is too long.";
+                return false;
+            }
+
             p = col.Type == "jsonb" ? new NpgsqlParameter { Value = value, NpgsqlDbType = NpgsqlDbType.Jsonb } : new NpgsqlParameter { Value = value };
             return true;
         }

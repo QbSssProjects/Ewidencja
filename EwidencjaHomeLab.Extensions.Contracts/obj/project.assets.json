@@ -8,24 +8,25 @@
     "net10.0": []
   },
   "packageFolders": {
-    "/home/qbsss/.nuget/packages/": {}
+    "C:\\Users\\kubek\\.nuget\\packages\\": {}
   },
   "project": {
-    "version": "0.0.0-dev.0",
+    "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "/mnt/f/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj",
+      "projectUniqueName": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Contracts\\EwidencjaHomeLab.Extensions.Contracts.csproj",
       "projectName": "EwidencjaHomeLab.Extensions.Contracts",
-      "projectPath": "/mnt/f/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj",
-      "packagesPath": "/home/qbsss/.nuget/packages/",
-      "outputPath": "/mnt/f/projekty/EwidencjaHL/EwidencjaHomeLab/EwidencjaHomeLab.Extensions.Contracts/obj/",
+      "projectPath": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Contracts\\EwidencjaHomeLab.Extensions.Contracts.csproj",
+      "packagesPath": "C:\\Users\\kubek\\.nuget\\packages\\",
+      "outputPath": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Contracts\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "/home/qbsss/.nuget/NuGet/NuGet.Config"
+        "C:\\Users\\kubek\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
         "net10.0"
       ],
       "sources": {
+        "C:\\Program Files\\dotnet\\library-packs": {},
         "https://api.nuget.org/v3/index.json": {}
       },
       "frameworks": {
@@ -67,7 +68,7 @@
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "/home/qbsss/.dotnet/sdk/10.0.404/PortableRuntimeIdentifierGraph.json",
+        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.401/PortableRuntimeIdentifierGraph.json",
         "packagesToPrune": {
           "Microsoft.CSharp": "(,4.7.32767]",
           "Microsoft.VisualBasic": "(,10.4.32767]",

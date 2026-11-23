@@ -15,6 +15,9 @@ public interface IExtension
 /// <summary>Wszystko, co rozszerzenie dostaje od hosta. To lokalne proxy RPC, a nie obiekty aplikacji.</summary>
 public interface IExtensionContext
 {
+    /// <summary>Pliki rozszerzenia w magazynie hosta (API 1.2; files.read / files.write).</summary>
+    IExtensionFilesApi Files { get; }
+    
     IExtensionDataApi Data { get; }
     IExtensionUiApi UI { get; }
 
@@ -63,6 +66,9 @@ public interface IExtensionDataApi
 
 public interface IExtensionUiApi
 {
+    /// <summary>Obsługa akcji deklarowanych w manifeście (API 1.2).</summary>
+    IExtensionActionsApi Actions { get; }
+    
     IExtensionGridApi Grid { get; }
 
     /// <summary>Własne zakładki (wymaga ui.tabs.register).</summary>
@@ -96,6 +102,17 @@ public interface IExtensionSchemaApi
 /// <summary>Dane we własnych tabelach (database.extension-data.read / .write). Brak dostępu do tabel Core i innych rozszerzeń.</summary>
 public interface IExtensionStorageApi
 {
+    Task<ExtensionRowsDto> QueryAsync(ExtensionQueryRequest query, CancellationToken cancellationToken = default);
+
+    Task<long> CountAsync(string table, IReadOnlyList<QueryFilter>? where = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Wszystko albo nic, jedna transakcja, jeden zapis w limicie. Błędy zwraca w wyniku (nie wyjątkiem).</summary>
+    Task<BatchResultDto> BatchAsync(IReadOnlyList<BatchOperation> operations, CancellationToken cancellationToken = default);
+
+    /// <summary>Aktualizacja z kontrolą wersji: tabela musi mieć kolumnę bigint „version”. Niezgodność = ErrorCode "conflict".</summary>
+    Task<OperationResult> UpdateAsync(string table, IReadOnlyDictionary<string, System.Text.Json.JsonElement> key,
+        IReadOnlyDictionary<string, System.Text.Json.JsonElement> values, long expectedVersion, CancellationToken cancellationToken = default);
+    
     Task<ExtensionRowsDto> ListAsync(string table, int limit = 100, int offset = 0, CancellationToken cancellationToken = default);
 
     Task<OperationResult> InsertAsync(string table, IReadOnlyDictionary<string, System.Text.Json.JsonElement> values,

@@ -3,8 +3,16 @@ using EwidencjaHomeLab.Extensions.Contracts;
 
 namespace EwidencjaHomeLab.Extensions.UI;
 
+
+
+
+
 /// <summary>Zakładka zarejestrowana przez rozszerzenie (host trzyma definicję, rozszerzenie nie ma dostępu do kontrolek).</summary>
-public sealed record ExtensionTabRegistration(string OwnerId, string OwnerName, ExtensionTabDefinition Definition, string Table);
+public sealed record ExtensionTabRegistration(
+    string OwnerId, string OwnerName, ExtensionTabDefinition Definition, string Table,
+    IReadOnlyList<ExtensionActionDefinition> Actions, IReadOnlyList<QueryOrder>? OrderBy = null);
+
+
 
 /// <summary>
 /// Rejestr zakładek rozszerzeń. Host waliduje definicję (tylko zakładki zadeklarowane w manifeście, tylko widok
@@ -13,7 +21,13 @@ public sealed record ExtensionTabRegistration(string OwnerId, string OwnerName, 
 /// </summary>
 public sealed partial class ExtensionTabRegistry
 {
-    public const int MaxTabsPerExtension = 3;
+    
+    
+    
+    public const int MaxTabsPerExtension = 6;
+    
+    
+    
 
     public static readonly IReadOnlyDictionary<string, string> Icons = new Dictionary<string, string>
     {
@@ -34,7 +48,7 @@ public sealed partial class ExtensionTabRegistry
     [GeneratedRegex("^[a-z0-9][a-z0-9._-]{1,63}$")]
     private static partial Regex IdRegex();
 
-    [GeneratedRegex("^table:([a-z_][a-z0-9_]{0,62})$")]
+    [GeneratedRegex("^table:([a-z_][a-z0-9_]{0,62})(?:;sort=(-?)([a-z_][a-z0-9_]{0,62}))?$")]
     private static partial Regex SourceRegex();
 
     /// <summary>Waliduje i rejestruje zakładkę. Zwraca opis błędu albo null.</summary>
@@ -65,7 +79,10 @@ public sealed partial class ExtensionTabRegistry
         {
             _tabs.RemoveAll(t => t.OwnerId == ownerId && t.Definition.Id == tab.Id);
             if (_tabs.Count(t => t.OwnerId == ownerId) >= MaxTabsPerExtension) return $"Limit of {MaxTabsPerExtension} tabs per extension.";
-            _tabs.Add(new ExtensionTabRegistration(ownerId, ownerName, normalized, src.Groups[1].Value));
+            var order = src.Groups[3].Success ? new[] { new QueryOrder(src.Groups[3].Value, src.Groups[2].Value == "-") } : null;
+            _tabs.Add(new ExtensionTabRegistration(
+                ownerId, ownerName, normalized, src.Groups[1].Value,
+                manifest.Ui?.Actions?.Where(a => a.TabId == tab.Id).ToList() ?? new List<ExtensionActionDefinition>(), order));
         }
 
         Changed?.Invoke();

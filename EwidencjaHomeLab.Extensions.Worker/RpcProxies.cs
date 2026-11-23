@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using EwidencjaHomeLab.Extensions.Contracts;
 using EwidencjaHomeLab.Extensions.SDK;
@@ -12,10 +13,12 @@ internal sealed class WorkerContext : IExtensionContext, IExtensionInformation
         ExtensionId = extensionId;
         var rpc = new HostRpc(peer, extensionId);
         Data = new DataProxy(rpc);
-        UI = new UiProxy(new GridProxy(rpc), new TabsProxy(rpc));
+        ActionRegistry = new ActionsProxy();
+        UI = new UiProxy(new GridProxy(rpc), new TabsProxy(rpc), ActionRegistry);
         Logger = new LoggerProxy(rpc);
         Schema = new SchemaProxy(rpc);
         Storage = new StorageProxy(rpc);
+        Files = new FilesProxy(rpc);
     }
 
     public string ExtensionId { get; }
@@ -25,7 +28,9 @@ internal sealed class WorkerContext : IExtensionContext, IExtensionInformation
     public IExtensionLogger Logger { get; }
     public IExtensionSchemaApi Schema { get; }
     public IExtensionStorageApi Storage { get; }
+    public IExtensionFilesApi Files { get; }
     public IExtensionInformation Information => this;
+    internal ActionsProxy ActionRegistry { get; }
 }
 
 internal sealed class HostRpc
@@ -101,14 +106,16 @@ internal sealed class DataProxy : IExtensionDataApi
 
 internal sealed class UiProxy : IExtensionUiApi
 {
-    public UiProxy(IExtensionGridApi grid, IExtensionTabsApi tabs)
+    public UiProxy(IExtensionGridApi grid, IExtensionTabsApi tabs, IExtensionActionsApi actions)
     {
         Grid = grid;
         Tabs = tabs;
+        Actions = actions;
     }
 
     public IExtensionGridApi Grid { get; }
     public IExtensionTabsApi Tabs { get; }
+    public IExtensionActionsApi Actions { get; }
 }
 
 internal sealed class TabsProxy : IExtensionTabsApi
@@ -152,6 +159,28 @@ internal sealed class SchemaProxy : IExtensionSchemaApi
 
 internal sealed class StorageProxy : IExtensionStorageApi
 {
+    public Task<ExtensionRowsDto> QueryAsync(ExtensionQueryRequest query, CancellationToken ct = default) =>
+        _rpc.ReadAsync<ExtensionRowsDto>(RpcOperations.ExtDataQuery, query, ct);
+
+    public async Task<long> CountAsync(string table, IReadOnlyList<QueryFilter>? where = null, CancellationToken ct = default) =>
+        (await _rpc.ReadAsync<CountDto>(RpcOperations.ExtDataCount, new ExtensionCountRequest(table, where), ct)).Count;
+
+    public async Task<BatchResultDto> BatchAsync(IReadOnlyList<BatchOperation> operations, CancellationToken ct = default)
+    {
+        try
+        {
+            return await _rpc.ReadAsync<BatchResultDto>(RpcOperations.ExtDataBatch, new ExtensionBatchRequest(operations), ct, write: true);
+        }
+        catch (ExtensionApiException ex)
+        {
+            return new BatchResultDto(false, Array.Empty<string?>(), ex.Message, ex.Code, null); // np. rate_limited, denied
+        }
+    }
+
+    public Task<OperationResult> UpdateAsync(string table, IReadOnlyDictionary<string, JsonElement> key,
+        IReadOnlyDictionary<string, JsonElement> values, long expectedVersion, CancellationToken ct = default) =>
+        _rpc.WriteAsync(RpcOperations.ExtDataUpdate, new ExtensionUpdateRequest(table, key, values, expectedVersion), ct);
+    
     private readonly HostRpc _rpc;
 
     public StorageProxy(HostRpc rpc) => _rpc = rpc;
@@ -201,4 +230,172 @@ internal sealed class LoggerProxy : IExtensionLogger
     public void Information(string message) => _rpc.Fire(RpcOperations.LogWrite, new LogRequest("info", message));
     public void Warning(string message) => _rpc.Fire(RpcOperations.LogWrite, new LogRequest("warn", message));
     public void Error(string message) => _rpc.Fire(RpcOperations.LogWrite, new LogRequest("error", message));
+}
+internal sealed class ActionsProxy : IExtensionActionsApi
+{
+    private readonly ConcurrentDictionary<string, ActionHandler> _handlers = new(StringComparer.Ordinal);
+
+    public void Register(string actionId, ActionHandler handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        _handlers[actionId] = handler;
+    }
+
+    public async Task<ActionResult> InvokeAsync(ActionInvocation invocation, CancellationToken ct)
+    {
+        if (!_handlers.TryGetValue(invocation.ActionId, out var handler))
+            return ActionResult.Fail("not_found", $"No handler registered for action {invocation.ActionId}.");
+
+        try
+        {
+            var context = new ActionContext(
+                invocation.ActionId, invocation.TabId, invocation.RowKey, invocation.Values ?? new Dictionary<string, JsonElement>());
+            return await handler(context, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (ExtensionApiException ex)
+        {
+            return ActionResult.Fail(ex.Code, ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return ActionResult.Fail("error", ex.Message);
+        }
+    }
+}
+
+internal sealed class FilesProxy : IExtensionFilesApi
+{
+    private readonly HostRpc _rpc;
+
+    public FilesProxy(HostRpc rpc) => _rpc = rpc;
+
+    public Task<StoredFileDto> GetInfoAsync(string fileId, CancellationToken ct = default) =>
+        _rpc.ReadAsync<StoredFileDto>(RpcOperations.FilesInfo, new FileIdRequest(fileId), ct);
+
+    public async Task<Stream> OpenReadAsync(string fileId, CancellationToken ct = default) =>
+        new ChunkedReadStream(_rpc, await GetInfoAsync(fileId, ct));
+
+    public async Task<StoredFileDto> WriteAsync(string fileName, Stream content, CancellationToken ct = default)
+    {
+        var begin = await _rpc.ReadAsync<BeginUploadDto>(
+            RpcOperations.FilesBegin,
+            new BeginUploadRequest(fileName, content.CanSeek ? content.Length - content.Position : null), ct);
+
+        try
+        {
+            var buffer = new byte[Math.Min(begin.MaxChunkBytes, FileLimits.MaxChunkBytes)];
+            long offset = 0;
+            int read;
+            while ((read = await ReadFullAsync(content, buffer, ct)) > 0)
+            {
+                var result = await _rpc.WriteAsync(
+                    RpcOperations.FilesAppend, new AppendChunkRequest(begin.UploadId, offset, Convert.ToBase64String(buffer, 0, read)), ct);
+                if (!result.Success) throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Upload failed.");
+                offset += read;
+            }
+
+            return await _rpc.ReadAsync<StoredFileDto>(RpcOperations.FilesCommit, new UploadIdRequest(begin.UploadId), ct, write: true);
+        }
+        catch
+        {
+            await _rpc.WriteAsync(RpcOperations.FilesAbort, new UploadIdRequest(begin.UploadId), CancellationToken.None);
+            throw;
+        }
+    }
+
+    public Task<StoredFileDto> WriteAllBytesAsync(string fileName, ReadOnlyMemory<byte> content, CancellationToken ct = default) =>
+        WriteAsync(fileName, new MemoryStream(content.ToArray(), writable: false), ct);
+
+    public async Task DeleteAsync(string fileId, CancellationToken ct = default)
+    {
+        var result = await _rpc.WriteAsync(RpcOperations.FilesDelete, new FileIdRequest(fileId), ct);
+        if (!result.Success) throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Delete failed.");
+    }
+
+    private static async Task<int> ReadFullAsync(Stream stream, byte[] buffer, CancellationToken ct)
+    {
+        var total = 0;
+        while (total < buffer.Length)
+        {
+            var n = await stream.ReadAsync(buffer.AsMemory(total), ct);
+            if (n == 0) break;
+            total += n;
+        }
+
+        return total;
+    }
+}
+
+/// <summary>Strumień do odczytu z Seek: pobiera z hosta bloki do 512 KB i trzyma ostatni w pamięci.</summary>
+internal sealed class ChunkedReadStream : Stream
+{
+    private readonly HostRpc _rpc;
+    private readonly string _fileId;
+    private readonly long _length;
+    private byte[] _block = Array.Empty<byte>();
+    private long _blockStart = -1;
+    private long _position;
+
+    public ChunkedReadStream(HostRpc rpc, StoredFileDto info)
+    {
+        _rpc = rpc;
+        _fileId = info.FileId;
+        _length = info.Size;
+    }
+
+    public override bool CanRead => true;
+    public override bool CanSeek => true;
+    public override bool CanWrite => false;
+    public override long Length => _length;
+
+    public override long Position
+    {
+        get => _position;
+        set => _position = Math.Clamp(value, 0, _length);
+    }
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> destination, CancellationToken ct = default)
+    {
+        if (_position >= _length || destination.Length == 0) return 0;
+
+        if (_position < _blockStart || _position >= _blockStart + _block.Length) await LoadBlockAsync(_position, ct);
+
+        var offset = (int)(_position - _blockStart);
+        var n = Math.Min(destination.Length, _block.Length - offset);
+        _block.AsMemory(offset, n).CopyTo(destination);
+        _position += n;
+        return n;
+    }
+
+    private async Task LoadBlockAsync(long start, CancellationToken ct)
+    {
+        var chunk = await _rpc.ReadAsync<FileChunkDto>(
+            RpcOperations.FilesRead, new ReadChunkRequest(_fileId, start, FileLimits.MaxChunkBytes), ct);
+        _block = Convert.FromBase64String(chunk.Data);
+        _blockStart = start;
+        if (_block.Length == 0) throw new EndOfStreamException("The host returned an empty chunk.");
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) =>
+        ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+
+    public override long Seek(long offset, SeekOrigin origin)
+    {
+        Position = origin switch
+        {
+            SeekOrigin.Begin => offset,
+            SeekOrigin.Current => _position + offset,
+            SeekOrigin.End => _length + offset,
+            _ => throw new ArgumentOutOfRangeException(nameof(origin))
+        };
+        return _position;
+    }
+
+    public override void Flush() { }
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }

@@ -478,5 +478,21 @@
   "extmgr_no_history": "Brak wpisów.",
   "btn_export_profiles": "Eksportuj profile…",
   "dlg_export_profiles": "Eksport profili połączeń (bez haseł)",
-  "st_profiles_exported": "Wyeksportowano profile (bez haseł): {0}"
+  "st_profiles_exported": "Wyeksportowano profile (bez haseł): {0}",
+  "perm_ui.actions.register": "przyciski i akcje w zakładkach (uruchamiane tylko przez Ciebie)",
+  "perm_files.read": "odczyt plików zapisanych przez to rozszerzenie",
+  "perm_files.write": "zapis plików we własnym katalogu rozszerzenia",
+  "ext_form_submit": "Zatwierdź",
+  "ext_form_pick_file": "Wybierz plik…",
+  "ext_form_required": "Pole wymagane.",
+  "ext_form_invalid_number": "Nieprawidłowa liczba.",
+  "ext_form_range": "Wartość poza dozwolonym zakresem.",
+  "ext_form_bad_file": "Niedozwolony typ pliku.",
+  "ext_form_bad_color": "Podaj kolor w formacie #RRGGBB.",
+  "ext_action_none": "(nie wybrano)",
+  "ext_action_busy": "Poprzednia akcja tego rozszerzenia jeszcze trwa.",
+  "ext_action_unavailable": "Rozszerzenie nie jest uruchomione.",
+  "ext_action_denied": "Brak uprawnienia do uruchamiania akcji.",
+  "ext_action_failed": "Akcja nie powiodła się: {0}",
+  "ext_action_save_failed": "Nie udało się zapisać pliku: {0}"
 }

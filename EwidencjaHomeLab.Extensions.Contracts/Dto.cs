@@ -82,13 +82,14 @@ public sealed record ExtensionSchemaObjectDto(string ObjectType, string Schema, 
 // ---------------------------------- API 1.1: dane własne rozszerzenia ----------------------------------
 
 /// <summary>Tabela = nazwa tabeli z własnego schematu (bez prefiksu schematu). Kolumny i typy weryfikuje host.</summary>
-public sealed record ExtensionRowsRequest(string Table, int Limit = 100, int Offset = 0);
+public sealed record ExtensionRowsRequest(string Table, int Limit = 100, int Offset = 0, IReadOnlyList<QueryOrder>? OrderBy = null);
 
-public sealed record ExtensionRowsDto(string Table, IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> Rows);
-
+public sealed record ExtensionRowsDto(
+    string Table, IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyDictionary<string, JsonElement>> Rows,
+    IReadOnlyList<string>? PrimaryKey = null);
 public sealed record ExtensionInsertRequest(string Table, IReadOnlyDictionary<string, JsonElement> Values);
 
 public sealed record ExtensionUpdateRequest(
-    string Table, IReadOnlyDictionary<string, JsonElement> Key, IReadOnlyDictionary<string, JsonElement> Values);
-
+    string Table, IReadOnlyDictionary<string, JsonElement> Key, IReadOnlyDictionary<string, JsonElement> Values,
+    long? ExpectedVersion = null);
 public sealed record ExtensionDeleteRequest(string Table, IReadOnlyDictionary<string, JsonElement> Key);

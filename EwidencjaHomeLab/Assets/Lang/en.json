@@ -478,5 +478,21 @@
   "extmgr_no_history": "No entries.",
   "btn_export_profiles": "Export profiles…",
   "dlg_export_profiles": "Export connection profiles (without passwords)",
-  "st_profiles_exported": "Profiles exported (without passwords): {0}"
+  "st_profiles_exported": "Profiles exported (without passwords): {0}",
+  "perm_ui.actions.register": "buttons and actions in tabs (run only by you)",
+  "perm_files.read": "read files stored by this extension",
+  "perm_files.write": "write files in the extension's own folder",
+  "ext_form_submit": "Submit",
+  "ext_form_pick_file": "Choose file…",
+  "ext_form_required": "This field is required.",
+  "ext_form_invalid_number": "Invalid number.",
+  "ext_form_range": "Value is out of the allowed range.",
+  "ext_form_bad_file": "File type not allowed.",
+  "ext_form_bad_color": "Enter a colour as #RRGGBB.",
+  "ext_action_none": "(none selected)",
+  "ext_action_busy": "The previous action of this extension is still running.",
+  "ext_action_unavailable": "The extension is not running.",
+  "ext_action_denied": "The permission to run actions is not granted.",
+  "ext_action_failed": "Action failed: {0}",
+  "ext_action_save_failed": "Could not save the file: {0}"
 }

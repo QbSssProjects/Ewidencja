@@ -16,12 +16,15 @@ namespace EwidencjaHomeLab.Views;
 
 public partial class MainWindow : Window
 {
+    
+    
     private readonly Action _odbudujMenuRozszerzen;
     private readonly Action _odbudujZakladkiRozszerzen;
     private MainWindowViewModel? _podpiety;
 
     public MainWindow()
     {
+        
         InitializeComponent();
         BudujMenuJezyka();
         _odbudujMenuRozszerzen = () => Dispatcher.UIThread.Post(BudujMenuRozszerzen);
@@ -59,6 +62,18 @@ public partial class MainWindow : Window
             }
         };
     }
+    
+    private Task<ExtensionFormSubmission?> PokazFormularzAsync(ExtensionFormRequest request) =>
+        Dispatcher.UIThread.InvokeAsync(async () =>
+            await new ExtensionFormDialog(request).ShowDialog<ExtensionFormSubmission?>(this));
+
+    private async Task<Stream?> OtworzZapisAsync(string sugerowanaNazwa)
+    {
+        var plik = await Dispatcher.UIThread.InvokeAsync(async () =>
+            await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = sugerowanaNazwa }));
+        return plik is null ? null : await plik.OpenWriteAsync();
+    }
+    
 
     /// <summary>Podmenu Język: jedna pozycja na każdy plik z Assets/Lang.</summary>
     private void BudujMenuJezyka()
@@ -97,6 +112,8 @@ public partial class MainWindow : Window
             _podpiety.Rozszerzenia.Changed -= _odbudujMenuRozszerzen;
             _podpiety.Rozszerzenia.Tabs.Changed -= _odbudujZakladkiRozszerzen;
             _podpiety.PokazWalidacje = null;
+            _podpiety.Rozszerzenia.ShowForm = null;
+            _podpiety.Rozszerzenia.OpenSaveStream = null;
         }
 
         _podpiety = DataContext as MainWindowViewModel;
@@ -107,6 +124,8 @@ public partial class MainWindow : Window
             _podpiety.Rozszerzenia.Changed += _odbudujMenuRozszerzen;
             _podpiety.Rozszerzenia.Tabs.Changed += _odbudujZakladkiRozszerzen;
             _podpiety.Rozszerzenia.Confirm = ZapytajAsync;
+            _podpiety.Rozszerzenia.ShowForm = PokazFormularzAsync;
+            _podpiety.Rozszerzenia.OpenSaveStream = OtworzZapisAsync;
             _podpiety.PokazWalidacje = PokazWalidacjeAsync;
             BudujMenuRozszerzen();
             BudujZakladkiRozszerzen();
@@ -210,7 +229,7 @@ public partial class MainWindow : Window
             {
                 Header = $"{ikona} {reg.Definition.Title}",
                 Tag = reg,
-                Content = new ExtensionTabView(reg, main.Rozszerzenia.LoadTabRowsAsync)
+                Content = new ExtensionTabView(reg, main.Rozszerzenia.LoadTabRowsAsync, main.Rozszerzenia.RunActionAsync)
             };
             ToolTip.SetTip(tab, Loc.T("ext_tab_tip", reg.OwnerName));
             Zakladki.Items.Add(tab);

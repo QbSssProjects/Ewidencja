@@ -9,7 +9,7 @@ public static class Permissions
     public const string DevicesRead = "database.devices.read";
     public const string DevicesCreate = "database.devices.create";
     public const string DevicesUpdate = "database.devices.update";
-    public const string DevicesDelete = "database.devices.delete";   // usunięcie z archiwizacją (bez trwałego DELETE)
+    public const string DevicesDelete = "database.devices.delete"; // usunięcie z archiwizacją (bez trwałego DELETE)
     public const string SetsRead = "database.sets.read";
     public const string UiDevicesColumnsRegister = "ui.devices.columns.register";
     public const string UiDevicesRowsRead = "ui.devices.rows.read";
@@ -25,12 +25,16 @@ public static class Permissions
     public const string CoreSchemaContribute = "database.core-schema.contribute";
     public const string CoreSchemaRead = "database.core-schema.read";
     public const string LifecycleRequest = "extensions.lifecycle.request";
+    public const string UiActionsRegister = "ui.actions.register";
+    public const string FilesRead = "files.read";
+    public const string FilesWrite = "files.write";
 
     public static readonly IReadOnlyList<string> Supported = new[]
     {
         DevicesRead, DevicesCreate, DevicesUpdate, DevicesDelete, SetsRead, UiDevicesColumnsRegister, UiDevicesRowsRead,
         UiTabsRegister, UiTabsRemove, ExtensionSchemaRead, ExtensionSchemaMigrate, ExtensionSchemaDelete,
-        ExtensionDataRead, ExtensionDataWrite, CoreSchemaContribute, CoreSchemaRead, LifecycleRequest
+        ExtensionDataRead, ExtensionDataWrite, CoreSchemaContribute, CoreSchemaRead, LifecycleRequest,
+        UiActionsRegister, FilesRead, FilesWrite
     };
 
     /// <summary>

@@ -37,6 +37,18 @@ internal sealed class ExtensionProcess : IDisposable
     private bool _authenticated;
     private int _stopped;
 
+    
+    /// <summary>Host → worker: wywołanie akcji zadeklarowanej w manifeście.</summary>
+    public async Task<ActionResult> InvokeActionAsync(ActionInvocation invocation, TimeSpan timeout, CancellationToken ct = default)
+    {
+        if (_peer is null || _stopped == 1) return ActionResult.Fail("unavailable", "The extension is not running.");
+
+        var response = await _peer.CallAsync(_extension.Id, RpcOperations.ActionInvoke, invocation, timeout, ct);
+        if (!response.Success) return ActionResult.Fail(response.ErrorCode ?? "error", response.Error ?? "Action failed.");
+
+        return response.Data?.Deserialize<ActionResult>(RpcJson.Options) ?? ActionResult.Fail("error", "Empty response.");
+    }
+    
     public ExtensionProcess(
         InstalledExtension extension, ExtensionGateway gateway, RuntimeLimits limits, string workerPath, ExtensionAudit audit)
     {

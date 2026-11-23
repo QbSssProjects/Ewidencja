@@ -3,6 +3,8 @@ namespace EwidencjaHomeLab.Extensions.Runtime;
 /// <summary>Limity zasobów jednego rozszerzenia.</summary>
 internal sealed record RuntimeLimits
 {
+    public int TransfersPerMinute { get; init; } = 1200;
+    
     public int MaxMessageBytes { get; init; } = 1 << 20;
     public int MemoryLimitMb { get; init; } = 256;
 

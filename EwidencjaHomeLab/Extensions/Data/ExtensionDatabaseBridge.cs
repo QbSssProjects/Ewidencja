@@ -164,6 +164,25 @@ internal sealed class ExtensionDatabaseBridge
     }
 
     // ---------- dane własne rozszerzenia ----------
+    
+    public async Task<ExtensionRowsDto?> QueryAsync(string extId, ExtensionQueryRequest req, CancellationToken ct = default)
+    {
+        await using var c = await OpenRuntimeAsync(ct);
+        return await _store.QueryAsync(c, extId, req, ct);
+    }
+
+    public async Task<CountDto?> CountAsync(string extId, ExtensionCountRequest req, CancellationToken ct = default)
+    {
+        await using var c = await OpenRuntimeAsync(ct);
+        return await _store.CountAsync(c, extId, req, ct);
+    }
+
+    public async Task<BatchResultDto> BatchAsync(string extId, ExtensionBatchRequest req, CancellationToken ct = default)
+    {
+        await using var c = await OpenRuntimeAsync(ct);
+        return await _store.BatchAsync(c, extId, req, ct);
+    }
+    
 
     public async Task<ExtensionRowsDto?> ListAsync(string extId, ExtensionRowsRequest req, CancellationToken ct = default)
     {

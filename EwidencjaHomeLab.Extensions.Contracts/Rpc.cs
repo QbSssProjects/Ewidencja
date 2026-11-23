@@ -33,6 +33,20 @@ public static class RpcOperations
     public const string ExtDataInsert = "extdata.insert";
     public const string ExtDataUpdate = "extdata.update";
     public const string ExtDataDelete = "extdata.delete";
+    
+    // API 1.2
+    public const string ActionInvoke = "action.invoke";   // host → worker
+    public const string ExtDataQuery = "extdata.query";
+    public const string ExtDataCount = "extdata.count";
+    public const string ExtDataBatch = "extdata.batch";
+    public const string FilesBegin = "files.begin";
+    public const string FilesAppend = "files.append";
+    public const string FilesCommit = "files.commit";
+    public const string FilesAbort = "files.abort";
+    public const string FilesInfo = "files.info";
+    public const string FilesRead = "files.read";
+    public const string FilesDelete = "files.delete";
+    
 }
 
 public sealed record HelloPayload(string Token);
