@@ -43,6 +43,7 @@ internal sealed class WorkerHost
     private readonly RpcPeer _peer;
     private readonly TaskCompletionSource _exit = new();
     private IExtension? _extension;
+    
 
     public WorkerHost(Stream stream, string entry, string id)
     {
@@ -71,7 +72,7 @@ internal sealed class WorkerHost
             {
                 case RpcOperations.LifecycleInitialize:
                     _extension = Load();
-                    _context = new WorkerContext(_peer, _id);
+                    //_context = new WorkerContext(_peer, _id);
                     await _extension.InitializeAsync(new WorkerContext(_peer, _id, Path.GetDirectoryName(_entry) ?? ""), ct);
                     return new RpcResponse(request.RequestId, true, null, null);
 
