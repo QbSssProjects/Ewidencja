@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using EwidencjaHomeLab.Extensions.Contracts;
+using EwidencjaHomeLab.Extensions.Manager;
 using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.Extensions.UI;
@@ -54,7 +55,7 @@ public sealed class ExtensionTabView : UserControl
         foreach (var action in tab.Actions)
         {
             var captured = action;
-            var button = new Button { Content = action.Title };
+            var button = new Button { Content = ExtensionLoc.Instance.Resolve(tab.OwnerId, action.Title) };
             button.Click += async (_, _) => await RunAsync(captured);
             _actions.Add((action, button));
             bar.Children.Add(button);

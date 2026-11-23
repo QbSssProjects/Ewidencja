@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace EwidencjaHomeLab.Extensions.Contracts;
 
@@ -35,7 +36,8 @@ public sealed record FormOptionsSource(
 /// <summary>Host → worker. Values: tylko pola formularza; pola typu file zawierają fileId z magazynu hosta.</summary>
 public sealed record ActionInvocation(
     string ActionId, string TabId, IReadOnlyDictionary<string, JsonElement>? RowKey,
-    IReadOnlyDictionary<string, JsonElement>? Values, string InvocationId);
+    IReadOnlyDictionary<string, JsonElement>? Values, string InvocationId, string? Language = null);
+
 
 /// <summary>FileId/FileName: host zaproponuje użytkownikowi zapis tego pliku (okno „Zapisz jako”) i usunie go z magazynu.</summary>
 public sealed record ActionResult(
@@ -92,9 +94,28 @@ public sealed record BatchOperation(
 public sealed record ExtensionBatchRequest(IReadOnlyList<BatchOperation> Operations);
 
 /// <summary>Wszystko albo nic. Przy błędzie FailedIndex wskazuje operację; ErrorCode: conflict, duplicate, invalid, not_found, db_error.</summary>
-public sealed record BatchResultDto(bool Success, IReadOnlyList<string?> Ids, string? Error, string? ErrorCode, int? FailedIndex);
+public sealed record BatchResultDto(
+    bool Success, IReadOnlyList<string?> Ids, string? Error, string? ErrorCode, int? FailedIndex,
+    IReadOnlyDictionary<string, string>? Generated = null);
+
+
+public static class IdTokens
+{
+    private static readonly Regex Pattern = new(@"\{id:([a-z][a-z0-9_]{0,30})(#[0-9]{1,3})?\}", RegexOptions.Compiled);
+
+    public static IEnumerable<(string Token, string Key)> Find(string text) =>
+        Pattern.Matches(text).Select(m => (m.Groups[1].Value + m.Groups[2].Value, m.Groups[1].Value));
+
+    public static string Apply(string text, IReadOnlyDictionary<string, string>? generated) =>
+        generated is null || generated.Count == 0
+            ? text
+            : Pattern.Replace(text, m => generated.TryGetValue(m.Groups[1].Value + m.Groups[2].Value, out var v) ? v : m.Value);
+}
 
 // ---------- pliki ----------
+
+
+
 
 public static class FileLimits
 {

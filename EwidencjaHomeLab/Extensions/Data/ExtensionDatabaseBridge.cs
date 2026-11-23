@@ -177,10 +177,12 @@ internal sealed class ExtensionDatabaseBridge
         return await _store.CountAsync(c, extId, req, ct);
     }
 
-    public async Task<BatchResultDto> BatchAsync(string extId, ExtensionBatchRequest req, CancellationToken ct = default)
+    public async Task<BatchResultDto> BatchAsync(string extId, ExtensionBatchRequest req,
+        IReadOnlyDictionary<string, string>? idPrefixes, CancellationToken ct = default)
+
     {
         await using var c = await OpenRuntimeAsync(ct);
-        return await _store.BatchAsync(c, extId, req, ct);
+        return await _store.BatchAsync(c, extId, req, idPrefixes, ct);
     }
     
 

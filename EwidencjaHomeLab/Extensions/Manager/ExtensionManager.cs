@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -11,9 +12,6 @@ using EwidencjaHomeLab.Extensions.Runtime;
 using EwidencjaHomeLab.Extensions.Security;
 using EwidencjaHomeLab.Extensions.UI;
 using EwidencjaHomeLab.Localization;
-using System.Collections.Concurrent;
-using EwidencjaHomeLab.Database.Extensions;
-
 
 namespace EwidencjaHomeLab.Extensions.Manager;
 
@@ -74,6 +72,10 @@ public sealed class ExtensionManager
         _gateway = new ExtensionGateway(_perms, new PolicyEngine(_perms.ConfirmWrites), _data, devicesGrid, _audit, _limits, _bridge, Tabs, _files);
         _gateway.Log = text => Message?.Invoke(text);
         _perms.Changed += OnPermissionsChanged;
+
+        // lokalizacja tekstów z manifestu (tytuły, potwierdzenia, formularze) – źródłem jest katalog pakietu rozszerzenia
+        ExtensionLoc.Instance.Source = id =>
+            _extensions.FirstOrDefault(e => e.Id == id) is { Manifest: { } m } e ? new ExtensionLocSource(e.Directory, m.Version, m.Localization) : null;
     }
 
     public static string ExtensionsDirectory => Path.Combine(AppContext.BaseDirectory, "Extensions");
@@ -100,6 +102,7 @@ public sealed class ExtensionManager
         get => _gateway.Confirm;
         set => _gateway.Confirm = value;
     }
+
     /// <summary>Okno formularza (ustawia je okno główne). Null z okna = użytkownik anulował.</summary>
     public Func<ExtensionFormRequest, Task<ExtensionFormSubmission?>>? ShowForm { get; set; }
 
@@ -131,134 +134,139 @@ public sealed class ExtensionManager
         _perms.IsGranted(extId, Permissions.ExtensionDataRead) || _perms.IsGranted(extId, Permissions.UiTabsRegister)
             ? _bridge.ListAsync(extId, req with { Limit = Math.Clamp(req.Limit, 1, ExtensionDataStore.MaxRows) })
             : Task.FromResult<ExtensionRowsDto?>(null);
-    
+
     // ---------- akcje rozszerzeń ----------
 
-/// <summary>Uruchamia akcję zadeklarowaną w manifeście: zgoda → formularz → worker → (zapis pliku).</summary>
-public async Task<ActionResult> RunActionAsync(string extId, string actionId, IReadOnlyDictionary<string, JsonElement>? rowKey)
-{
-    var ext = _extensions.FirstOrDefault(e => e.Id == extId);
-    if (ext?.Process is not { } process || ext.State != ExtensionState.Running || ext.Manifest is null)
-        return ActionResult.Fail("unavailable", Loc.T("ext_action_unavailable"));
-    if (!_perms.IsGranted(extId, Permissions.UiActionsRegister))
-        return ActionResult.Fail("denied", Loc.T("ext_action_denied"));
-
-    var action = ext.Manifest.Ui?.Actions?.FirstOrDefault(a => a.Id == actionId);
-    if (action is null) return ActionResult.Fail("not_found", actionId);
-    if (action.Scope == "row" && rowKey is not { Count: > 0 }) return ActionResult.Fail("invalid", actionId);
-
-    var gate = _actionLocks.GetOrAdd(extId, _ => new SemaphoreSlim(1, 1));
-    if (!await gate.WaitAsync(0)) return ActionResult.Fail("busy", Loc.T("ext_action_busy"));
-
-    var imported = new List<string>();
-    try
+    /// <summary>Uruchamia akcję zadeklarowaną w manifeście: zgoda → formularz → worker → (zapis pliku).</summary>
+    public async Task<ActionResult> RunActionAsync(string extId, string actionId, IReadOnlyDictionary<string, JsonElement>? rowKey)
     {
-        if (action.Confirm is { Length: > 0 } confirm && (Confirm is null || !await Confirm(confirm)))
-            return ActionResult.Fail("cancelled", "");
+        var ext = _extensions.FirstOrDefault(e => e.Id == extId);
+        if (ext?.Process is not { } process || ext.State != ExtensionState.Running || ext.Manifest is null)
+            return ActionResult.Fail("unavailable", Loc.T("ext_action_unavailable"));
+        if (!_perms.IsGranted(extId, Permissions.UiActionsRegister))
+            return ActionResult.Fail("denied", Loc.T("ext_action_denied"));
 
-        var values = new Dictionary<string, JsonElement>();
-        if (action.Form is { } form)
-        {
-            if (ShowForm is null) return ActionResult.Fail("unavailable", Loc.T("ext_action_unavailable"));
+        var action = ext.Manifest.Ui?.Actions?.FirstOrDefault(a => a.Id == actionId);
+        if (action is null) return ActionResult.Fail("not_found", actionId);
+        if (action.Scope == "row" && rowKey is not { Count: > 0 }) return ActionResult.Fail("invalid", actionId);
 
-            var fields = new List<ResolvedField>();
-            foreach (var f in form.Fields) fields.Add(new ResolvedField(f, await ResolveOptionsAsync(extId, f)));
+        var gate = _actionLocks.GetOrAdd(extId, _ => new SemaphoreSlim(1, 1));
+        if (!await gate.WaitAsync(0)) return ActionResult.Fail("busy", Loc.T("ext_action_busy"));
 
-            var request = new ExtensionFormRequest(ext.Name, ext.Id, form, fields, async (stream, name, max, ct) =>
-            {
-                var file = await _files.ImportAsync(extId, stream, name, max, ct);
-                imported.Add(file.FileId);
-                return file.FileId;
-            });
-
-            var submission = await ShowForm(request);
-            if (submission is null)
-            {
-                foreach (var id in imported) await TryDeleteFileAsync(extId, id); // anulowanie: nie zostawiamy osieroconych plików
-                return ActionResult.Fail("cancelled", "");
-            }
-
-            var missing = form.Fields.FirstOrDefault(f => f.Required && !submission.Values.ContainsKey(f.Id));
-            if (missing is not null) return ActionResult.Fail("invalid", Loc.T("ext_form_required"));
-            values = new Dictionary<string, JsonElement>(submission.Values);
-        }
-
-        var invocation = new ActionInvocation(actionId, action.TabId, rowKey, values, Guid.NewGuid().ToString("N"));
-        ActionResult result;
+        var imported = new List<string>();
         try
         {
-            result = await process.InvokeActionAsync(invocation, TimeSpan.FromMinutes(5));
+            // tekst potwierdzenia z manifestu może być kluczem lokalizacji rozszerzenia
+            if (action.Confirm is { Length: > 0 } confirm &&
+                (Confirm is null || !await Confirm(ExtensionLoc.Instance.Resolve(extId, confirm))))
+                return ActionResult.Fail("cancelled", "");
+
+            var values = new Dictionary<string, JsonElement>();
+            if (action.Form is { } rawForm)
+            {
+                // formularz z przetłumaczonymi etykietami, podpowiedziami i opcjami
+                var form = ExtensionLoc.Instance.Localize(extId, rawForm);
+
+                if (ShowForm is null) return ActionResult.Fail("unavailable", Loc.T("ext_action_unavailable"));
+
+                var fields = new List<ResolvedField>();
+                foreach (var f in form.Fields) fields.Add(new ResolvedField(f, await ResolveOptionsAsync(extId, f)));
+
+                var request = new ExtensionFormRequest(ext.Name, ext.Id, form, fields, async (stream, name, max, ct) =>
+                {
+                    var file = await _files.ImportAsync(extId, stream, name, max, ct);
+                    imported.Add(file.FileId);
+                    return file.FileId;
+                });
+
+                var submission = await ShowForm(request);
+                if (submission is null)
+                {
+                    foreach (var id in imported) await TryDeleteFileAsync(extId, id); // anulowanie: nie zostawiamy osieroconych plików
+                    return ActionResult.Fail("cancelled", "");
+                }
+
+                var missing = form.Fields.FirstOrDefault(f => f.Required && !submission.Values.ContainsKey(f.Id));
+                if (missing is not null) return ActionResult.Fail("invalid", Loc.T("ext_form_required"));
+                values = new Dictionary<string, JsonElement>(submission.Values);
+            }
+
+            // worker dostaje bieżący język interfejsu, żeby jego komunikaty były w tym samym języku
+            var invocation = new ActionInvocation(actionId, action.TabId, rowKey, values, Guid.NewGuid().ToString("N"), Loc.Instance.Kod);
+            ActionResult result;
+            try
+            {
+                result = await process.InvokeActionAsync(invocation, TimeSpan.FromMinutes(5));
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or IOException)
+            {
+                result = ActionResult.Fail("timeout", ex.Message);
+            }
+
+            _audit.Record(new ExtensionAuditEntry(
+                extId, "action.invoke", actionId, DateTimeOffset.UtcNow, result.Success, result.Success ? null : result.Message,
+                invocation.InvocationId, Permissions.UiActionsRegister, rowKey is null ? null : string.Join(",", rowKey.Keys)));
+
+            return result.Success && result.FileId is not null ? await OfferFileAsync(ext, result) : result;
         }
-        catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or IOException)
+        finally
         {
-            result = ActionResult.Fail("timeout", ex.Message);
+            gate.Release();
         }
-
-        _audit.Record(new ExtensionAuditEntry(
-            extId, "action.invoke", actionId, DateTimeOffset.UtcNow, result.Success, result.Success ? null : result.Message,
-            invocation.InvocationId, Permissions.UiActionsRegister, rowKey is null ? null : string.Join(",", rowKey.Keys)));
-
-        return result.Success && result.FileId is not null ? await OfferFileAsync(ext, result) : result;
     }
-    finally
+
+    private async Task<IReadOnlyList<FormOption>> ResolveOptionsAsync(string extId, FormFieldDefinition field)
     {
-        gate.Release();
+        if (field.Type != FormFieldTypes.Select) return Array.Empty<FormOption>();
+        if (field.Options is not null) return field.Options;
+        if (field.OptionsFrom is not { } src) return Array.Empty<FormOption>();
+
+        try
+        {
+            var rows = await _bridge.QueryAsync(extId, new ExtensionQueryRequest(
+                src.Table, src.Where, new[] { new QueryOrder(src.LabelColumn) }, Math.Clamp(src.Limit, 1, ExtensionDataStore.MaxRows)));
+            if (rows is null) return Array.Empty<FormOption>();
+
+            static string Text(JsonElement v) => v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.GetRawText();
+            return rows.Rows
+                .Where(r => r.ContainsKey(src.ValueColumn) && r.ContainsKey(src.LabelColumn))
+                .Select(r => new FormOption(Text(r[src.ValueColumn]), Text(r[src.LabelColumn])))
+                .ToList();
+        }
+        catch
+        {
+            return Array.Empty<FormOption>();
+        }
     }
-}
 
-private async Task<IReadOnlyList<FormOption>> ResolveOptionsAsync(string extId, FormFieldDefinition field)
-{
-    if (field.Type != FormFieldTypes.Select) return Array.Empty<FormOption>();
-    if (field.Options is not null) return field.Options;
-    if (field.OptionsFrom is not { } src) return Array.Empty<FormOption>();
-
-    try
+    /// <summary>Plik z wyniku akcji: okno „Zapisz jako”, kopia, a potem usunięcie z magazynu (to plik jednorazowy).</summary>
+    private async Task<ActionResult> OfferFileAsync(InstalledExtension ext, ActionResult result)
     {
-        var rows = await _bridge.QueryAsync(extId, new ExtensionQueryRequest(
-            src.Table, src.Where, new[] { new QueryOrder(src.LabelColumn) }, Math.Clamp(src.Limit, 1, ExtensionDataStore.MaxRows)));
-        if (rows is null) return Array.Empty<FormOption>();
+        try
+        {
+            if (OpenSaveStream is null) return ActionResult.Fail("unavailable", Loc.T("ext_action_save_failed", "-"));
 
-        static string Text(JsonElement v) => v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.GetRawText();
-        return rows.Rows
-            .Where(r => r.ContainsKey(src.ValueColumn) && r.ContainsKey(src.LabelColumn))
-            .Select(r => new FormOption(Text(r[src.ValueColumn]), Text(r[src.LabelColumn])))
-            .ToList();
+            await using var stream = await OpenSaveStream(result.FileName ?? "export");
+            if (stream is null) return result with { FileId = null, FileName = null };
+
+            await _files.CopyToAsync(ext.Id, result.FileId!, stream, CancellationToken.None);
+            return result with { FileId = null, FileName = null };
+        }
+        catch (Exception ex)
+        {
+            return ActionResult.Fail("error", Loc.T("ext_action_save_failed", ex.Message));
+        }
+        finally
+        {
+            await TryDeleteFileAsync(ext.Id, result.FileId!);
+        }
     }
-    catch
+
+    private async Task TryDeleteFileAsync(string extId, string fileId)
     {
-        return Array.Empty<FormOption>();
+        try { await _files.DeleteAsync(extId, fileId, CancellationToken.None); }
+        catch { /* już nie istnieje */ }
     }
-}
-
-/// <summary>Plik z wyniku akcji: okno „Zapisz jako”, kopia, a potem usunięcie z magazynu (to plik jednorazowy).</summary>
-private async Task<ActionResult> OfferFileAsync(InstalledExtension ext, ActionResult result)
-{
-    try
-    {
-        if (OpenSaveStream is null) return ActionResult.Fail("unavailable", Loc.T("ext_action_save_failed", "-"));
-
-        await using var stream = await OpenSaveStream(result.FileName ?? "export");
-        if (stream is null) return result with { FileId = null, FileName = null };
-
-        await _files.CopyToAsync(ext.Id, result.FileId!, stream, CancellationToken.None);
-        return result with { FileId = null, FileName = null };
-    }
-    catch (Exception ex)
-    {
-        return ActionResult.Fail("error", Loc.T("ext_action_save_failed", ex.Message));
-    }
-    finally
-    {
-        await TryDeleteFileAsync(ext.Id, result.FileId!);
-    }
-}
-
-private async Task TryDeleteFileAsync(string extId, string fileId)
-{
-    try { await _files.DeleteAsync(extId, fileId, CancellationToken.None); }
-    catch { /* już nie istnieje */ }
-}
-
 
     // ---------- wykrywanie ----------
 
@@ -756,9 +764,9 @@ private async Task TryDeleteFileAsync(string extId, string fileId)
 
             Tabs.RemoveOwner(ext.Id);
             _devicesGrid.RemoveOwner(ext.Id);
-            
+
             if (choice is null || choice.Policy == UninstallPolicy.DeleteData) _files.DropExtension(ext.Id);
-            
+
             if (ext.Source == ExtensionSource.User)
             {
                 ExtensionInstaller.TryDelete(ext.Directory);

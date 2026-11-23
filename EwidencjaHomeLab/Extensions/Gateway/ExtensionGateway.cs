@@ -370,7 +370,8 @@ internal sealed class ExtensionGateway
                 info.Details = $"{r.Operations?.Count ?? 0} operations";
                 if (!_db.HasActive) return Fail(req, "no_database", "No active database.");
 
-                var result = await _db.BatchAsync(ext.Id, r, ct);
+                var prefixes = ext.Manifest?.Ids?.ToDictionary(i => i.Key, i => i.Prefix);
+                var result = await _db.BatchAsync(ext.Id, r, prefixes, ct);
                 info.Succeeded = result.Success;
                 info.Reason = result.Error;
                 return Ok(req, result);

@@ -4,16 +4,14 @@ namespace EwidencjaHomeLab.Extensions.Contracts;
 
 /// <summary>manifest.json w katalogu rozszerzenia. Manifest tylko DEKLARUJE wymagania; uprawnienia przyznaje użytkownik (po stronie hosta).</summary>
 public sealed record ExtensionManifest(
-    string Id,
-    string Name,
-    string Version,
-    string ApiVersion,
-    string? Author,
-    string? Description,
-    string EntryPoint,
-    IReadOnlyList<string> Permissions,
-    ExtensionDatabaseManifest? Database = null,
-    ExtensionUiManifest? Ui = null);
+    string Id, string Name, string Version, string ApiVersion, string? Author, string? Description, string EntryPoint,
+    IReadOnlyList<string> Permissions, ExtensionDatabaseManifest? Database = null, ExtensionUiManifest? Ui = null,
+    ExtensionLocalizationManifest? Localization = null, IReadOnlyList<ExtensionIdDefinition>? Ids = null);
+
+
+public sealed record ExtensionLocalizationManifest(string Default, IReadOnlyList<string> Languages);
+
+public sealed record ExtensionIdDefinition(string Key, string Prefix);
 
 /// <summary>
 /// Schemat bazy rozszerzenia. Obiekty powstają wyłącznie w schemacie <see cref="Schema"/> (ext_*), z deklaratywnych
@@ -32,7 +30,11 @@ public sealed record ExtensionUiManifest(
 public static class ManifestValidator
 {
     /// <summary>1.1: schematy rozszerzeń, dane własne i zakładki. Pakiety 1.0 nadal są zgodne (ta sama wersja główna).</summary>
-    public const string SupportedApiVersion = "1.2";
+    public const string SupportedApiVersion = "1.3";
+    private static readonly Regex LangRegex = new("^[a-z]{2,3}(-[A-Za-z]{2,4})?$", RegexOptions.Compiled);
+    private static readonly Regex IdKeyRegex = new("^[a-z][a-z0-9_]{0,30}$", RegexOptions.Compiled);
+    private static readonly Regex IdPrefixRegex = new("^[A-Z0-9]{2,8}$", RegexOptions.Compiled);
+
 
     private static readonly Regex IdRegex = new("^[a-z0-9][a-z0-9._-]{2,63}$", RegexOptions.Compiled);
     private static readonly Regex SchemaRegex = new("^ext_[a-z0-9_]{1,59}$", RegexOptions.Compiled);
@@ -183,6 +185,21 @@ public static class ManifestValidator
         foreach (var group in actions.GroupBy(a => a.TabId))
             if (group.Count() > MaxActionsPerTab) errors.Add($"tab {group.Key}: more than {MaxActionsPerTab} actions");
 
+        if (m.Localization is { } loc)
+        {
+            if (loc.Languages is not { Count: > 0 } || loc.Languages.Any(l => !LangRegex.IsMatch(l ?? ""))) errors.Add("localization: invalid language list");
+            else if (!loc.Languages.Contains(loc.Default)) errors.Add("localization: the default language must be on the list");
+        }
+
+        if (m.Ids is { Count: > 0 } idsM)
+        {
+            if (m.Database is null) errors.Add("ids require a database section");
+            if (idsM.Any(i => !IdKeyRegex.IsMatch(i.Key ?? "")) || idsM.Select(i => i.Key).Distinct(StringComparer.Ordinal).Count() != idsM.Count)
+                errors.Add("ids: invalid or duplicate key");
+            if (idsM.Any(i => !IdPrefixRegex.IsMatch(i.Prefix ?? "")) || idsM.Select(i => i.Prefix).Distinct(StringComparer.Ordinal).Count() != idsM.Count)
+                errors.Add("ids: prefixes must be 2-8 characters A-Z/0-9 and unique");
+        }
+        
         return errors;
     }
     

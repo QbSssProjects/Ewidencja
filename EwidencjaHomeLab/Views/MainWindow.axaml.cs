@@ -16,19 +16,22 @@ namespace EwidencjaHomeLab.Views;
 
 public partial class MainWindow : Window
 {
-    
-    
     private readonly Action _odbudujMenuRozszerzen;
     private readonly Action _odbudujZakladkiRozszerzen;
     private MainWindowViewModel? _podpiety;
 
     public MainWindow()
     {
-        
         InitializeComponent();
         BudujMenuJezyka();
         _odbudujMenuRozszerzen = () => Dispatcher.UIThread.Post(BudujMenuRozszerzen);
         _odbudujZakladkiRozszerzen = () => Dispatcher.UIThread.Post(BudujZakladkiRozszerzen);
+
+        // Reakcja na zmianę języka aplikacji – odświeżenie nagłówków zakładek rozszerzeń
+        Loc.Instance.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == string.Empty) Dispatcher.UIThread.Post(PrzebudujZakladkiRozszerzen); // host zgłasza zmianę trzykrotnie
+        };
 
         // Kontekst danych ustawia się dopiero po konstruktorze, więc na niego czekamy.
         DataContextChanged += (_, _) => PodepnijRejestr();
@@ -62,6 +65,16 @@ public partial class MainWindow : Window
             }
         };
     }
+
+    private void PrzebudujZakladkiRozszerzen()
+    {
+        var wybrana = (Zakladki.SelectedItem as TabItem)?.Tag as ExtensionTabRegistration;
+        foreach (var t in Zakladki.Items.OfType<TabItem>().Where(t => t.Tag is ExtensionTabRegistration).ToList())
+            Zakladki.Items.Remove(t);
+        BudujZakladkiRozszerzen();
+        if (wybrana is not null)
+            Zakladki.SelectedItem = Zakladki.Items.OfType<TabItem>().FirstOrDefault(t => Equals(t.Tag, wybrana)) ?? Zakladki.SelectedItem;
+    }
     
     private Task<ExtensionFormSubmission?> PokazFormularzAsync(ExtensionFormRequest request) =>
         Dispatcher.UIThread.InvokeAsync(async () =>
@@ -73,7 +86,6 @@ public partial class MainWindow : Window
             await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = sugerowanaNazwa }));
         return plik is null ? null : await plik.OpenWriteAsync();
     }
-    
 
     /// <summary>Podmenu Język: jedna pozycja na każdy plik z Assets/Lang.</summary>
     private void BudujMenuJezyka()
@@ -227,7 +239,7 @@ public partial class MainWindow : Window
             var ikona = ExtensionTabRegistry.Icons.TryGetValue(reg.Definition.Icon, out var i) ? i : "✦";
             var tab = new TabItem
             {
-                Header = $"{ikona} {reg.Definition.Title}",
+                Header = $"{ikona} {ExtensionLoc.Instance.Resolve(reg.OwnerId, reg.Definition.Title)}",
                 Tag = reg,
                 Content = new ExtensionTabView(reg, main.Rozszerzenia.LoadTabRowsAsync, main.Rozszerzenia.RunActionAsync)
             };
@@ -301,7 +313,6 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            // bez tego błąd w oknie raportu znikałby bez śladu
             Debug.WriteLine(ex);
             main.Status = Loc.T("st_report_open_fail", ex.GetType().Name, ex.Message);
         }
@@ -325,7 +336,7 @@ public partial class MainWindow : Window
         if (DataContext is not MainWindowViewModel main) return;
 
         var raport = await main.Raporty.PobierzPdfAsync(raportId);
-        if (raport is not { } r) return; // powód (np. wygasł) jest w statusie panelu
+        if (raport is not { } r) return;
 
         var plik = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
@@ -410,13 +421,12 @@ public partial class MainWindow : Window
 
         var szczegoly = false;
 
-        // pytamy tylko wtedy, gdy w zestawie są jakieś komponenty
         if (main.Zestawy.Czlonkowie.Count > 0)
         {
             var okno = new PytanieWindow(Loc.T("win_ask_set_pdf"), Loc.T("ask_set_pdf_details"));
 
             var odpowiedz = await okno.ShowDialog<bool?>(this);
-            if (odpowiedz is null) return; // Anuluj albo zamknięcie okna
+            if (odpowiedz is null) return;
 
             szczegoly = odpowiedz.Value;
         }
@@ -435,12 +445,12 @@ public partial class MainWindow : Window
         }
 
         var dane = await main.PrzygotujKarteAsync(id, urzadzenie, szczegoly);
-        if (dane is null) return; // powód błędu jest już w pasku statusu
+        if (dane is null) return;
 
         var plik = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = Loc.T("dlg_save_card"),
-            SuggestedFileName = id.Replace('/', '-') + ".pdf", // ukośniki nie nadają się do nazwy pliku
+            SuggestedFileName = id.Replace('/', '-') + ".pdf",
             DefaultExtension = "pdf",
             FileTypeChoices = new[] { FilePickerFileTypes.Pdf }
         });
@@ -450,7 +460,7 @@ public partial class MainWindow : Window
         {
             await using (var strumien = await plik.OpenWriteAsync())
             {
-                if (strumien.CanSeek) strumien.SetLength(0); // nadpisanie krótszym plikiem nie zostawi śmieci
+                if (strumien.CanSeek) strumien.SetLength(0);
                 await Task.Run(() => KartaPdf.Utworz(dane).GeneratePdf(strumien));
             }
 

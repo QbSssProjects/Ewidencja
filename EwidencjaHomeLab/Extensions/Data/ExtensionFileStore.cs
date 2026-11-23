@@ -43,8 +43,10 @@ internal sealed class ExtensionFileStore
 
     private readonly ConcurrentDictionary<string, Upload> _uploads = new();
 
-    public static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Inwentarz", "ext-files");
-
+    public static string Root =>
+        Environment.GetEnvironmentVariable("EHM_EXT_FILES_ROOT") is { Length: > 0 } custom
+            ? custom
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Inwentarz", "ext-files");
     private static string Dir(string extId)
     {
         var root = Path.GetFullPath(Root) + Path.DirectorySeparatorChar;

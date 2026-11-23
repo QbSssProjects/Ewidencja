@@ -8,17 +8,18 @@ namespace EwidencjaHomeLab.Extensions.Worker;
 /// <summary>Kontekst dla rozszerzenia: każde wywołanie to żądanie RPC do hosta, który decyduje o jego wykonaniu.</summary>
 internal sealed class WorkerContext : IExtensionContext, IExtensionInformation
 {
-    public WorkerContext(RpcPeer peer, string extensionId)
+    public WorkerContext(RpcPeer peer, string extensionId, string directory)
     {
         ExtensionId = extensionId;
         var rpc = new HostRpc(peer, extensionId);
         Data = new DataProxy(rpc);
-        ActionRegistry = new ActionsProxy();
+        ActionRegistry = new ActionsProxy(ExtensionLocalizer.FromDirectory(directory));
         UI = new UiProxy(new GridProxy(rpc), new TabsProxy(rpc), ActionRegistry);
         Logger = new LoggerProxy(rpc);
         Schema = new SchemaProxy(rpc);
         Storage = new StorageProxy(rpc);
         Files = new FilesProxy(rpc);
+        ActionRegistry = new ActionsProxy(ExtensionLocalizer.FromDirectory(directory));
     }
 
     public string ExtensionId { get; }
@@ -233,6 +234,9 @@ internal sealed class LoggerProxy : IExtensionLogger
 }
 internal sealed class ActionsProxy : IExtensionActionsApi
 {
+    private readonly IExtensionLocalizer _localizer;
+    public ActionsProxy(IExtensionLocalizer localizer) => _localizer = localizer;
+    
     private readonly ConcurrentDictionary<string, ActionHandler> _handlers = new(StringComparer.Ordinal);
 
     public void Register(string actionId, ActionHandler handler)
@@ -243,13 +247,15 @@ internal sealed class ActionsProxy : IExtensionActionsApi
 
     public async Task<ActionResult> InvokeAsync(ActionInvocation invocation, CancellationToken ct)
     {
+        
         if (!_handlers.TryGetValue(invocation.ActionId, out var handler))
             return ActionResult.Fail("not_found", $"No handler registered for action {invocation.ActionId}.");
 
         try
         {
-            var context = new ActionContext(
-                invocation.ActionId, invocation.TabId, invocation.RowKey, invocation.Values ?? new Dictionary<string, JsonElement>());
+            var context = new ActionContext(invocation.ActionId, invocation.TabId, invocation.RowKey,
+                invocation.Values ?? new Dictionary<string, JsonElement>(), invocation.Language, _localizer);
+
             return await handler(context, ct);
         }
         catch (OperationCanceledException)
@@ -264,6 +270,8 @@ internal sealed class ActionsProxy : IExtensionActionsApi
         {
             return ActionResult.Fail("error", ex.Message);
         }
+        
+        
     }
 }
 

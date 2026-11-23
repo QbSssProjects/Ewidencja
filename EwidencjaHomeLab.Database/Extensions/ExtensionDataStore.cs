@@ -230,7 +230,8 @@ public sealed class ExtensionDataStore
 
     // ---------- wsad: jedna transakcja ----------
 
-    public async Task<BatchResultDto> BatchAsync(NpgsqlConnection c, string extId, ExtensionBatchRequest req, CancellationToken ct = default)
+    public async Task<BatchResultDto> BatchAsync(NpgsqlConnection c, string extId, ExtensionBatchRequest req,
+        IReadOnlyDictionary<string, string>? idPrefixes, CancellationToken ct = default)
     {
         static BatchResultDto Fail(string code, string message, int? index = null) =>
             new(false, Array.Empty<string?>(), message, code, index);
@@ -249,6 +250,20 @@ public sealed class ExtensionDataStore
         }
 
         await using var tx = await c.BeginTransactionAsync(ct);
+        
+        
+        IReadOnlyDictionary<string, string>? generated;
+        try
+        {
+            (ops, generated) = await ResolveIdsAsync(c, extId, ops, idPrefixes, tx, ct);
+        }
+        catch (InvalidDataException ex)
+        {
+            await tx.RollbackAsync(ct);
+            return Fail("invalid", ex.Message);
+        }
+        
+        
         var ids = new List<string?>();
 
         for (var i = 0; i < ops.Count; i++)
@@ -271,10 +286,60 @@ public sealed class ExtensionDataStore
 
             ids.Add(result.Id);
         }
+        
+        
+        
 
         await tx.CommitAsync(ct);
-        return new BatchResultDto(true, ids, null, null, null);
+        return new BatchResultDto(true, ids, null, null, null, generated);
     }
+    
+    /// <summary>Podstawia {id:klucz} numerami z licznika id_counters. Ta sama transakcja co zapis = bez dziur i kolizji.</summary>
+private async Task<(IReadOnlyList<BatchOperation> Ops, IReadOnlyDictionary<string, string>? Generated)> ResolveIdsAsync(
+    NpgsqlConnection c, string extId, IReadOnlyList<BatchOperation> ops, IReadOnlyDictionary<string, string>? prefixes,
+    NpgsqlTransaction tx, CancellationToken ct)
+{
+    var tokens = new Dictionary<string, string>(StringComparer.Ordinal);
+    foreach (var op in ops)
+    foreach (var value in op.Values?.Values ?? Enumerable.Empty<JsonElement>())
+        if (value.ValueKind == JsonValueKind.String)
+            foreach (var (token, key) in IdTokens.Find(value.GetString() ?? "")) tokens.TryAdd(token, key);
+
+    if (tokens.Count == 0) return (ops, null);
+    if (tokens.Count > 100) throw new InvalidDataException("Too many id tokens (max 100).");
+
+    var counters = await ResolveAsync(c, extId, "id_counters", ct)
+                   ?? throw new InvalidDataException("The extension has no 'id_counters' table (prefix, counter_day, last_number).");
+    if (new[] { "prefix", "counter_day", "last_number" }.Any(n => counters.Find(n) is null))
+        throw new InvalidDataException("The 'id_counters' table needs the columns prefix, counter_day and last_number.");
+
+    var generated = new Dictionary<string, string>(StringComparer.Ordinal);
+    foreach (var (token, key) in tokens)
+    {
+        if (prefixes is null || !prefixes.TryGetValue(key, out var prefix)) throw new InvalidDataException($"Undeclared id key: {key}.");
+
+        await using var cmd = new NpgsqlCommand($"""
+            INSERT INTO {Q(counters)} AS l ("prefix", "counter_day", "last_number") VALUES (@p, current_date, 1)
+            ON CONFLICT ("prefix", "counter_day") DO UPDATE SET "last_number" = l."last_number" + 1
+            RETURNING l."last_number", to_char(current_date, 'DD/MM/YYYY')
+            """, c, tx);
+        cmd.Parameters.AddWithValue("p", prefix);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        await reader.ReadAsync(ct);
+        generated[token] = $"{prefix}/{reader.GetInt32(0)}/{reader.GetString(1)}"; // format jak w generuj_id rdzenia
+    }
+
+    var resolved = ops.Select(op => op.Values is null
+        ? op
+        : op with { Values = op.Values.ToDictionary(kv => kv.Key, kv => Replace(kv.Value, generated)) }).ToList();
+    return (resolved, generated);
+}
+
+private static JsonElement Replace(JsonElement value, IReadOnlyDictionary<string, string> generated) =>
+    value.ValueKind == JsonValueKind.String && value.GetString() is { } s && IdTokens.Find(s).Any()
+        ? JsonSerializer.SerializeToElement(IdTokens.Apply(s, generated))
+        : value;
+
 
     // ---------- operacje bazowe (z opcjonalną transakcją) ----------
 
