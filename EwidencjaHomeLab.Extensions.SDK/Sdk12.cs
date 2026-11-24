@@ -7,17 +7,16 @@ namespace EwidencjaHomeLab.Extensions.SDK;
 
 public delegate Task<ActionResult> ActionHandler(ActionContext context, CancellationToken cancellationToken);
 
-/// <summary>Dane akcji: klucz zaznaczonego wiersza (scope "row") i wartości formularza.</summary>
+/// <summary>Dane akcji: klucz zaznaczonego wiersza (scope "row"), wartości formularza i język wywołania.</summary>
 public sealed record ActionContext(
-    string ActionId,
-    string TabId,
-    IReadOnlyDictionary<string, JsonElement>? RowKey,
-    IReadOnlyDictionary<string, JsonElement> Values,
-    string? Language = null,
-    IExtensionLocalizer? Localizer = null)
+    string ActionId, string TabId, IReadOnlyDictionary<string, JsonElement>? RowKey, IReadOnlyDictionary<string, JsonElement> Values,
+    string? Language = null, IExtensionLocalizer? Localizer = null)
 {
-    public string T(string key, params object?[] args) =>
-        Localizer is null ? "!" + key : Localizer.T(key, Language, args);
+    /// <summary>
+    /// Tłumaczy klucz z i18n/{kod}.json rozszerzenia w języku aplikacji z chwili wywołania akcji
+    /// (fallback: język domyślny, potem „!klucz”). Argumenty jak w string.Format.
+    /// </summary>
+    public string T(string key, params object?[] args) => Localizer is null ? "!" + key : Localizer.T(key, Language, args);
 
     public string? GetString(string field) =>
         Values.TryGetValue(field, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
@@ -26,9 +25,7 @@ public sealed record ActionContext(
         Values.TryGetValue(field, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDecimal() : null;
 
     public long? GetInt64(string field) =>
-        Values.TryGetValue(field, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n)
-            ? n
-            : null;
+        Values.TryGetValue(field, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) ? n : null;
 
     public bool GetBool(string field) => Values.TryGetValue(field, out var v) && v.ValueKind == JsonValueKind.True;
 
@@ -39,9 +36,7 @@ public sealed record ActionContext(
 
     /// <summary>Wartość kolumny klucza głównego zaznaczonego wiersza.</summary>
     public string? KeyString(string column) =>
-        RowKey is not null && RowKey.TryGetValue(column, out var v)
-            ? (v.ValueKind == JsonValueKind.String ? v.GetString() : v.GetRawText())
-            : null;
+        RowKey is not null && RowKey.TryGetValue(column, out var v) ? (v.ValueKind == JsonValueKind.String ? v.GetString() : v.GetRawText()) : null;
 }
 
 public interface IExtensionActionsApi
@@ -54,13 +49,12 @@ public interface IExtensionFilesApi
 {
     Task<StoredFileDto> GetInfoAsync(string fileId, CancellationToken cancellationToken = default);
 
-    /// <summary>Strumień tylko do odczytu z możliwością Seek (np. dla ZipArchive/3MF). Dane przychodzą z hosta w kawałkach.</summary>
+    /// <summary>Strumień tylko do odczytu z Seek (np. dla ZipArchive/3MF); dane przychodzą z hosta w kawałkach.</summary>
     Task<Stream> OpenReadAsync(string fileId, CancellationToken cancellationToken = default);
 
     Task<StoredFileDto> WriteAsync(string fileName, Stream content, CancellationToken cancellationToken = default);
 
-    Task<StoredFileDto> WriteAllBytesAsync(string fileName, ReadOnlyMemory<byte> content,
-        CancellationToken cancellationToken = default);
+    Task<StoredFileDto> WriteAllBytesAsync(string fileName, ReadOnlyMemory<byte> content, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(string fileId, CancellationToken cancellationToken = default);
 }
@@ -69,8 +63,7 @@ public static class FilesApiExtensions
 {
     /// <summary>Tekst jako UTF-8 (domyślnie z BOM, żeby Excel poprawnie czytał polskie znaki w CSV).</summary>
     public static Task<StoredFileDto> WriteAllTextAsync(
-        this IExtensionFilesApi files, string fileName, string text, CancellationToken cancellationToken = default,
-        bool utf8Bom = true)
+        this IExtensionFilesApi files, string fileName, string text, CancellationToken cancellationToken = default, bool utf8Bom = true)
     {
         var encoding = new UTF8Encoding(utf8Bom);
         var bytes = encoding.GetPreamble().Concat(encoding.GetBytes(text)).ToArray();
@@ -78,12 +71,11 @@ public static class FilesApiExtensions
     }
 }
 
-/// <summary>Pomocnicy do budowania i czytania wierszy tabel rozszerzenia.</summary>
+/// <summary>Pomocnicy do budowania i czytania wierszy tabel rozszerzenia (bez enumów: serializują się jako liczby).</summary>
 public static class ExtensionRow
 {
     public static Dictionary<string, JsonElement> Of(params (string Column, object? Value)[] fields) =>
-        fields.ToDictionary(f => f.Column,
-            f => JsonSerializer.SerializeToElement(f.Value, f.Value?.GetType() ?? typeof(object)));
+        fields.ToDictionary(f => f.Column, f => JsonSerializer.SerializeToElement(f.Value, f.Value?.GetType() ?? typeof(object)));
 
     public static string? Str(this IReadOnlyDictionary<string, JsonElement> row, string column) =>
         row.TryGetValue(column, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
@@ -92,9 +84,7 @@ public static class ExtensionRow
         row.TryGetValue(column, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDecimal() : null;
 
     public static long? Long(this IReadOnlyDictionary<string, JsonElement> row, string column) =>
-        row.TryGetValue(column, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n)
-            ? n
-            : null;
+        row.TryGetValue(column, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) ? n : null;
 
     public static Guid? Guid(this IReadOnlyDictionary<string, JsonElement> row, string column) =>
         System.Guid.TryParse(row.Str(column), out var g) ? g : null;

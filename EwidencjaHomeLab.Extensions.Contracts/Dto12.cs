@@ -20,7 +20,7 @@ public sealed record ExtensionActionDefinition(
 
 public sealed record ExtensionFormDefinition(string Title, IReadOnlyList<FormFieldDefinition> Fields, string? SubmitLabel = null);
 
-/// <summary>Default: wartość domyślna (JSON). Select: Options albo OptionsFrom. File: Accept = [".stl", ".3mf"], MaxBytes.</summary>
+/// <summary>Teksty (Title, Label, Help, opcje, Confirm) mogą być kluczami „@klucz” z i18n/{kod}.json rozszerzenia.</summary>
 public sealed record FormFieldDefinition(
     string Id, string Label, string Type, bool Required = false, JsonElement? Default = null,
     IReadOnlyList<FormOption>? Options = null, FormOptionsSource? OptionsFrom = null,
@@ -29,17 +29,15 @@ public sealed record FormFieldDefinition(
 
 public sealed record FormOption(string Value, string Label);
 
-/// <summary>Opcje z tabeli własnego schematu rozszerzenia (host czyta je przed pokazaniem formularza).</summary>
 public sealed record FormOptionsSource(
     string Table, string ValueColumn, string LabelColumn, IReadOnlyList<QueryFilter>? Where = null, int Limit = 200);
 
-/// <summary>Host → worker. Values: tylko pola formularza; pola typu file zawierają fileId z magazynu hosta.</summary>
+/// <summary>Host → worker. Language: kod języka aplikacji w chwili wywołania (do tłumaczenia komunikatów).</summary>
 public sealed record ActionInvocation(
     string ActionId, string TabId, IReadOnlyDictionary<string, JsonElement>? RowKey,
     IReadOnlyDictionary<string, JsonElement>? Values, string InvocationId, string? Language = null);
 
-
-/// <summary>FileId/FileName: host zaproponuje użytkownikowi zapis tego pliku (okno „Zapisz jako”) i usunie go z magazynu.</summary>
+/// <summary>FileId/FileName: host zaproponuje użytkownikowi zapis tego pliku i usunie go z magazynu.</summary>
 public sealed record ActionResult(
     bool Success, string? Message = null, bool Refresh = false, string? ErrorCode = null, string? FileId = null, string? FileName = null)
 {
@@ -59,7 +57,6 @@ public static class QueryOps
         { Eq, Ne, Lt, Lte, Gt, Gte, In, Prefix, Contains, IsNull, NotNull };
 }
 
-/// <summary>Op "in": Value to tablica JSON (1–100 wartości). "prefix"/"contains": tylko kolumny tekstowe.</summary>
 public sealed record QueryFilter(string Column, string Op, JsonElement? Value = null);
 
 public sealed record QueryOrder(string Column, bool Descending = false);
@@ -93,12 +90,16 @@ public sealed record BatchOperation(
 
 public sealed record ExtensionBatchRequest(IReadOnlyList<BatchOperation> Operations);
 
-/// <summary>Wszystko albo nic. Przy błędzie FailedIndex wskazuje operację; ErrorCode: conflict, duplicate, invalid, not_found, db_error.</summary>
+/// <summary>Wszystko albo nic. Generated: numery nadane z tokenów {id:klucz} (klucz tokenu → wartość).</summary>
 public sealed record BatchResultDto(
     bool Success, IReadOnlyList<string?> Ids, string? Error, string? ErrorCode, int? FailedIndex,
     IReadOnlyDictionary<string, string>? Generated = null);
 
-
+/// <summary>
+/// Tokeny numeracji w wartościach tekstowych operacji wsadu: {id:klucz} lub {id:klucz#2} (różne sufiksy = różne numery).
+/// Host podstawia je w tej samej transakcji; ten sam token w jednym wsadzie daje tę samą wartość.
+/// Wynik ma format rdzenia: PREFIKS/N/DD/MM/RRRR (prefiksy deklaruje manifest w sekcji "ids").
+/// </summary>
 public static class IdTokens
 {
     private static readonly Regex Pattern = new(@"\{id:([a-z][a-z0-9_]{0,30})(#[0-9]{1,3})?\}", RegexOptions.Compiled);
@@ -109,13 +110,10 @@ public static class IdTokens
     public static string Apply(string text, IReadOnlyDictionary<string, string>? generated) =>
         generated is null || generated.Count == 0
             ? text
-            : Pattern.Replace(text, m => generated.TryGetValue(m.Groups[1].Value + m.Groups[2].Value, out var v) ? v : m.Value);
+            : Pattern.Replace(text, m => generated.TryGetValue(m.Groups[1].Value + m.Groups[2].Value, out var value) ? value : m.Value);
 }
 
 // ---------- pliki ----------
-
-
-
 
 public static class FileLimits
 {
@@ -128,7 +126,7 @@ public sealed record StoredFileDto(string FileId, string Name, long Size, string
 
 public sealed record BeginUploadRequest(string FileName, long? ExpectedSize = null);
 public sealed record BeginUploadDto(string UploadId, int MaxChunkBytes);
-public sealed record AppendChunkRequest(string UploadId, long Offset, string Data);   // Data = base64
+public sealed record AppendChunkRequest(string UploadId, long Offset, string Data);
 public sealed record UploadIdRequest(string UploadId);
 public sealed record FileIdRequest(string FileId);
 public sealed record ReadChunkRequest(string FileId, long Offset, int Length);

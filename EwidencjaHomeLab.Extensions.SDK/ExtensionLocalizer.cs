@@ -10,7 +10,10 @@ public interface IExtensionLocalizer
     string T(string key, string? language, params object?[] args);
 }
 
-/// <summary>Pliki i18n/{kod}.json z pakietu (płaskie klucz → tekst, jak Assets/Lang hosta).</summary>
+/// <summary>
+/// Tłumaczenia z pakietu: i18n/{kod}.json (płaskie klucz → tekst, jak Assets/Lang hosta).
+/// Kolejność: żądany język → język domyślny z manifestu → „!klucz”.
+/// </summary>
 public sealed class ExtensionLocalizer : IExtensionLocalizer
 {
     private static readonly JsonSerializerOptions Options = new() { ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
@@ -24,6 +27,7 @@ public sealed class ExtensionLocalizer : IExtensionLocalizer
         _default = defaultLanguage;
     }
 
+    /// <summary>Język domyślny czytany z localization.default w manifest.json obok DLL-a (brak = „en”).</summary>
     public static ExtensionLocalizer FromDirectory(string directory)
     {
         var language = "en";
@@ -31,11 +35,12 @@ public sealed class ExtensionLocalizer : IExtensionLocalizer
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, "manifest.json")),
                 new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-            if (doc.RootElement.TryGetProperty("localization", out var l) && l.TryGetProperty("default", out var d) && d.GetString() is { } s) language = s;
+            if (doc.RootElement.TryGetProperty("localization", out var l) && l.TryGetProperty("default", out var d) && d.GetString() is { } s)
+                language = s;
         }
         catch
         {
-            // brak manifestu: domyślnie en
+            // brak lub uszkodzony manifest: domyślnie en
         }
 
         return new ExtensionLocalizer(directory, language);

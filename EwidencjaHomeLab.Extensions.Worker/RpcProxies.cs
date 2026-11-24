@@ -19,7 +19,8 @@ internal sealed class WorkerContext : IExtensionContext, IExtensionInformation
         Schema = new SchemaProxy(rpc);
         Storage = new StorageProxy(rpc);
         Files = new FilesProxy(rpc);
-        ActionRegistry = new ActionsProxy(ExtensionLocalizer.FromDirectory(directory));
+        
+        
     }
 
     public string ExtensionId { get; }
@@ -247,7 +248,6 @@ internal sealed class ActionsProxy : IExtensionActionsApi
 
     public async Task<ActionResult> InvokeAsync(ActionInvocation invocation, CancellationToken ct)
     {
-        
         if (!_handlers.TryGetValue(invocation.ActionId, out var handler))
             return ActionResult.Fail("not_found", $"No handler registered for action {invocation.ActionId}.");
 
@@ -255,7 +255,6 @@ internal sealed class ActionsProxy : IExtensionActionsApi
         {
             var context = new ActionContext(invocation.ActionId, invocation.TabId, invocation.RowKey,
                 invocation.Values ?? new Dictionary<string, JsonElement>(), invocation.Language, _localizer);
-
             return await handler(context, ct);
         }
         catch (OperationCanceledException)
@@ -270,8 +269,6 @@ internal sealed class ActionsProxy : IExtensionActionsApi
         {
             return ActionResult.Fail("error", ex.Message);
         }
-        
-        
     }
 }
 
