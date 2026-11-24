@@ -5,7 +5,7 @@
   },
   "projects": {
     "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Contracts\\EwidencjaHomeLab.Extensions.Contracts.csproj": {
-      "version": "1.0.0",
+      "version": "1.4.0",
       "restore": {
         "projectUniqueName": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Contracts\\EwidencjaHomeLab.Extensions.Contracts.csproj",
         "projectName": "EwidencjaHomeLab.Extensions.Contracts",
@@ -341,7 +341,7 @@
       }
     },
     "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.SDK\\EwidencjaHomeLab.Extensions.SDK.csproj": {
-      "version": "1.0.0",
+      "version": "1.4.0",
       "restore": {
         "projectUniqueName": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.SDK\\EwidencjaHomeLab.Extensions.SDK.csproj",
         "projectName": "EwidencjaHomeLab.Extensions.SDK",

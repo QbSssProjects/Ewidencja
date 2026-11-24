@@ -2,7 +2,7 @@
   "version": 4,
   "targets": {
     "net10.0": {
-      "EwidencjaHomeLab.Extensions.Contracts/1.0.0": {
+      "EwidencjaHomeLab.Extensions.Contracts/1.4.0": {
         "type": "project",
         "framework": ".NETCoreApp,Version=v10.0",
         "compile": {
@@ -15,7 +15,7 @@
     }
   },
   "libraries": {
-    "EwidencjaHomeLab.Extensions.Contracts/1.0.0": {
+    "EwidencjaHomeLab.Extensions.Contracts/1.4.0": {
       "type": "project",
       "path": "../EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj",
       "msbuildProject": "../EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj"
@@ -23,14 +23,14 @@
   },
   "projectFileDependencyGroups": {
     "net10.0": [
-      "EwidencjaHomeLab.Extensions.Contracts >= 1.0.0"
+      "EwidencjaHomeLab.Extensions.Contracts >= 1.4.0"
     ]
   },
   "packageFolders": {
     "C:\\Users\\kubek\\.nuget\\packages\\": {}
   },
   "project": {
-    "version": "1.0.0",
+    "version": "1.4.0",
     "restore": {
       "projectUniqueName": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.SDK\\EwidencjaHomeLab.Extensions.SDK.csproj",
       "projectName": "EwidencjaHomeLab.Extensions.SDK",
