@@ -74,7 +74,7 @@ public sealed partial class ExtensionTabRegistry
         {
             _tabs.RemoveAll(t => t.OwnerId == ownerId && t.Definition.Id == tab.Id);
             if (_tabs.Count(t => t.OwnerId == ownerId) >= MaxTabsPerExtension) return $"Limit of {MaxTabsPerExtension} tabs per extension.";
-            _tabs.Add(new ExtensionTabRegistration(ownerId, ownerName, normalized, src.Groups[1].Value, actions, order, declared.Columns));
+            _tabs.Add(new ExtensionTabRegistration(ownerId, ownerName, normalized, src.Groups[1].Value, actions, order, manifest.Ui?.Tabs?.FirstOrDefault(t => t.Id == tab.Id)?.Columns));
         }
 
         Changed?.Invoke();
