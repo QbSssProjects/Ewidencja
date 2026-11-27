@@ -82,6 +82,9 @@ project.assets*
 _ReSharper*/
 *.[Rr]e[Ss]harper
 *.DotSettings.user
+obj/
+bin/
+
 
 # ------------------------------------------
 # VISUAL STUDIO
@@ -92,6 +95,12 @@ _ReSharper*/
 *.pidb
 *.svclog
 *.scc
+
+
+# Permanently exclude generated AssemblyInfo files
+*AssemblyInfo*
+*assemblyinfo*
+
 
 # ------------------------------------------
 # TEST OUTPUT
