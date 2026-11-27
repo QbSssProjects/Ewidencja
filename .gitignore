@@ -1,3 +1,246 @@
+# Default ignored files
+/shelf/
+/workspace.xml
+# Editor-based HTTP Client requests
+/httpRequests/
+# Rider ignored files
+/modules.xml
+/contentModel.xml
+/projectSettingsUpdater.xml
+/.idea.EwidencjaHomeLab.iml
+# Ignored default folder with query files
+/queries/
+# Datasource local storage ignored files
+/dataSources/
+/dataSources.local.xml
+# ==========================================
+# EwidencjaHomeLab - .gitignore
+# .NET 10 / Rider / Visual Studio / NuGet
+# ==========================================
+
+# ------------------------------------------
+# BUILD OUTPUT
+# ------------------------------------------
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+[Aa]rtifacts/
+out/
+publish/
+[Pp]ublish/
+x64/
+x86/
+[Ww]in32/
+[Ww]in64/
+
+# ------------------------------------------
+# GENERATED ASSEMBLY INFORMATION
+# ------------------------------------------
+**/AssemblyInfo.cs
+**/AssemblyInfo.vb
+**/.NETCoreApp,Version=v*/
+**/*.AssemblyAttributes.cs
+**/*.GlobalUsings.g.cs
+**/*.g.cs
+**/*.g.i.cs
+**/*.designer.cs
+**/*.Designer.cs
+
+# ------------------------------------------
+# NUGET
+# ------------------------------------------
+.nuget/
+.nuget/packages/
+packages/
+**/packages/
+*.nupkg
+*.snupkg
+project.lock.json
+project.assets.json
+NuGet.Config.user
+# Rider generated NuGet metadata
+*.nuget.info
+*.nuget.g.props
+*.nuget.g.targets+
+# Rider generated files
+.idea/
+*.sln.iml
+# Wszystkie pliki zawierające AssemblyInfo w nazwie
+*AssemblyInfo*
+*assemblyinfo*
+cache*
+*nuget*
+project.assets*
+# ------------------------------------------
+# DOTNET GENERATED FILES
+# ------------------------------------------
+*.deps.json
+*.runtimeconfig.json
+*.runtimeconfig.dev.json
+*.pdb
+*.mdb
+*.cache
+*.ilk
+*.obj
+*.pch
+*.ipch
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# ------------------------------------------
+# RIDER / RESHARPER
+# ------------------------------------------
+.idea/
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+obj/
+bin/
+
+
+# ------------------------------------------
+# VISUAL STUDIO
+# ------------------------------------------
+.vs/
+*.vspscc
+*.vssscc
+*.pidb
+*.svclog
+*.scc
+*AssemblyReference*
+
+
+# Permanently exclude generated AssemblyInfo files
+*AssemblyInfo*
+*assemblyinfo*
+
+
+# ------------------------------------------
+# TEST OUTPUT
+# ------------------------------------------
+TestResults/
+[Tt]est[Rr]esult*/
+coverage/
+coverage.*
+*.coverage
+*.coveragexml
+
+# ------------------------------------------
+# LOGS
+# ------------------------------------------
+[Ll]ogs/
+*.log
+*.log.*
+log/
+
+# ------------------------------------------
+# RUNTIME DATA
+# ------------------------------------------
+Data/
+data/
+Storage/
+storage/
+AppData/
+appdata/
+Uploads/
+uploads/
+UserData/
+user-data/
+Runtime/
+runtime/
+Temp/
+temp/
+Cache/
+cache/
+
+# ------------------------------------------
+# DATABASES
+# ------------------------------------------
+*.db
+*.db3
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+*.mdf
+*.ldf
+*.bak
+*.dump
+
+# ------------------------------------------
+# BACKUPS
+# ------------------------------------------
+Backups/
+backups/
+*.backup
+*.old
+*.orig
+
+# ------------------------------------------
+# ENVIRONMENT / SECRETS
+# ------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.template
+secrets.json
+appsettings.Local.json
+appsettings.Development.json
+appsettings.*.Local.json
+*.pfx
+*.p12
+*.key
+*.pem
+
+# ------------------------------------------
+# EXTENSIONS RUNTIME DATA
+# ------------------------------------------
+**/Extensions/**/Data/
+**/Extensions/**/Storage/
+**/Extensions/**/Database/
+**/Extensions/**/Logs/
+**/Extensions/**/Cache/
+**/Extensions/**/Runtime/
+
+# ------------------------------------------
+# WINDOWS
+# ------------------------------------------
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ------------------------------------------
+# LINUX / MACOS
+# ------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# ------------------------------------------
+# ARCHIVES / TEMPORARY FILES
+# ------------------------------------------
+*.tmp
+*.temp
+*.swp
+*.swo
+*.orig
+*.rej
+*.zip
+*.7z
+*.rar
+
+# ------------------------------------------
+# DOCKER LOCAL DATA
+# ------------------------------------------
+docker-data/
+volumes/
+
 # ==========================================
 # EwidencjaHomeLab - .gitignore
 # .NET 10 / Rider / Visual Studio / NuGet
