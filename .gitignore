@@ -95,6 +95,7 @@ bin/
 *.pidb
 *.svclog
 *.scc
+*AssemblyReference*
 
 
 # Permanently exclude generated AssemblyInfo files
