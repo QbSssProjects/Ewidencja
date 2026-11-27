@@ -1,23 +1,25 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using EwidencjaHomeLab.Extensions.Contracts;
-using EwidencjaHomeLab.Extensions.Manager;
 using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.Extensions.UI;
 
 /// <summary>
-/// Widok zakładki rozszerzenia budowany w całości przez hosta: tabela z własnej tabeli rozszerzenia, zaznaczanie wiersza,
-/// stronicowanie oraz przyciski akcji zadeklarowanych w manifeście. Błąd zostaje w tej zakładce.
+/// Widok zakładki rozszerzenia: tabela z własnej tabeli rozszerzenia (kolumny, paski, próbki koloru i plakietki wg manifestu),
+/// zaznaczanie wiersza, dwuklik = akcja z rolą "edit", stronicowanie i przyciski akcji. Błąd zostaje w tej zakładce.
 /// </summary>
 public sealed class ExtensionTabView : UserControl
 {
     private const int PageSize = 100;
     private static readonly IBrush SelectedBrush = new SolidColorBrush(Color.FromArgb(70, 0x2F, 0x80, 0xED));
+    private static readonly Regex IsoTimestamp = new(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", RegexOptions.Compiled);
 
     private readonly ExtensionTabRegistration _tab;
     private readonly Func<string, ExtensionRowsRequest, Task<ExtensionRowsDto?>> _load;
@@ -47,30 +49,31 @@ public sealed class ExtensionTabView : UserControl
         _prev.Click += async (_, _) => { _offset = Math.Max(0, _offset - PageSize); await LoadAsync(); };
         _next.Click += async (_, _) => { _offset += PageSize; await LoadAsync(); };
 
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 8) };
-        bar.Children.Add(refresh);
-        bar.Children.Add(_prev);
-        bar.Children.Add(_next);
+        var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+        void AddToBar(Control c)
+        {
+            c.Margin = new Thickness(0, 0, 8, 4);
+            bar.Children.Add(c);
+        }
 
+        AddToBar(refresh);
+        AddToBar(_prev);
+        AddToBar(_next);
         foreach (var action in tab.Actions)
         {
             var captured = action;
-            var button = new Button { Content = ExtensionLoc.Instance.Resolve(tab.OwnerId, action.Title) };
+            var button = new Button { Content = action.Title };
             button.Click += async (_, _) => await RunAsync(captured);
             _actions.Add((action, button));
-            bar.Children.Add(button);
+            AddToBar(button);
         }
 
-        bar.Children.Add(_info);
+        AddToBar(_info);
 
         var dock = new DockPanel();
         DockPanel.SetDock(bar, Dock.Top);
         dock.Children.Add(bar);
-        dock.Children.Add(new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = _body
-        });
+        dock.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _body });
         Content = dock;
 
         UpdateButtons();
@@ -182,48 +185,142 @@ public sealed class ExtensionTabView : UserControl
         _rowBorders.Clear();
         if (rows.Rows.Count == 0) return new TextBlock { Text = Loc.T("ext_tab_empty"), Margin = new Thickness(4) };
 
+        var shown = _tab.Columns is { Count: > 0 } configured
+            ? configured.Where(c => rows.Columns.Contains(c.Column)).ToList()
+            : rows.Columns.Select(c => new ExtensionTabColumn(c)).ToList();
+
         var grid = new Grid();
-        foreach (var _ in rows.Columns) grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+        foreach (var _ in shown) grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
         for (var i = 0; i <= rows.Rows.Count; i++) grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
 
-        // warstwa tła wiersza (klik = zaznaczenie); teksty są nad nią i nie przechwytują kliknięć
+        // warstwa tła wiersza: klik = zaznaczenie, dwuklik = akcja z rolą "edit"
         for (var r = 0; r < rows.Rows.Count; r++)
         {
             var index = r;
             var back = new Border { Background = Brushes.Transparent };
             Grid.SetRow(back, r + 1);
-            Grid.SetColumnSpan(back, Math.Max(1, rows.Columns.Count));
+            Grid.SetColumnSpan(back, Math.Max(1, shown.Count));
             back.PointerPressed += (_, _) => Select(index);
+            back.DoubleTapped += (_, _) =>
+            {
+                Select(index);
+                if (_actions.FirstOrDefault(a => a.Action.Role == "edit") is { Action: { } edit }) _ = RunAsync(edit);
+            };
             grid.Children.Add(back);
             _rowBorders.Add(back);
         }
 
-        for (var c = 0; c < rows.Columns.Count; c++)
-            Cell(grid, 0, c, rows.Columns[c], FontWeight.SemiBold);
+        for (var c = 0; c < shown.Count; c++)
+        {
+            var header = new TextBlock
+            {
+                Text = shown[c].Header ?? shown[c].Column, FontWeight = FontWeight.SemiBold, Margin = new Thickness(6, 3), IsHitTestVisible = false
+            };
+            Grid.SetRow(header, 0);
+            Grid.SetColumn(header, c);
+            grid.Children.Add(header);
+        }
 
         for (var r = 0; r < rows.Rows.Count; r++)
-        for (var c = 0; c < rows.Columns.Count; c++)
-            Cell(grid, r + 1, c, rows.Rows[r].TryGetValue(rows.Columns[c], out var v) ? Text(v) : "", FontWeight.Normal);
+        for (var c = 0; c < shown.Count; c++)
+        {
+            var cell = BuildCell(shown[c], rows.Rows[r]);
+            cell.IsHitTestVisible = false;
+            Grid.SetRow(cell, r + 1);
+            Grid.SetColumn(cell, c);
+            grid.Children.Add(cell);
+        }
 
         return grid;
     }
 
-    private static void Cell(Grid grid, int row, int col, string text, FontWeight weight)
+    private static Control BuildCell(ExtensionTabColumn col, IReadOnlyDictionary<string, JsonElement> row)
     {
-        var t = new TextBlock
+        row.TryGetValue(col.Column, out var value);
+        var text = Format(value, col.Format);
+
+        switch (col.Render)
         {
-            Text = text.Length > 200 ? text[..200] + "…" : text, FontWeight = weight, Margin = new Thickness(6, 3), MaxWidth = 360,
-            TextTrimming = TextTrimming.CharacterEllipsis, IsHitTestVisible = false
-        };
-        Grid.SetRow(t, row);
-        Grid.SetColumn(t, col);
-        grid.Children.Add(t);
+            case ColumnRenders.Progress:
+            {
+                var percent = value.ValueKind == JsonValueKind.Number ? Math.Clamp(value.GetDouble(), 0, 100) : 0;
+                var label = col.TextColumn is not null && row.TryGetValue(col.TextColumn, out var t) ? Format(t, null) : $"{percent:0}%";
+                var bar = new ProgressBar
+                {
+                    Minimum = 0, Maximum = 100, Value = percent, Width = 110, Height = 12,
+                    Foreground = ResolveBrush(col, row, col.ColorBy, "#43A047"), VerticalAlignment = VerticalAlignment.Center
+                };
+                var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(6, 3) };
+                panel.Children.Add(bar);
+                panel.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+                return panel;
+            }
+            case ColumnRenders.Color:
+            {
+                var label = col.TextColumn is not null && row.TryGetValue(col.TextColumn, out var t) ? Format(t, null) : text;
+                var swatch = new Border
+                {
+                    Width = 16, Height = 16, CornerRadius = new CornerRadius(3), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1),
+                    Background = Color.TryParse(text, out var color) ? new SolidColorBrush(color) : Brushes.Transparent
+                };
+                var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(6, 3) };
+                panel.Children.Add(swatch);
+                panel.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+                return panel;
+            }
+            case ColumnRenders.Badge:
+                return new Border
+                {
+                    Margin = new Thickness(6, 3), Padding = new Thickness(8, 2), CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Left,
+                    Background = ResolveBrush(col, row, col.ColorBy ?? col.Column, "#757575"),
+                    Child = new TextBlock { Text = text, Foreground = Brushes.White, FontSize = 12 }
+                };
+            default:
+                return new TextBlock
+                {
+                    Text = text.Length > 200 ? text[..200] + "…" : text, Margin = new Thickness(6, 3), MaxWidth = 360,
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                };
+        }
     }
 
-    private static string Text(JsonElement v) => v.ValueKind switch
+    private static IBrush ResolveBrush(ExtensionTabColumn col, IReadOnlyDictionary<string, JsonElement> row, string? keyColumn, string fallback)
     {
-        JsonValueKind.Null or JsonValueKind.Undefined => "",
-        JsonValueKind.String => v.GetString() ?? "",
-        _ => v.GetRawText()
-    };
+        var key = keyColumn is not null && row.TryGetValue(keyColumn, out var k) ? Format(k, null) : null;
+        string? hex = null;
+        if (col.Colors is not null)
+        {
+            if (key is not null && col.Colors.TryGetValue(key, out var exact)) hex = exact;
+            else if (col.Colors.TryGetValue("*", out var any)) hex = any;
+        }
+
+        return Color.TryParse(hex ?? fallback, out var color) ? new SolidColorBrush(color) : Brushes.Gray;
+    }
+
+    private static string Format(JsonElement v, string? format)
+    {
+        switch (v.ValueKind)
+        {
+            case JsonValueKind.Null:
+            case JsonValueKind.Undefined:
+                return "";
+            case JsonValueKind.True:
+                return "✓";
+            case JsonValueKind.False:
+                return "—";
+            case JsonValueKind.Number:
+                return format is not null && v.TryGetDecimal(out var d) ? d.ToString(format, CultureInfo.CurrentCulture) : v.GetRawText();
+            case JsonValueKind.String:
+            {
+                var s = v.GetString() ?? "";
+                if (IsoTimestamp.IsMatch(s) && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var dto))
+                    return dto.TimeOfDay == TimeSpan.Zero
+                        ? dto.ToString(format ?? "yyyy-MM-dd", CultureInfo.InvariantCulture) // kolumna typu date
+                        : dto.ToLocalTime().ToString(format ?? "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                return s;
+            }
+            default:
+                return v.GetRawText();
+        }
+    }
 }

@@ -72,9 +72,9 @@ internal sealed class WorkerHost
             {
                 case RpcOperations.LifecycleInitialize:
                     _extension = Load();
-                    //_context = new WorkerContext(_peer, _id);
-                    await _extension.InitializeAsync(new WorkerContext(_peer, _id, Path.GetDirectoryName(_entry) ?? ""), ct);
-                    return new RpcResponse(request.RequestId, true, null, null);
+                    var context = new WorkerContext(_peer, _id, Path.GetDirectoryName(_entry) ?? "");
+                    _context = context;
+                    await _extension.InitializeAsync(context, ct);return new RpcResponse(request.RequestId, true, null, null);
 
                 case RpcOperations.LifecycleShutdown:
                     if (_extension is not null) await _extension.ShutdownAsync(ct);

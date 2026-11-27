@@ -3,16 +3,11 @@ using EwidencjaHomeLab.Extensions.Contracts;
 
 namespace EwidencjaHomeLab.Extensions.UI;
 
-
-
-
-
 /// <summary>Zakładka zarejestrowana przez rozszerzenie (host trzyma definicję, rozszerzenie nie ma dostępu do kontrolek).</summary>
 public sealed record ExtensionTabRegistration(
     string OwnerId, string OwnerName, ExtensionTabDefinition Definition, string Table,
-    IReadOnlyList<ExtensionActionDefinition> Actions, IReadOnlyList<QueryOrder>? OrderBy = null);
-
-
+    IReadOnlyList<ExtensionActionDefinition> Actions, IReadOnlyList<QueryOrder>? OrderBy = null,
+    IReadOnlyList<ExtensionTabColumn>? Columns = null);
 
 /// <summary>
 /// Rejestr zakładek rozszerzeń. Host waliduje definicję (tylko zakładki zadeklarowane w manifeście, tylko widok
@@ -21,13 +16,7 @@ public sealed record ExtensionTabRegistration(
 /// </summary>
 public sealed partial class ExtensionTabRegistry
 {
-    
-    
-    
-    public const int MaxTabsPerExtension = 6;
-    
-    
-    
+    public const int MaxTabsPerExtension = 10;
 
     public static readonly IReadOnlyDictionary<string, string> Icons = new Dictionary<string, string>
     {
@@ -48,6 +37,7 @@ public sealed partial class ExtensionTabRegistry
     [GeneratedRegex("^[a-z0-9][a-z0-9._-]{1,63}$")]
     private static partial Regex IdRegex();
 
+    /// <summary>table:&lt;nazwa&gt; z opcjonalnym sortowaniem: table:&lt;nazwa&gt;;sort=[-]kolumna.</summary>
     [GeneratedRegex("^table:([a-z_][a-z0-9_]{0,62})(?:;sort=(-?)([a-z_][a-z0-9_]{0,62}))?$")]
     private static partial Regex SourceRegex();
 
@@ -62,7 +52,7 @@ public sealed partial class ExtensionTabRegistry
         if (tab.ViewType != "data-table") return "Unsupported view type. Supported: data-table.";
 
         var src = SourceRegex().Match(tab.DataSourceId ?? "");
-        if (!src.Success) return "Invalid data source. Expected table:<name> from the extension's own schema.";
+        if (!src.Success) return "Invalid data source. Expected table:<name>[;sort=[-]column] from the extension's own schema.";
         if (manifest.Database is null) return "Data-table tabs require an extension database schema.";
 
         var title = (tab.Title ?? "").Trim();
@@ -75,14 +65,16 @@ public sealed partial class ExtensionTabRegistry
             Order = Math.Clamp(tab.Order, 0, 1000)
         };
 
+        var actions = manifest.Ui?.Actions?.Where(a => a.TabId == tab.Id).ToList() ?? new List<ExtensionActionDefinition>();
+        var order = src.Groups[3].Success
+            ? new[] { new QueryOrder(src.Groups[3].Value, src.Groups[2].Value == "-") }
+            : null;
+
         lock (_lock)
         {
             _tabs.RemoveAll(t => t.OwnerId == ownerId && t.Definition.Id == tab.Id);
             if (_tabs.Count(t => t.OwnerId == ownerId) >= MaxTabsPerExtension) return $"Limit of {MaxTabsPerExtension} tabs per extension.";
-            var order = src.Groups[3].Success ? new[] { new QueryOrder(src.Groups[3].Value, src.Groups[2].Value == "-") } : null;
-            _tabs.Add(new ExtensionTabRegistration(
-                ownerId, ownerName, normalized, src.Groups[1].Value,
-                manifest.Ui?.Actions?.Where(a => a.TabId == tab.Id).ToList() ?? new List<ExtensionActionDefinition>(), order));
+            _tabs.Add(new ExtensionTabRegistration(ownerId, ownerName, normalized, src.Groups[1].Value, actions, order, declared.Columns));
         }
 
         Changed?.Invoke();

@@ -15,9 +15,22 @@ public static class FormFieldTypes
 }
 
 /// <summary>Scope: "tab" (przycisk w pasku zakładki) albo "row" (wymaga zaznaczonego wiersza; host podaje jego klucz główny).</summary>
-public sealed record ExtensionActionDefinition(
-    string Id, string Title, string TabId, string Scope = "tab", string? Confirm = null, ExtensionFormDefinition? Form = null);
+/// <summary>Render: text (domyślnie), progress (pasek 0–100), color (próbka z #RRGGBB), badge (plakietka wg Colors).</summary>
+public sealed record ExtensionTabColumn(
+    string Column, string? Header = null, string Render = "text", string? Format = null,
+    string? TextColumn = null, string? ColorBy = null, IReadOnlyDictionary<string, string>? Colors = null);
 
+public static class ColumnRenders
+{
+    public const string Text = "text", Progress = "progress", Color = "color", Badge = "badge";
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { Text, Progress, Color, Badge };
+}
+
+/// <param name="Prefill">pole formularza → kolumna wiersza; host wpisuje wartości wiersza jako domyślne (edycja).</param>
+/// <param name="Role">"edit": akcja uruchamiana dwukliknięciem wiersza (scope „row”, jedna na zakładkę).</param>
+public sealed record ExtensionActionDefinition(
+    string Id, string Title, string TabId, string Scope = "tab", string? Confirm = null, ExtensionFormDefinition? Form = null,
+    IReadOnlyDictionary<string, string>? Prefill = null, string? Role = null);
 public sealed record ExtensionFormDefinition(string Title, IReadOnlyList<FormFieldDefinition> Fields, string? SubmitLabel = null);
 
 /// <summary>Teksty (Title, Label, Help, opcje, Confirm) mogą być kluczami „@klucz” z i18n/{kod}.json rozszerzenia.</summary>

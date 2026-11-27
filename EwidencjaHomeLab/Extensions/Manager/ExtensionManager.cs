@@ -63,6 +63,29 @@ public sealed class ExtensionManager
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _actionLocks = new();
     private readonly List<InstalledExtension> _extensions = new();
     private readonly SemaphoreSlim _ops = new(1, 1);
+    
+    /// <summary>Wpisuje wartości zaznaczonego wiersza jako domyślne pola formularza (mapa Prefill: pole → kolumna).</summary>
+    private async Task<ExtensionFormDefinition> ApplyPrefillAsync(
+        string extId, ExtensionActionDefinition action, ExtensionFormDefinition form, IReadOnlyDictionary<string, JsonElement>? rowKey)
+    {
+        if (action.Prefill is not { Count: > 0 } map || rowKey is not { Count: > 0 }) return form;
+
+        var table = Tabs.Snapshot().FirstOrDefault(t => t.OwnerId == extId && t.Definition.Id == action.TabId)?.Table;
+        if (table is null) return form;
+
+        var filters = rowKey.Select(kv => new QueryFilter(kv.Key, QueryOps.Eq, kv.Value)).ToList();
+        var page = await _bridge.QueryAsync(extId, new ExtensionQueryRequest(table, filters, null, 1));
+        if (page is null || page.Rows.Count == 0) return form;
+
+        var row = page.Rows[0];
+        return form with
+        {
+            Fields = form.Fields.Select(f =>
+                map.TryGetValue(f.Id, out var column) && row.TryGetValue(column, out var value) && value.ValueKind != JsonValueKind.Null
+                    ? f with { Default = value }
+                    : f).ToList()
+        };
+    }
 
     internal ExtensionManager(InwentarzRepository repo, RejestrZmian rejestr, ExtensionGrid devicesGrid, HostDatabase db)
     {
@@ -164,9 +187,10 @@ public sealed class ExtensionManager
             var values = new Dictionary<string, JsonElement>();
             if (action.Form is { } rawForm)
             {
+                
                 // formularz z przetłumaczonymi etykietami, podpowiedziami i opcjami
                 var form = ExtensionLoc.Instance.Localize(extId, rawForm);
-
+                form = await ApplyPrefillAsync(extId, action, form, rowKey);
                 if (ShowForm is null) return ActionResult.Fail("unavailable", Loc.T("ext_action_unavailable"));
 
                 var fields = new List<ResolvedField>();

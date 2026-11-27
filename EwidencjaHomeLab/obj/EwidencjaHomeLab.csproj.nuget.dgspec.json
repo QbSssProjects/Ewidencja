@@ -5,7 +5,7 @@
   },
   "projects": {
     "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Database\\EwidencjaHomeLab.Database.csproj": {
-      "version": "1.4.0",
+      "version": "1.0.0",
       "restore": {
         "projectUniqueName": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Database\\EwidencjaHomeLab.Database.csproj",
         "projectName": "EwidencjaHomeLab.Database",
@@ -67,24 +67,6 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
-          "downloadDependencies": [
-            {
-              "name": "Microsoft.AspNetCore.App.Runtime.win-x64",
-              "version": "[10.0.12, 10.0.12]"
-            },
-            {
-              "name": "Microsoft.NETCore.App.Crossgen2.win-x64",
-              "version": "[10.0.12, 10.0.12]"
-            },
-            {
-              "name": "Microsoft.NETCore.App.Runtime.win-x64",
-              "version": "[10.0.12, 10.0.12]"
-            },
-            {
-              "name": "Microsoft.WindowsDesktop.App.Runtime.win-x64",
-              "version": "[10.0.12, 10.0.12]"
-            }
-          ],
           "frameworkReferences": {
             "Microsoft.NETCore.App": {
               "privateAssets": "all"
@@ -366,15 +348,10 @@
             "System.Xml.XPath.XDocument": "(,5.0.32767]"
           }
         }
-      },
-      "runtimes": {
-        "win-x64": {
-          "#import": []
-        }
       }
     },
     "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Contracts\\EwidencjaHomeLab.Extensions.Contracts.csproj": {
-      "version": "1.4.0",
+      "version": "1.0.0",
       "restore": {
         "projectUniqueName": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Contracts\\EwidencjaHomeLab.Extensions.Contracts.csproj",
         "projectName": "EwidencjaHomeLab.Extensions.Contracts",
@@ -426,24 +403,6 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
-          "downloadDependencies": [
-            {
-              "name": "Microsoft.AspNetCore.App.Runtime.win-x64",
-              "version": "[10.0.12, 10.0.12]"
-            },
-            {
-              "name": "Microsoft.NETCore.App.Crossgen2.win-x64",
-              "version": "[10.0.12, 10.0.12]"
-            },
-            {
-              "name": "Microsoft.NETCore.App.Runtime.win-x64",
-              "version": "[10.0.12, 10.0.12]"
-            },
-            {
-              "name": "Microsoft.WindowsDesktop.App.Runtime.win-x64",
-              "version": "[10.0.12, 10.0.12]"
-            }
-          ],
           "frameworkReferences": {
             "Microsoft.NETCore.App": {
               "privateAssets": "all"
@@ -725,15 +684,10 @@
             "System.Xml.XPath.XDocument": "(,5.0.32767]"
           }
         }
-      },
-      "runtimes": {
-        "win-x64": {
-          "#import": []
-        }
       }
     },
     "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab\\EwidencjaHomeLab.csproj": {
-      "version": "1.4.0",
+      "version": "1.0.0",
       "restore": {
         "projectUniqueName": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab\\EwidencjaHomeLab.csproj",
         "projectName": "EwidencjaHomeLab",
@@ -799,8 +753,6 @@
               "version": "[12.1.4, )"
             },
             "AvaloniaUI.DiagnosticsSupport": {
-              "include": "None",
-              "suppressParent": "All",
               "target": "Package",
               "version": "[2.2.3, )"
             },
@@ -836,24 +788,6 @@
           ],
           "assetTargetFallback": true,
           "warn": true,
-          "downloadDependencies": [
-            {
-              "name": "Microsoft.AspNetCore.App.Runtime.win-x64",
-              "version": "[10.0.12, 10.0.12]"
-            },
-            {
-              "name": "Microsoft.NETCore.App.Crossgen2.win-x64",
-              "version": "[10.0.12, 10.0.12]"
-            },
-            {
-              "name": "Microsoft.NETCore.App.Runtime.win-x64",
-              "version": "[10.0.12, 10.0.12]"
-            },
-            {
-              "name": "Microsoft.WindowsDesktop.App.Runtime.win-x64",
-              "version": "[10.0.12, 10.0.12]"
-            }
-          ],
           "frameworkReferences": {
             "Microsoft.NETCore.App": {
               "privateAssets": "all"
@@ -1134,11 +1068,6 @@
             "System.Xml.XPath": "(,4.3.32767]",
             "System.Xml.XPath.XDocument": "(,5.0.32767]"
           }
-        }
-      },
-      "runtimes": {
-        "win-x64": {
-          "#import": []
         }
       }
     }

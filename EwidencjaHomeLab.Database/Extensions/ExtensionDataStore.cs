@@ -17,7 +17,7 @@ public sealed class ExtensionDataStore
     public const int MaxRows = 500;
     public const int MaxTextLength = 64 * 1024;
     public const int MaxBatchOperations = 200;
-    public const int MaxBatchDeletes = 20;
+    public const int MaxBatchDeletes = 200;
     public const int MaxInValues = 100;
 
     private const string VersionColumn = "version";

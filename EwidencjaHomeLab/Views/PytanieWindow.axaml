@@ -1,16 +1,19 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="EwidencjaHomeLab.Views.PytanieWindow"
-        Width="440" SizeToContent="Height" CanResize="False"
-        WindowStartupLocation="CenterOwner">
+        Width="460" SizeToContent="Height" MaxHeight="700" CanResize="False" WindowStartupLocation="CenterOwner">
+    <Grid Margin="20" RowDefinitions="*,Auto" RowSpacing="16">
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <TextBlock x:Name="Tresc" TextWrapping="Wrap" Margin="0,0,12,0" />
+        </ScrollViewer>
 
-    <StackPanel Margin="20" Spacing="16">
-        <TextBlock x:Name="Tresc" TextWrapping="Wrap" />
-
-        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+        <StackPanel Grid.Row="1"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    HorizontalAlignment="Right"
+                    Margin="0,16,0,0">
             <Button Content="Tak" IsDefault="True" Click="Tak" />
             <Button Content="Nie" Click="Nie" />
             <Button Content="Anuluj" IsCancel="True" Click="Anuluj" />
         </StackPanel>
-    </StackPanel>
+    </Grid>
 </Window>

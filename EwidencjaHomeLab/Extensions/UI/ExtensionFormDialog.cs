@@ -162,8 +162,8 @@ public sealed class ExtensionFormDialog : Window
     {
         var picker = new CalendarDatePicker
         {
-            SelectedDate = DateTime.TryParse(DefaultString(f), CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
-                ? d.Date
+            SelectedDate = DateTimeOffset.TryParse(DefaultString(f), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
+                ? parsed.UtcDateTime.Date
                 : (DateTime?)null
         };
 

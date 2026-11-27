@@ -2,7 +2,7 @@
   "version": 4,
   "targets": {
     "net10.0": {
-      "EwidencjaHomeLab.Extensions.Contracts/1.4.0": {
+      "EwidencjaHomeLab.Extensions.Contracts/1.0.0": {
         "type": "project",
         "framework": ".NETCoreApp,Version=v10.0",
         "compile": {
@@ -12,36 +12,11 @@
           "bin/placeholder/EwidencjaHomeLab.Extensions.Contracts.dll": {}
         }
       },
-      "EwidencjaHomeLab.Extensions.SDK/1.4.0": {
+      "EwidencjaHomeLab.Extensions.SDK/1.0.0": {
         "type": "project",
         "framework": ".NETCoreApp,Version=v10.0",
         "dependencies": {
-          "EwidencjaHomeLab.Extensions.Contracts": "1.4.0"
-        },
-        "compile": {
-          "bin/placeholder/EwidencjaHomeLab.Extensions.SDK.dll": {}
-        },
-        "runtime": {
-          "bin/placeholder/EwidencjaHomeLab.Extensions.SDK.dll": {}
-        }
-      }
-    },
-    "net10.0/win-x64": {
-      "EwidencjaHomeLab.Extensions.Contracts/1.4.0": {
-        "type": "project",
-        "framework": ".NETCoreApp,Version=v10.0",
-        "compile": {
-          "bin/placeholder/EwidencjaHomeLab.Extensions.Contracts.dll": {}
-        },
-        "runtime": {
-          "bin/placeholder/EwidencjaHomeLab.Extensions.Contracts.dll": {}
-        }
-      },
-      "EwidencjaHomeLab.Extensions.SDK/1.4.0": {
-        "type": "project",
-        "framework": ".NETCoreApp,Version=v10.0",
-        "dependencies": {
-          "EwidencjaHomeLab.Extensions.Contracts": "1.4.0"
+          "EwidencjaHomeLab.Extensions.Contracts": "1.0.0"
         },
         "compile": {
           "bin/placeholder/EwidencjaHomeLab.Extensions.SDK.dll": {}
@@ -53,12 +28,12 @@
     }
   },
   "libraries": {
-    "EwidencjaHomeLab.Extensions.Contracts/1.4.0": {
+    "EwidencjaHomeLab.Extensions.Contracts/1.0.0": {
       "type": "project",
       "path": "../EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj",
       "msbuildProject": "../EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj"
     },
-    "EwidencjaHomeLab.Extensions.SDK/1.4.0": {
+    "EwidencjaHomeLab.Extensions.SDK/1.0.0": {
       "type": "project",
       "path": "../EwidencjaHomeLab.Extensions.SDK/EwidencjaHomeLab.Extensions.SDK.csproj",
       "msbuildProject": "../EwidencjaHomeLab.Extensions.SDK/EwidencjaHomeLab.Extensions.SDK.csproj"
@@ -66,14 +41,14 @@
   },
   "projectFileDependencyGroups": {
     "net10.0": [
-      "EwidencjaHomeLab.Extensions.SDK >= 1.4.0"
+      "EwidencjaHomeLab.Extensions.SDK >= 1.0.0"
     ]
   },
   "packageFolders": {
     "C:\\Users\\kubek\\.nuget\\packages\\": {}
   },
   "project": {
-    "version": "1.4.0",
+    "version": "1.0.0",
     "restore": {
       "projectUniqueName": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Extensions.Worker\\EwidencjaHomeLab.Extensions.Worker.csproj",
       "projectName": "EwidencjaHomeLab.Extensions.Worker",
@@ -129,24 +104,6 @@
         ],
         "assetTargetFallback": true,
         "warn": true,
-        "downloadDependencies": [
-          {
-            "name": "Microsoft.AspNetCore.App.Runtime.win-x64",
-            "version": "[10.0.12, 10.0.12]"
-          },
-          {
-            "name": "Microsoft.NETCore.App.Crossgen2.win-x64",
-            "version": "[10.0.12, 10.0.12]"
-          },
-          {
-            "name": "Microsoft.NETCore.App.Runtime.win-x64",
-            "version": "[10.0.12, 10.0.12]"
-          },
-          {
-            "name": "Microsoft.WindowsDesktop.App.Runtime.win-x64",
-            "version": "[10.0.12, 10.0.12]"
-          }
-        ],
         "frameworkReferences": {
           "Microsoft.NETCore.App": {
             "privateAssets": "all"
@@ -427,11 +384,6 @@
           "System.Xml.XPath": "(,4.3.32767]",
           "System.Xml.XPath.XDocument": "(,5.0.32767]"
         }
-      }
-    },
-    "runtimes": {
-      "win-x64": {
-        "#import": []
       }
     }
   }

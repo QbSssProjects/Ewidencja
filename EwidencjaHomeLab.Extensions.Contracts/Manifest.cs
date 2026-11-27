@@ -34,7 +34,7 @@ public static class ManifestValidator
     private static readonly Regex LangRegex = new("^[a-z]{2,3}(-[A-Za-z]{2,4})?$", RegexOptions.Compiled);
     private static readonly Regex IdKeyRegex = new("^[a-z][a-z0-9_]{0,30}$", RegexOptions.Compiled);
     private static readonly Regex IdPrefixRegex = new("^[A-Z0-9]{2,8}$", RegexOptions.Compiled);
-
+    private static readonly Regex HexRegex = new("^#[0-9A-Fa-f]{6}$", RegexOptions.Compiled);
 
     private static readonly Regex IdRegex = new("^[a-z0-9][a-z0-9._-]{2,63}$", RegexOptions.Compiled);
     private static readonly Regex SchemaRegex = new("^ext_[a-z0-9_]{1,59}$", RegexOptions.Compiled);
@@ -56,6 +56,10 @@ public static class ManifestValidator
         ISet<string> seen)
     {
         var id = a.Id ?? "";
+        if (a.Role is not null && (a.Role != "edit" || a.Scope != "row")) yield return $"action {id}: role must be 'edit' and the scope 'row'";
+        if (a.Prefill is { Count: > 0 } && (a.Form is null || a.Prefill.Keys.Any(k => a.Form.Fields.All(f => f.Id != k))))
+            yield return $"action {id}: prefill refers to a missing form field";
+    
         if (!ActionIdRegex.IsMatch(id) || !seen.Add(id)) yield return $"invalid or duplicate action id: {id}";
         if (string.IsNullOrWhiteSpace(a.Title) || a.Title.Length > 40) yield return $"invalid action title: {id}";
         if (a.Scope is not ("tab" or "row")) yield return $"invalid action scope: {id}";
@@ -198,6 +202,20 @@ public static class ManifestValidator
                 errors.Add("ids: invalid or duplicate key");
             if (idsM.Any(i => !IdPrefixRegex.IsMatch(i.Prefix ?? "")) || idsM.Select(i => i.Prefix).Distinct(StringComparer.Ordinal).Count() != idsM.Count)
                 errors.Add("ids: prefixes must be 2-8 characters A-Z/0-9 and unique");
+        }
+        
+        foreach (var g in actions.Where(a => a.Role == "edit").GroupBy(a => a.TabId))
+            if (g.Count() > 1) errors.Add($"tab {g.Key}: more than one edit action");
+
+        foreach (var tab in m.Ui?.Tabs ?? Array.Empty<ExtensionTabDefinition>())
+        {
+            if (tab.Columns is not { } columns) continue;
+            if (columns.Count > 30) errors.Add($"tab {tab.Id}: more than 30 columns");
+            foreach (var col in columns)
+            {
+                if (!DbNameRegex.IsMatch(col.Column ?? "") || !ColumnRenders.All.Contains(col.Render ?? "")) errors.Add($"tab {tab.Id}: invalid column {col.Column}");
+                if (col.Colors?.Values.Any(v => !HexRegex.IsMatch(v ?? "")) == true) errors.Add($"tab {tab.Id}: invalid colour in column {col.Column}");
+            }
         }
         
         return errors;

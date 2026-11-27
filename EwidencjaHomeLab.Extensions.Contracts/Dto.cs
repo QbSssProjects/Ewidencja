@@ -58,8 +58,9 @@ public sealed record LogRequest(string Level, string Message);
 /// kontrolek ani delegatów. ViewType "data-table" + DataSourceId "table:&lt;nazwa&gt;" = tabela z własnego schematu rozszerzenia.
 /// Icon: nazwa z katalogu ikon hosta (np. "puzzle", "barcode", "printer", "table").
 /// </summary>
-public sealed record ExtensionTabDefinition(string Id, string Title, string Icon, int Order, string ViewType, string DataSourceId);
-
+public sealed record ExtensionTabDefinition(
+    string Id, string Title, string Icon, int Order, string ViewType, string DataSourceId,
+    IReadOnlyList<ExtensionTabColumn>? Columns = null);
 public sealed record RegisterTabRequest(ExtensionTabDefinition Tab);
 public sealed record UnregisterTabRequest(string TabId);
 

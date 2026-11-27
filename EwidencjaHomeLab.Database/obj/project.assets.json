@@ -53,70 +53,7 @@
           }
         }
       },
-      "EwidencjaHomeLab.Extensions.Contracts/1.4.0": {
-        "type": "project",
-        "framework": ".NETCoreApp,Version=v10.0",
-        "compile": {
-          "bin/placeholder/EwidencjaHomeLab.Extensions.Contracts.dll": {}
-        },
-        "runtime": {
-          "bin/placeholder/EwidencjaHomeLab.Extensions.Contracts.dll": {}
-        }
-      }
-    },
-    "net10.0/win-x64": {
-      "Microsoft.Extensions.DependencyInjection.Abstractions/8.0.2": {
-        "type": "package",
-        "compile": {
-          "lib/net8.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll": {
-            "related": ".xml"
-          }
-        },
-        "runtime": {
-          "lib/net8.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll": {
-            "related": ".xml"
-          }
-        },
-        "build": {
-          "buildTransitive/net6.0/_._": {}
-        }
-      },
-      "Microsoft.Extensions.Logging.Abstractions/8.0.2": {
-        "type": "package",
-        "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "8.0.2"
-        },
-        "compile": {
-          "lib/net8.0/Microsoft.Extensions.Logging.Abstractions.dll": {
-            "related": ".xml"
-          }
-        },
-        "runtime": {
-          "lib/net8.0/Microsoft.Extensions.Logging.Abstractions.dll": {
-            "related": ".xml"
-          }
-        },
-        "build": {
-          "buildTransitive/net6.0/Microsoft.Extensions.Logging.Abstractions.targets": {}
-        }
-      },
-      "NpgsqlYugabyteDB/9.0.2.2": {
-        "type": "package",
-        "dependencies": {
-          "Microsoft.Extensions.Logging.Abstractions": "8.0.2"
-        },
-        "compile": {
-          "lib/net8.0/YBNpgsql.dll": {
-            "related": ".xml"
-          }
-        },
-        "runtime": {
-          "lib/net8.0/YBNpgsql.dll": {
-            "related": ".xml"
-          }
-        }
-      },
-      "EwidencjaHomeLab.Extensions.Contracts/1.4.0": {
+      "EwidencjaHomeLab.Extensions.Contracts/1.0.0": {
         "type": "project",
         "framework": ".NETCoreApp,Version=v10.0",
         "compile": {
@@ -251,7 +188,7 @@
         "postgresql.png"
       ]
     },
-    "EwidencjaHomeLab.Extensions.Contracts/1.4.0": {
+    "EwidencjaHomeLab.Extensions.Contracts/1.0.0": {
       "type": "project",
       "path": "../EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj",
       "msbuildProject": "../EwidencjaHomeLab.Extensions.Contracts/EwidencjaHomeLab.Extensions.Contracts.csproj"
@@ -259,7 +196,7 @@
   },
   "projectFileDependencyGroups": {
     "net10.0": [
-      "EwidencjaHomeLab.Extensions.Contracts >= 1.4.0",
+      "EwidencjaHomeLab.Extensions.Contracts >= 1.0.0",
       "NpgsqlYugabyteDB >= 9.0.2.2"
     ]
   },
@@ -267,7 +204,7 @@
     "C:\\Users\\kubek\\.nuget\\packages\\": {}
   },
   "project": {
-    "version": "1.4.0",
+    "version": "1.0.0",
     "restore": {
       "projectUniqueName": "F:\\projekty\\EwidencjaHL\\EwidencjaHomeLab\\EwidencjaHomeLab.Database\\EwidencjaHomeLab.Database.csproj",
       "projectName": "EwidencjaHomeLab.Database",
@@ -329,24 +266,6 @@
         ],
         "assetTargetFallback": true,
         "warn": true,
-        "downloadDependencies": [
-          {
-            "name": "Microsoft.AspNetCore.App.Runtime.win-x64",
-            "version": "[10.0.12, 10.0.12]"
-          },
-          {
-            "name": "Microsoft.NETCore.App.Crossgen2.win-x64",
-            "version": "[10.0.12, 10.0.12]"
-          },
-          {
-            "name": "Microsoft.NETCore.App.Runtime.win-x64",
-            "version": "[10.0.12, 10.0.12]"
-          },
-          {
-            "name": "Microsoft.WindowsDesktop.App.Runtime.win-x64",
-            "version": "[10.0.12, 10.0.12]"
-          }
-        ],
         "frameworkReferences": {
           "Microsoft.NETCore.App": {
             "privateAssets": "all"
@@ -627,11 +546,6 @@
           "System.Xml.XPath": "(,4.3.32767]",
           "System.Xml.XPath.XDocument": "(,5.0.32767]"
         }
-      }
-    },
-    "runtimes": {
-      "win-x64": {
-        "#import": []
       }
     }
   }

@@ -12,6 +12,7 @@ public partial class PytanieWindow : Window
     {
         Title = tytul;
         Tresc.Text = tresc;
+        Opened += (_, _) => LimitHeight();
     }
 
     private void Tak(object? sender, RoutedEventArgs e) => Close(true);
@@ -19,4 +20,10 @@ public partial class PytanieWindow : Window
     private void Nie(object? sender, RoutedEventArgs e) => Close(false);
 
     private void Anuluj(object? sender, RoutedEventArgs e) => Close(null);
+    private void LimitHeight()
+    {
+        var screen = Screens.ScreenFromVisual(this) ?? Screens.Primary;
+        if (screen is null) return;
+        MaxHeight = Math.Max(240, screen.WorkingArea.Height / screen.Scaling * 0.9);
+    }
 }
