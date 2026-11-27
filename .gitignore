@@ -44,7 +44,19 @@ packages/
 project.lock.json
 project.assets.json
 NuGet.Config.user
-
+# Rider generated NuGet metadata
+*.nuget.info
+*.nuget.g.props
+*.nuget.g.targets+
+# Rider generated files
+.idea/
+*.sln.iml
+# Wszystkie pliki zawierające AssemblyInfo w nazwie
+*AssemblyInfo*
+*assemblyinfo*
+cache*
+*nuget*
+project.assets*
 # ------------------------------------------
 # DOTNET GENERATED FILES
 # ------------------------------------------
