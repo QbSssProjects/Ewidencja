@@ -185,6 +185,24 @@ internal sealed class ExtensionDatabaseBridge
         return await _store.BatchAsync(c, extId, req, idPrefixes, ct);
     }
     
+    
+    
+    public async Task<IReadOnlyList<ExtensionSearchHit>?> SearchAsync(
+        string extId, ExtensionSearchSource source, string text, int limit, CancellationToken ct = default)
+    {
+        await using var c = await OpenRuntimeAsync(ct);
+        return await _store.SearchAsync(c, extId, source, text, limit, ct);
+    }
+
+    public async Task<IReadOnlyList<ExtensionSearchHit>?> FindAsync(
+        string extId, ExtensionSearchSource source, IReadOnlyList<ExtensionSearchCriterion> criteria, bool all, int limit,
+        CancellationToken ct = default)
+    {
+        await using var c = await OpenRuntimeAsync(ct);
+        return await _store.FindAsync(c, extId, source, criteria, all, limit, ct);
+    }
+    
+    
 
     public async Task<ExtensionRowsDto?> ListAsync(string extId, ExtensionRowsRequest req, CancellationToken ct = default)
     {

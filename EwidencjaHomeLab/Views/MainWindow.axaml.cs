@@ -124,6 +124,7 @@ public partial class MainWindow : Window
             _podpiety.Rozszerzenia.Changed -= _odbudujMenuRozszerzen;
             _podpiety.Rozszerzenia.Tabs.Changed -= _odbudujZakladkiRozszerzen;
             _podpiety.PokazWalidacje = null;
+            _podpiety.OtworzWynikRozszerzenia = null;
             _podpiety.Rozszerzenia.ShowForm = null;
             _podpiety.Rozszerzenia.OpenSaveStream = null;
         }
@@ -139,6 +140,7 @@ public partial class MainWindow : Window
             _podpiety.Rozszerzenia.ShowForm = PokazFormularzAsync;
             _podpiety.Rozszerzenia.OpenSaveStream = OtworzZapisAsync;
             _podpiety.PokazWalidacje = PokazWalidacjeAsync;
+            _podpiety.OtworzWynikRozszerzenia = PokazWynikRozszerzenia;
             BudujMenuRozszerzen();
             BudujZakladkiRozszerzen();
         }
@@ -248,6 +250,26 @@ public partial class MainWindow : Window
         }
     }
 
+    
+    /// <summary>
+    /// Wynik wyszukiwania z rozszerzenia: przełącza na zakładkę z jego tabelą i pokazuje znaleziony rekord.
+    /// Filtr ustawiamy PRZED przełączeniem, żeby pierwsze wczytanie zakładki od razu miało właściwy zakres.
+    /// </summary>
+    private bool PokazWynikRozszerzenia(WynikWyszukiwania wynik)
+    {
+        if (wynik.Zrodlo is not { } zrodlo) return false;
+
+        var zakladka = Zakladki.Items.OfType<TabItem>().FirstOrDefault(t =>
+            t.Tag is ExtensionTabRegistration reg && t.Content is ExtensionTabView &&
+            reg.OwnerId == zrodlo.RozszerzenieId && reg.Table == zrodlo.Tabela);
+        if (zakladka is null) return false;
+
+        ((ExtensionTabView)zakladka.Content!).ShowRecord(zrodlo.KolumnaId, wynik.Id);
+        Zakladki.SelectedItem = zakladka;
+        return true;
+    }
+    
+    
     private async Task PokazMenedzerRozszerzenAsync()
     {
         if (DataContext is not MainWindowViewModel main) return;

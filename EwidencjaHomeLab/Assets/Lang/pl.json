@@ -494,5 +494,7 @@
   "ext_action_unavailable": "Rozszerzenie nie jest uruchomione.",
   "ext_action_denied": "Brak uprawnienia do uruchamiania akcji.",
   "ext_action_failed": "Akcja nie powiodła się: {0}",
-  "ext_action_save_failed": "Nie udało się zapisać pliku: {0}"
+  "ext_action_save_failed": "Nie udało się zapisać pliku: {0}",
+  "ext_tab_show_all": "Pokaż wszystkie",
+  "st_ext_result_no_tab": "Rozszerzenie nie ma zakładki z tymi danymi ({0})."
 }

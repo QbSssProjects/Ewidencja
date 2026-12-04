@@ -12,6 +12,8 @@ using EwidencjaHomeLab.Extensions.Runtime;
 using EwidencjaHomeLab.Extensions.Security;
 using EwidencjaHomeLab.Extensions.UI;
 using EwidencjaHomeLab.Localization;
+using EwidencjaHomeLab.Models;
+
 
 namespace EwidencjaHomeLab.Extensions.Manager;
 
@@ -157,6 +159,126 @@ public sealed class ExtensionManager
         _perms.IsGranted(extId, Permissions.ExtensionDataRead) || _perms.IsGranted(extId, Permissions.UiTabsRegister)
             ? _bridge.ListAsync(extId, req with { Limit = Math.Clamp(req.Limit, 1, ExtensionDataStore.MaxRows) })
             : Task.FromResult<ExtensionRowsDto?>(null);
+    
+    
+    
+        /// <summary>Dane do zakładki z filtrem (np. pojedynczy rekord znaleziony wyszukiwarką); uprawnienie jak wyżej.</summary>
+    public Task<ExtensionRowsDto?> LoadTabRowsAsync(string extId, ExtensionQueryRequest req) =>
+        CanReadData(extId)
+            ? _bridge.QueryAsync(extId, req with { Limit = Math.Clamp(req.Limit, 1, ExtensionDataStore.MaxRows) })
+            : Task.FromResult<ExtensionRowsDto?>(null);
+
+    private bool CanReadData(string extId) =>
+        _perms.IsGranted(extId, Permissions.ExtensionDataRead) || _perms.IsGranted(extId, Permissions.UiTabsRegister);
+
+    // ---------- wyszukiwarka ----------
+
+    private const int SearchLimitPerSource = 50;
+
+    /// <summary>
+    /// Źródła wyszukiwania: rozszerzenia uruchomione, z przyznanym odczytem danych i sekcją „search” w manifeście.
+    /// Wyłączenie rozszerzenia albo odebranie uprawnienia od razu wyłącza je z wyszukiwarki.
+    /// </summary>
+    private List<(InstalledExtension Ext, ExtensionSearchSource Source)> SearchSources()
+    {
+        var list = new List<(InstalledExtension, ExtensionSearchSource)>();
+        if (!_bridge.HasActive) return list;
+
+        foreach (var e in _extensions.ToList())
+        {
+            if (e.Hidden || e.State != ExtensionState.Running || e.Manifest?.Search?.Sources is not { } sources) continue;
+            if (!CanReadData(e.Id)) continue;
+            foreach (var s in sources) list.Add((e, s));
+        }
+
+        return list;
+    }
+
+    /// <summary>Szybkie wyszukiwanie we wszystkich źródłach rozszerzeń. Awaria jednego źródła nie psuje wyników pozostałych.</summary>
+    public async Task<List<WynikWyszukiwania>> SzukajSzybkoAsync(string tekst, CancellationToken ct)
+    {
+        tekst = tekst.Trim();
+        var zrodla = SearchSources();
+        if (zrodla.Count == 0 || tekst.Length == 0) return new List<WynikWyszukiwania>();
+
+        var zadania = zrodla.Select(z => SzukajZrodlaAsync(z.Ext, z.Source,
+            () => _bridge.SearchAsync(z.Ext.Id, z.Source, tekst, SearchLimitPerSource, ct), ct));
+        return (await Task.WhenAll(zadania)).SelectMany(x => x).ToList();
+    }
+
+    /// <summary>
+    /// Wyszukiwanie zaawansowane w rozszerzeniach. Obsługuje kryteria „ID” i „Nazwa”; inne pola i parametry nie istnieją
+    /// w danych rozszerzeń, więc – tak jak w rdzeniu – kryterium bez pola daje FALSE (przy AND wynik pusty, przy OR pomijane).
+    /// </summary>
+    public async Task<List<WynikWyszukiwania>> SzukajAsync(DefinicjaWyszukiwania def, CancellationToken ct)
+    {
+        if (def.Zakres is not (ZakresWyszukiwania.Wszystko or ZakresWyszukiwania.Rozszerzenia)) return new List<WynikWyszukiwania>();
+
+        var kryteria = new List<ExtensionSearchCriterion>();
+        var pominieto = false;
+        foreach (var k in def.Kryteria)
+        {
+            ExtensionSearchField? pole = k.Pole switch
+            {
+                PoleWyszukiwania.Id => ExtensionSearchField.Id,
+                PoleWyszukiwania.Nazwa => ExtensionSearchField.Title,
+                _ => null
+            };
+
+            if (pole is null) pominieto = true;
+            else kryteria.Add(new ExtensionSearchCriterion(pole.Value, k.Operator == OperatorWyszukiwania.Rowna, k.Wartosc));
+        }
+
+        if (def.Kryteria.Count > 0 && (def.Wszystkie ? pominieto : kryteria.Count == 0)) return new List<WynikWyszukiwania>();
+
+        var zrodla = SearchSources();
+        if (zrodla.Count == 0) return new List<WynikWyszukiwania>();
+
+        var zadania = zrodla.Select(z => SzukajZrodlaAsync(z.Ext, z.Source,
+            () => _bridge.FindAsync(z.Ext.Id, z.Source, kryteria, def.Wszystkie, 500, ct), ct));
+        return (await Task.WhenAll(zadania)).SelectMany(x => x).ToList();
+    }
+
+    private async Task<List<WynikWyszukiwania>> SzukajZrodlaAsync(
+        InstalledExtension ext, ExtensionSearchSource source, Func<Task<IReadOnlyList<ExtensionSearchHit>?>> zapytanie, CancellationToken ct)
+    {
+        try
+        {
+            var trafienia = await zapytanie();
+            return trafienia?.Select(h => NaWynik(ext, source, h)).ToList() ?? new List<WynikWyszukiwania>();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // brak tabeli (migracja jeszcze nie wykonana), rozłączona baza, błędny manifest: dodatek nie może zepsuć wyszukiwania w rdzeniu
+            return new List<WynikWyszukiwania>();
+        }
+    }
+
+    private static WynikWyszukiwania NaWynik(InstalledExtension ext, ExtensionSearchSource source, ExtensionSearchHit hit)
+    {
+        var etykieta = string.IsNullOrWhiteSpace(source.Label) ? ext.Name : ExtensionLoc.Instance.Resolve(ext.Id, source.Label);
+
+        string? opis = null;
+        if (hit.MatchColumn == source.IdColumn) opis = Loc.T("match_id");
+        else if (hit.MatchColumn == source.TitleColumn) opis = Loc.T("match_name");
+        else if (hit.MatchColumn is not null)
+        {
+            var kolumna = source.Columns?.FirstOrDefault(c => c.Column == hit.MatchColumn);
+            var nazwa = string.IsNullOrWhiteSpace(kolumna?.Label) ? hit.MatchColumn : ExtensionLoc.Instance.Resolve(ext.Id, kolumna.Label);
+            var wartosc = hit.MatchValue is { Length: > 80 } dluga ? dluga[..80] + "…" : hit.MatchValue;
+            opis = $"{nazwa}: {wartosc}";
+        }
+
+        return new WynikWyszukiwania(
+            hit.Id, "✦", hit.Title, opis is null ? etykieta : $"{etykieta} · {opis}", hit.Rank,
+            new ZrodloRozszerzenia(ext.Id, source.Table, source.IdColumn, etykieta));
+    }
+    
+    
 
     // ---------- akcje rozszerzeń ----------
 

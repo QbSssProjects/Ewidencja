@@ -103,6 +103,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         
         // Extension Framework: rozszerzenia działają w osobnych procesach, a ten obiekt jest jedynym mostem do aplikacji.
         Rozszerzenia = new ExtensionManager(repo, Rejestr, Urzadzenia.Siatka, db);
+        
+        // Wyszukiwarki (szybka i zaawansowana) szukają też w danych rozszerzeń, które zadeklarowały sekcję "search".
+        Szybkie.Rozszerzenia = Rozszerzenia.SzukajSzybkoAsync;
+        Wyszukiwanie.Rozszerzenia = Rozszerzenia.SzukajAsync;
+        
 
 // Zapis z rozszerzenia -> te same odświeżenia, co po zapisie z formularza (zawsze w wątku UI).
         Rozszerzenia.AfterWrite = (zbior, _) => Dispatcher.UIThread.Post(() =>
@@ -125,10 +130,24 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>Edytor raportu o podanym id (szkic) dla okna raportu.</summary>
     public RaportEdycjaViewModel NowyEdytorRaportu(long raportId) => new(_repo, raportId);
+    
+    /// <summary>
+    /// Wynik z rozszerzenia otwiera widok (zakładki rozszerzeń buduje okno główne, nie ViewModel).
+    /// Zwraca true, gdy znalazła się zakładka z tabelą wyniku.
+    /// </summary>
+    public Func<WynikWyszukiwania, bool>? OtworzWynikRozszerzenia { get; set; }
 
+    /// <summary>Przełącza zakładkę i zaznacza znalezioną pozycję.</summary>
     /// <summary>Przełącza zakładkę i zaznacza znalezioną pozycję.</summary>
     public Task PokazAsync(WynikWyszukiwania wynik) => RunAsync(async () =>
     {
+        if (wynik.Zrodlo is not null)
+        {
+            if (OtworzWynikRozszerzenia?.Invoke(wynik) != true)
+                Status = Loc.T("st_ext_result_no_tab", wynik.Zrodlo.Etykieta);
+            return;
+        }
+
         if (wynik.Typ == "U")
         {
             AktywnaZakladka = 0;

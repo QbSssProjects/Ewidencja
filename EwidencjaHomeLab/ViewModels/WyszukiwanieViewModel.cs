@@ -17,6 +17,10 @@ public partial class WyszukiwanieViewModel : ViewModelBase
     public ObservableCollection<KryteriumViewModel> Kryteria { get; } = new();
     public ObservableCollection<WynikWyszukiwania> Wyniki { get; } = new();
     public ObservableCollection<ZapisaneWyszukiwanie> Zapisane { get; } = new();
+    
+    /// <summary>Dodatkowe źródło wyników: dane rozszerzeń (ustawia widok główny po utworzeniu menedżera rozszerzeń).</summary>
+    public Func<DefinicjaWyszukiwania, CancellationToken, Task<List<WynikWyszukiwania>>>? Rozszerzenia { get; set; }
+    
 
     /// <summary>Okno ma się zamknąć; argument to wybrany wynik albo null.</summary>
     public event Action<WynikWyszukiwania?>? ZamknijOkno;
@@ -45,6 +49,22 @@ public partial class WyszukiwanieViewModel : ViewModelBase
     private KryteriumViewModel Nowe(Kryterium? k = null) => new(_definicje, _opcje, UsunKryterium, k);
 
     private void UsunKryterium(KryteriumViewModel k) => Kryteria.Remove(k);
+    
+    /// <summary>Awaria rozszerzeń nie może zasłonić wyników z rdzenia, więc błąd zamienia się tu w pustą listę.</summary>
+    private async Task<List<WynikWyszukiwania>> SzukajWRozszerzeniachAsync(DefinicjaWyszukiwania def)
+    {
+        if (Rozszerzenia is null) return new List<WynikWyszukiwania>();
+
+        try
+        {
+            return await Rozszerzenia(def, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            return new List<WynikWyszukiwania>();
+        }
+    }
+    
 
     private DefinicjaWyszukiwania DoDefinicji() => new()
     {
@@ -98,7 +118,16 @@ public partial class WyszukiwanieViewModel : ViewModelBase
     private Task Szukaj() => RunAsync(async () =>
     {
         Status = Loc.T("st_searching");
-        var wyniki = await _repo.SzukajAsync(DoDefinicji(), CancellationToken.None);
+        var def = DoDefinicji();
+        var rdzen = _repo.SzukajAsync(def, CancellationToken.None);
+        var rozszerzenia = SzukajWRozszerzeniachAsync(def);
+        await Task.WhenAll(rdzen, rozszerzenia);
+
+        var wyniki = (await rdzen).Concat(await rozszerzenia)
+            .OrderBy(w => w.Nazwa, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(w => w.Id, StringComparer.Ordinal)
+            .Take(500)
+            .ToList();
 
         Wyniki.Clear();
         foreach (var w in wyniki) Wyniki.Add(w);

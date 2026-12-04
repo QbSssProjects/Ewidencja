@@ -6,12 +6,30 @@ namespace EwidencjaHomeLab.Extensions.Contracts;
 public sealed record ExtensionManifest(
     string Id, string Name, string Version, string ApiVersion, string? Author, string? Description, string EntryPoint,
     IReadOnlyList<string> Permissions, ExtensionDatabaseManifest? Database = null, ExtensionUiManifest? Ui = null,
-    ExtensionLocalizationManifest? Localization = null, IReadOnlyList<ExtensionIdDefinition>? Ids = null);
+    ExtensionLocalizationManifest? Localization = null, IReadOnlyList<ExtensionIdDefinition>? Ids = null, ExtensionSearchManifest? Search = null);
 
 
 public sealed record ExtensionLocalizationManifest(string Default, IReadOnlyList<string> Languages);
 
 public sealed record ExtensionIdDefinition(string Key, string Prefix);
+
+/// <summary>
+/// API 1.4: udział rozszerzenia w wyszukiwarce hosta (szybkiej i zaawansowanej). Rozszerzenie niczego nie wykonuje:
+/// DEKLARUJE tabele i kolumny, a zapytanie buduje i wykonuje host na własnej tabeli rozszerzenia.
+/// </summary>
+public sealed record ExtensionSearchManifest(IReadOnlyList<ExtensionSearchSource> Sources);
+
+/// <param name="Table">Tabela z własnego schematu rozszerzenia (bez prefiksu schematu).</param>
+/// <param name="IdColumn">Kolumna z identyfikatorem rekordu, np. SPL/1/04/12/2026.</param>
+/// <param name="TitleColumn">Kolumna z nazwą pokazywaną na liście wyników.</param>
+/// <param name="Label">Rodzaj obiektu w wynikach (np. „Szpula”); może być kluczem „@klucz” z i18n. Domyślnie nazwa rozszerzenia.</param>
+/// <param name="Columns">Dodatkowe kolumny przeszukiwane w szybkim wyszukiwaniu (identyfikator i nazwa są zawsze).</param>
+public sealed record ExtensionSearchSource(
+    string Table, string IdColumn, string TitleColumn, string? Label = null, IReadOnlyList<ExtensionSearchColumn>? Columns = null);
+
+/// <param name="Label">Opis dopasowania pokazywany w wynikach (np. „kolor”); może być kluczem „@klucz”. Domyślnie nazwa kolumny.</param>
+public sealed record ExtensionSearchColumn(string Column, string? Label = null);
+
 
 /// <summary>
 /// Schemat bazy rozszerzenia. Obiekty powstają wyłącznie w schemacie <see cref="Schema"/> (ext_*), z deklaratywnych
@@ -30,7 +48,7 @@ public sealed record ExtensionUiManifest(
 public static class ManifestValidator
 {
     /// <summary>1.1: schematy rozszerzeń, dane własne i zakładki. Pakiety 1.0 nadal są zgodne (ta sama wersja główna).</summary>
-    public const string SupportedApiVersion = "1.3";
+    public const string SupportedApiVersion = "1.4";
     private static readonly Regex LangRegex = new("^[a-z]{2,3}(-[A-Za-z]{2,4})?$", RegexOptions.Compiled);
     private static readonly Regex IdKeyRegex = new("^[a-z][a-z0-9_]{0,30}$", RegexOptions.Compiled);
     private static readonly Regex IdPrefixRegex = new("^[A-Z0-9]{2,8}$", RegexOptions.Compiled);
@@ -50,6 +68,9 @@ public static class ManifestValidator
 
     public const int MaxActionsPerTab = 8;
     public const int MaxFormFields = 20;
+    public const int MaxSearchSources = 10;
+    public const int MaxSearchColumns = 20;
+    
 
 
     private static IEnumerable<string> ValidateAction(ExtensionActionDefinition a, ISet<string> tabIds,
@@ -113,6 +134,39 @@ public static class ManifestValidator
         }
     }
 
+    
+    private static IEnumerable<string> ValidateSearch(ExtensionManifest m, ExtensionSearchManifest search)
+    {
+        var permissions = m.Permissions ?? Array.Empty<string>();
+        if (m.Database is null) yield return "search requires a database section";
+        if (!permissions.Contains(Contracts.Permissions.ExtensionDataRead) && !permissions.Contains(Contracts.Permissions.UiTabsRegister))
+            yield return $"search requires the {Contracts.Permissions.ExtensionDataRead} permission";
+
+        if (search.Sources is not { Count: > 0 and <= MaxSearchSources })
+        {
+            yield return $"search: 1–{MaxSearchSources} sources required";
+            yield break;
+        }
+
+        var tables = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var s in search.Sources)
+        {
+            if (!DbNameRegex.IsMatch(s.Table ?? "") || !tables.Add(s.Table!)) yield return $"search: invalid or duplicate table: {s.Table}";
+            if (!DbNameRegex.IsMatch(s.IdColumn ?? "")) yield return $"search {s.Table}: invalid idColumn";
+            if (!DbNameRegex.IsMatch(s.TitleColumn ?? "")) yield return $"search {s.Table}: invalid titleColumn";
+            if (s.Label is { Length: > 40 }) yield return $"search {s.Table}: label too long";
+
+            if (s.Columns is null) continue;
+            if (s.Columns.Count > MaxSearchColumns) yield return $"search {s.Table}: more than {MaxSearchColumns} columns";
+            foreach (var c in s.Columns)
+            {
+                if (!DbNameRegex.IsMatch(c.Column ?? "")) yield return $"search {s.Table}: invalid column {c.Column}";
+                if (c.Label is { Length: > 40 }) yield return $"search {s.Table}: label too long for column {c.Column}";
+            }
+        }
+    }
+    
+    
     /// <summary>Nazwa schematu proponowana dla identyfikatora rozszerzenia (np. qbsss.device-barcode → ext_device_barcode).</summary>
     public static string SuggestSchema(string extensionId)
     {
@@ -203,6 +257,10 @@ public static class ManifestValidator
             if (idsM.Any(i => !IdPrefixRegex.IsMatch(i.Prefix ?? "")) || idsM.Select(i => i.Prefix).Distinct(StringComparer.Ordinal).Count() != idsM.Count)
                 errors.Add("ids: prefixes must be 2-8 characters A-Z/0-9 and unique");
         }
+        
+        
+        if (m.Search is { } search)
+            errors.AddRange(ValidateSearch(m, search));
         
         foreach (var g in actions.Where(a => a.Role == "edit").GroupBy(a => a.TabId))
             if (g.Count() > 1) errors.Add($"tab {g.Key}: more than one edit action");

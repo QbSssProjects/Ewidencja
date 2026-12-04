@@ -208,6 +208,137 @@ public sealed class ExtensionDataStore
         return new ExtensionRowsDto(t.Table, columns, rows, t.PrimaryKey);
     }
 
+        // ---------- wyszukiwanie (host przeszukuje własną tabelę rozszerzenia) ----------
+
+    /// <summary>Wzorzec ILIKE z ucieczką znaków specjalnych: tekst użytkownika jest traktowany dosłownie.</summary>
+    private static string Like(string s) =>
+        "%" + s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+
+    private static string AsText(Col c) => SqlText.Ident(c.Name) + "::text";
+
+    private static bool IsSearchable(Col c) => c.Type is not ("bytea" or "json" or "jsonb");
+
+    private static string? Cell(NpgsqlDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
+
+    /// <summary>
+    /// Szybkie wyszukiwanie we wskazanym źródle: fraza jest szukana w identyfikatorze, nazwie i zadeklarowanych
+    /// kolumnach dodatkowych. Nazwy kolumn pochodzą z katalogu tabeli (nieznane kolumny dodatkowe są pomijane),
+    /// a fraza idzie wyłącznie jako parametr. Wynik null = tabela nie istnieje albo nie należy do rozszerzenia.
+    /// </summary>
+    /// <exception cref="InvalidDataException">Tabela nie ma kolumny identyfikatora lub nazwy z manifestu.</exception>
+    public async Task<IReadOnlyList<ExtensionSearchHit>?> SearchAsync(
+        NpgsqlConnection c, string extId, ExtensionSearchSource source, string text, int limit, CancellationToken ct = default)
+    {
+        var t = await ResolveAsync(c, extId, source.Table, ct);
+        if (t is null) return null;
+
+        var id = t.Find(source.IdColumn) ?? throw new InvalidDataException($"Unknown column: {source.IdColumn}.");
+        var title = t.Find(source.TitleColumn) ?? throw new InvalidDataException($"Unknown column: {source.TitleColumn}.");
+
+        // kolejność: [0] identyfikator, [1] nazwa, dalej kolumny dodatkowe (bez powtórzeń)
+        var columns = new List<Col> { id, title };
+        foreach (var extra in source.Columns ?? Array.Empty<ExtensionSearchColumn>())
+            if (t.Find(extra.Column ?? "") is { } col && IsSearchable(col) && columns.All(x => x.Name != col.Name))
+                columns.Add(col);
+
+        var idText = AsText(id);
+        var titleText = AsText(title);
+
+        await using var cmd = new NpgsqlCommand { Connection = c };
+        cmd.Parameters.AddWithValue("q", Like(text));
+        cmd.Parameters.AddWithValue("qid", Like(text.Replace('.', '/'))); // "04.12.2026" trafia w "SPL/1/04/12/2026"
+        cmd.Parameters.AddWithValue("raw", text);
+
+        var where = string.Join(" OR ", columns.Select((col, i) =>
+            i == 0 ? $"({AsText(col)} ILIKE @qid OR {AsText(col)} ILIKE @q)" : $"{AsText(col)} ILIKE @q"));
+
+        cmd.CommandText = $"""
+            SELECT {string.Join(", ", columns.Select((col, i) => $"{AsText(col)} AS c{i}"))},
+                   CASE WHEN lower({idText}) = lower(@raw) THEN 0
+                        WHEN {titleText} ILIKE @q THEN 1
+                        ELSE 2 END AS ranga
+            FROM {Q(t)}
+            WHERE {where}
+            ORDER BY ranga, {titleText}, {idText}
+            LIMIT {Math.Clamp(limit, 1, MaxRows)}
+            """;
+
+        return await ReadHitsAsync(cmd, columns, text, ct);
+    }
+
+    /// <summary>
+    /// Wyszukiwanie zaawansowane we wskazanym źródle: kryteria dotyczą identyfikatora i nazwy, są łączone przez AND
+    /// (<paramref name="all"/> = true) albo OR. Bez kryteriów zwraca pierwsze rekordy tabeli (jak rdzeń aplikacji).
+    /// </summary>
+    public async Task<IReadOnlyList<ExtensionSearchHit>?> FindAsync(
+        NpgsqlConnection c, string extId, ExtensionSearchSource source, IReadOnlyList<ExtensionSearchCriterion> criteria,
+        bool all, int limit, CancellationToken ct = default)
+    {
+        var t = await ResolveAsync(c, extId, source.Table, ct);
+        if (t is null) return null;
+
+        var id = t.Find(source.IdColumn) ?? throw new InvalidDataException($"Unknown column: {source.IdColumn}.");
+        var title = t.Find(source.TitleColumn) ?? throw new InvalidDataException($"Unknown column: {source.TitleColumn}.");
+        var columns = new List<Col> { id, title };
+
+        await using var cmd = new NpgsqlCommand { Connection = c };
+        var parts = new List<string>();
+        foreach (var k in criteria)
+        {
+            var col = k.Field == ExtensionSearchField.Id ? id : title;
+            var value = k.Field == ExtensionSearchField.Id ? k.Value.Replace('.', '/') : k.Value;
+            var name = "p" + cmd.Parameters.Count;
+            cmd.Parameters.AddWithValue(name, k.Exact ? value : Like(value));
+            parts.Add(k.Exact ? $"lower({AsText(col)}) = lower(@{name})" : $"{AsText(col)} ILIKE @{name}");
+        }
+
+        var where = parts.Count == 0 ? "TRUE" : string.Join(all ? " AND " : " OR ", parts.Select(p => $"({p})"));
+
+        cmd.CommandText = $"""
+            SELECT {AsText(id)} AS c0, {AsText(title)} AS c1, 2 AS ranga
+            FROM {Q(t)}
+            WHERE {where}
+            ORDER BY {AsText(title)}, {AsText(id)}
+            LIMIT {Math.Clamp(limit, 1, MaxRows)}
+            """;
+
+        return await ReadHitsAsync(cmd, columns, null, ct);
+    }
+
+    /// <summary>Czyta wiersze w układzie: kolumny wyszukiwania (c0..cN), na końcu ranga. Dopasowaną kolumnę ustala po stronie aplikacji.</summary>
+    private static async Task<IReadOnlyList<ExtensionSearchHit>> ReadHitsAsync(
+        NpgsqlCommand cmd, IReadOnlyList<Col> columns, string? text, CancellationToken ct)
+    {
+        var alt = text?.Replace('.', '/');
+        var hits = new List<ExtensionSearchHit>();
+
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+        {
+            var values = new string?[columns.Count];
+            for (var i = 0; i < columns.Count; i++) values[i] = Cell(r, i);
+
+            string? matchColumn = null, matchValue = null;
+            if (text is not null)
+                for (var i = 0; i < values.Length && matchColumn is null; i++)
+                {
+                    var v = values[i];
+                    if (v is null) continue;
+
+                    var hit = v.Contains(text, StringComparison.OrdinalIgnoreCase)
+                              || (i == 0 && alt is not null && v.Contains(alt, StringComparison.OrdinalIgnoreCase));
+                    if (hit) (matchColumn, matchValue) = (columns[i].Name, v);
+                }
+
+            var idValue = values[0] ?? "";
+            var titleValue = string.IsNullOrWhiteSpace(values[1]) ? idValue : values[1]!;
+            hits.Add(new ExtensionSearchHit(idValue, titleValue, matchColumn, matchValue, r.GetInt32(columns.Count)));
+        }
+
+        return hits;
+    }
+    
+    
     // ---------- zapis pojedynczy ----------
 
     public async Task<OperationResult> InsertAsync(NpgsqlConnection c, string extId, ExtensionInsertRequest req, CancellationToken ct = default)

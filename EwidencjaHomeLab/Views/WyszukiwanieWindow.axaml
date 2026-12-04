@@ -26,6 +26,7 @@
         <ComboBoxItem>Urządzenia i zestawy</ComboBoxItem>
         <ComboBoxItem>Tylko urządzenia</ComboBoxItem>
         <ComboBoxItem>Tylko zestawy</ComboBoxItem>
+        <ComboBoxItem>Tylko rozszerzenia</ComboBoxItem>
       </ComboBox>
       <TextBlock Text="Pasują:" VerticalAlignment="Center" Margin="16,0,0,0" />
       <ComboBox Width="230" SelectedIndex="{Binding LacznikIndeks}">

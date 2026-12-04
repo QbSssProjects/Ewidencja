@@ -22,7 +22,7 @@ public sealed partial class InwentarzRepository
     /// <param name="r">Czytnik ustawiony na wierszu w układzie: ID, typ, nazwa, dopasowanie.</param>
     /// <returns>Zmapowany wynik wyszukiwania.</returns>
     private static WynikWyszukiwania MapWynik(NpgsqlDataReader r) =>
-        new(r.GetString(0), r.GetString(1), r.GetString(2), Str(r, 3));
+        new(r.GetString(0), r.GetString(1), r.GetString(2), Str(r, 3), r.FieldCount > 4 ? r.GetInt32(4) : 2);
 
     /// <summary>Wykonuje zapytanie z obsługą anulowania i mapuje jego wiersze do listy.</summary>
     /// <typeparam name="T">Typ elementów wyniku.</typeparam>
@@ -126,9 +126,20 @@ public sealed partial class InwentarzRepository
     /// <example><code>var wyniki = await repo.SzukajAsync(definicja, cancellationToken);</code></example>
     public Task<List<WynikWyszukiwania>> SzukajAsync(DefinicjaWyszukiwania def, CancellationToken ct)
     {
+        
         var ps = new List<NpgsqlParameter>();
         var czesci = new List<string>();
 
+        
+        
+        if (def.Zakres is ZakresWyszukiwania.Wszystko or ZakresWyszukiwania.Urzadzenia)
+            czesci.Add(Zapytanie(def, "urzadzenia", "u", "urzadzenie_id", ps));
+        if (def.Zakres is ZakresWyszukiwania.Wszystko or ZakresWyszukiwania.Zestawy)
+            czesci.Add(Zapytanie(def, "zestawy", "z", "zestaw_id", ps));
+
+        // zakres „tylko rozszerzenia”: rdzeń niczego nie szuka, wyniki dokłada ViewModel
+        if (czesci.Count == 0) return Task.FromResult(new List<WynikWyszukiwania>());
+        
         if (def.Zakres != ZakresWyszukiwania.Zestawy)
             czesci.Add(Zapytanie(def, "urzadzenia", "u", "urzadzenie_id", ps));
         if (def.Zakres != ZakresWyszukiwania.Urzadzenia)

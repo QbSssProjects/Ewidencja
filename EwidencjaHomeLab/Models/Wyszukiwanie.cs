@@ -12,7 +12,9 @@ public enum ZakresWyszukiwania
     /// <summary>Przeszukuj wyłącznie urządzenia.</summary>
     Urzadzenia,
     /// <summary>Przeszukuj wyłącznie zestawy.</summary>
-    Zestawy
+    Zestawy,
+    /// <summary>Przeszukuj wyłącznie dane rozszerzeń (identyfikator i nazwa). Wartość dopisana na końcu, żeby zapisane wyszukiwania działały dalej.</summary>
+    Rozszerzenia
 }
 
 /// <summary>Pole obiektu lub parametru, według którego można zbudować kryterium wyszukiwania.</summary>
@@ -132,18 +134,29 @@ public sealed class DefinicjaWyszukiwania
 }
 
 /// <summary>Pojedynczy obiekt pasujący do wyszukiwania.</summary>
-/// <param name="Id">Identyfikator obiektu.</param>
-/// <param name="Typ">Kod typu obiektu, na przykład <c>U</c> dla urządzenia lub <c>Z</c> dla zestawu.</param>
-/// <param name="Nazwa">Nazwa znalezionego obiektu.</param>
 /// <param name="Dopasowanie">Opis pola, w którym znaleziono dopasowanie, albo <see langword="null"/>.</param>
-public sealed record WynikWyszukiwania(string Id, string Typ, string Nazwa, string? Dopasowanie)
+/// <param name="Ranga">Trafność przy łączeniu wyników z różnych źródeł: 0 = identyfikator równy frazie, 1 = fraza w nazwie, 2 = reszta.</param>
+/// <param name="Zrodlo">Dla wyniku z rozszerzenia: skąd pochodzi; dla urządzeń i zestawów <see langword="null"/>.</param>
+public sealed record WynikWyszukiwania(
+    string Id,
+    string Typ,
+    string Nazwa,
+    string? Dopasowanie,
+    int Ranga = 2,
+    ZrodloRozszerzenia? Zrodlo = null)
 {
     /// <summary>Nazwa typu obiektu w postaci czytelnej dla użytkownika.</summary>
-    public string Rodzaj => Typ == "U" ? Loc.T("kind_device") : Loc.T("kind_set");
-
-    /// <summary>Określa, czy wynik ma opis miejsca dopasowania.</summary>
+    public string Rodzaj => Zrodlo?.Etykieta ?? (Typ == "U" ? Loc.T("kind_device") : Loc.T("kind_set"));
     public bool MaDopasowanie => !string.IsNullOrEmpty(Dopasowanie);
 }
+
+/// <summary>Miejsce pochodzenia wyniku z rozszerzenia – wystarcza, żeby otworzyć jego zakładkę i pokazać rekord.</summary>
+/// <param name="RozszerzenieId">Identyfikator rozszerzenia (z manifestu).</param>
+/// <param name="Tabela">Tabela rozszerzenia, w której leży rekord.</param>
+/// <param name="KolumnaId">Kolumna z identyfikatorem rekordu.</param>
+/// <param name="Etykieta">Rodzaj obiektu w języku interfejsu, np. „Szpula”.</param>
+public sealed record ZrodloRozszerzenia(string RozszerzenieId, string Tabela, string KolumnaId, string Etykieta);
+
 
 /// <summary>Definicja wyszukiwania zapisana pod nazwą użytkownika.</summary>
 /// <param name="Id">Identyfikator zapisanego wyszukiwania.</param>

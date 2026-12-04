@@ -22,7 +22,7 @@ public sealed class ExtensionTabView : UserControl
     private static readonly Regex IsoTimestamp = new(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", RegexOptions.Compiled);
 
     private readonly ExtensionTabRegistration _tab;
-    private readonly Func<string, ExtensionRowsRequest, Task<ExtensionRowsDto?>> _load;
+    private readonly Func<string, ExtensionQueryRequest, Task<ExtensionRowsDto?>> _load;
     private readonly Func<string, string, IReadOnlyDictionary<string, JsonElement>?, Task<ActionResult>> _run;
     private readonly TextBlock _info = new() { VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75 };
     private readonly Button _prev = new() { Content = "◀" };
@@ -34,10 +34,14 @@ public sealed class ExtensionTabView : UserControl
     private int _offset;
     private int _selected = -1;
     private bool _busy;
+    private readonly Button _all = new() { Content = Loc.T("ext_tab_show_all"), IsVisible = false };
+    /// <summary>Filtr po rekordzie znalezionym wyszukiwarką; null = pełna lista.</summary>
+    private IReadOnlyList<QueryFilter>? _focus;
+    
 
     public ExtensionTabView(
         ExtensionTabRegistration tab,
-        Func<string, ExtensionRowsRequest, Task<ExtensionRowsDto?>> load,
+        Func<string, ExtensionQueryRequest, Task<ExtensionRowsDto?>> load,
         Func<string, string, IReadOnlyDictionary<string, JsonElement>?, Task<ActionResult>> runAction)
     {
         _tab = tab;
@@ -46,6 +50,13 @@ public sealed class ExtensionTabView : UserControl
 
         var refresh = new Button { Content = Loc.T("btn_refresh") };
         refresh.Click += async (_, _) => await LoadAsync();
+        _all.Click += async (_, _) =>
+        {
+            _focus = null;
+            _offset = 0;
+            await LoadAsync();
+        };
+        
         _prev.Click += async (_, _) => { _offset = Math.Max(0, _offset - PageSize); await LoadAsync(); };
         _next.Click += async (_, _) => { _offset += PageSize; await LoadAsync(); };
 
@@ -57,6 +68,7 @@ public sealed class ExtensionTabView : UserControl
         }
 
         AddToBar(refresh);
+        AddToBar(_all);
         AddToBar(_prev);
         AddToBar(_next);
         foreach (var action in tab.Actions)
@@ -79,13 +91,24 @@ public sealed class ExtensionTabView : UserControl
         UpdateButtons();
         AttachedToVisualTree += async (_, _) => await LoadAsync();
     }
-
+    
+    /// <summary>
+    /// Pokazuje wyłącznie rekord o podanym identyfikatorze (wynik wyszukiwarki); przycisk „Pokaż wszystkie” przywraca listę.
+    /// Gdy zakładka jest już widoczna, wczytuje się od razu; w przeciwnym razie zrobi to zdarzenie dołączenia do drzewa.
+    /// </summary>
+    public void ShowRecord(string column, string value)
+    {
+        _focus = new[] { new QueryFilter(column, QueryOps.Eq, JsonSerializer.SerializeToElement(value)) };
+        _offset = 0;
+        if (VisualRoot is not null) _ = LoadAsync();
+    }
+    
     private async Task LoadAsync()
     {
         _info.Text = Loc.T("st_loading");
         try
         {
-            var rows = await _load(_tab.OwnerId, new ExtensionRowsRequest(_tab.Table, PageSize, _offset, _tab.OrderBy));
+            var rows = await _load(_tab.OwnerId, new ExtensionQueryRequest(_tab.Table, _focus, _tab.OrderBy, PageSize, _offset));
             _rows = rows;
             _selected = -1;
 
@@ -96,6 +119,9 @@ public sealed class ExtensionTabView : UserControl
             }
 
             _body.Content = BuildTable(rows);
+            _all.IsVisible = _focus is not null;
+            if (_focus is not null && rows.Rows.Count == 1) Select(0); // akcje wiersza (np. edycja) od razu dostępne
+            
             _prev.IsEnabled = _offset > 0;
             _next.IsEnabled = rows.Rows.Count == PageSize;
             _info.Text = Loc.T("ext_tab_info", _tab.OwnerName, _offset + (rows.Rows.Count == 0 ? 0 : 1), _offset + rows.Rows.Count);

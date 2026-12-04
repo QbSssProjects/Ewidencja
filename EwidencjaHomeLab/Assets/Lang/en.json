@@ -494,5 +494,7 @@
   "ext_action_unavailable": "The extension is not running.",
   "ext_action_denied": "The permission to run actions is not granted.",
   "ext_action_failed": "Action failed: {0}",
-  "ext_action_save_failed": "Could not save the file: {0}"
+  "ext_action_save_failed": "Could not save the file: {0}",
+  "ext_tab_show_all": "Show all",
+  "st_ext_result_no_tab": "The extension has no tab with this data ({0})."
 }
