@@ -16,14 +16,32 @@ public static class CoreSchemaManifest
     public const string CurrentVersion = "1";
     public const string InitialMigrationId = "core.001.initial";
 
-    private static ExpectedColumn C(string name, string type, bool nn = false, string? def = null, char identity = '\0', string? review = null) =>
-        new(name, type, nn, def, identity, review);
+    private static ExpectedColumn C(string name, string type, bool nn = false, string? def = null, char identity = '\0',
+        string? review = null)
+    {
+        return new ExpectedColumn(name, type, nn, def, identity, review);
+    }
 
-    private static ExpectedConstraint Pk(string table, string cols) => new($"{table}_pkey", 'p', $"PRIMARY KEY ({cols})");
-    private static ExpectedConstraint Uq(string name, string cols) => new(name, 'u', $"UNIQUE ({cols})");
-    private static ExpectedConstraint Ck(string name, string def) => new(name, 'c', $"CHECK ({def})");
-    private static ExpectedConstraint Fk(string name, string cols, string target, string? onDelete = null) =>
-        new(name, 'f', $"FOREIGN KEY ({cols}) REFERENCES {target}" + (onDelete is null ? "" : $" ON DELETE {onDelete}"));
+    private static ExpectedConstraint Pk(string table, string cols)
+    {
+        return new ExpectedConstraint($"{table}_pkey", 'p', $"PRIMARY KEY ({cols})");
+    }
+
+    private static ExpectedConstraint Uq(string name, string cols)
+    {
+        return new ExpectedConstraint(name, 'u', $"UNIQUE ({cols})");
+    }
+
+    private static ExpectedConstraint Ck(string name, string def)
+    {
+        return new ExpectedConstraint(name, 'c', $"CHECK ({def})");
+    }
+
+    private static ExpectedConstraint Fk(string name, string cols, string target, string? onDelete = null)
+    {
+        return new ExpectedConstraint(name, 'f',
+            $"FOREIGN KEY ({cols}) REFERENCES {target}" + (onDelete is null ? "" : $" ON DELETE {onDelete}"));
+    }
 
     public const string WielokrotnyNote =
         "Kolumny nie ma w eksporcie DDL, ale odwołuje się do niej CHECK definicje_wielokrotny_chk oraz kod aplikacji " +
@@ -39,12 +57,16 @@ public static class CoreSchemaManifest
     private static SchemaManifest Build()
     {
         const string s = "public";
-        const string reportTypes = "(typ_raportu = ANY (ARRAY['naprawa'::text, 'scrap'::text, 'status'::text, 'zmiana'::text]))";
+        const string reportTypes =
+            "(typ_raportu = ANY (ARRAY['naprawa'::text, 'scrap'::text, 'status'::text, 'zmiana'::text]))";
 
         var tables = new List<ExpectedTable>
         {
             new("liczniki_id",
-                new[] { C("prefiks", "character(1)", true), C("dzien", "date", true), C("ostatni", "integer", true, "0") },
+                new[]
+                {
+                    C("prefiks", "character(1)", true), C("dzien", "date", true), C("ostatni", "integer", true, "0")
+                },
                 new[] { Pk("liczniki_id", "prefiks, dzien") },
                 """
                 CREATE TABLE public.liczniki_id
@@ -78,14 +100,16 @@ public static class CoreSchemaManifest
                 new[]
                 {
                     C("id", "bigint", true, identity: 'a'), C("nazwa", "text", true), C("typ", "typ_parametru", true),
-                    C("opis", "text"), C("rola", "text"), C("wielokrotny", "boolean", true, "false", review: WielokrotnyNote)
+                    C("opis", "text"), C("rola", "text"),
+                    C("wielokrotny", "boolean", true, "false", review: WielokrotnyNote)
                 },
                 new[]
                 {
                     Pk("definicje_parametrow", "id"), Uq("definicje_parametrow_nazwa_key", "nazwa"),
                     Uq("definicje_parametrow_rola_key", "rola"),
                     Ck("definicje_parametrow_rola_check", "(rola = 'status'::text)"),
-                    Ck("definicje_wielokrotny_chk", "((NOT wielokrotny) OR ((typ = 'wybor'::typ_parametru) AND (rola IS NULL)))")
+                    Ck("definicje_wielokrotny_chk",
+                        "((NOT wielokrotny) OR ((typ = 'wybor'::typ_parametru) AND (rola IS NULL)))")
                 },
                 """
                 CREATE TABLE public.definicje_parametrow
@@ -104,7 +128,11 @@ public static class CoreSchemaManifest
                 WielokrotnyNote),
 
             new("opcje_parametrow",
-                new[] { C("id", "bigint", true, identity: 'a'), C("parametr_id", "bigint", true), C("wartosc", "text", true), C("typ_raportu", "text") },
+                new[]
+                {
+                    C("id", "bigint", true, identity: 'a'), C("parametr_id", "bigint", true),
+                    C("wartosc", "text", true), C("typ_raportu", "text")
+                },
                 new[]
                 {
                     Pk("opcje_parametrow", "id"),
@@ -126,7 +154,11 @@ public static class CoreSchemaManifest
                 """),
 
             new("rodzaje_urzadzen",
-                new[] { C("id", "bigint", true, identity: 'a'), C("nazwa", "text", true), C("wbudowany", "boolean", true, "false") },
+                new[]
+                {
+                    C("id", "bigint", true, identity: 'a'), C("nazwa", "text", true),
+                    C("wbudowany", "boolean", true, "false")
+                },
                 new[] { Pk("rodzaje_urzadzen", "id"), Uq("rodzaje_urzadzen_nazwa_key", "nazwa") },
                 """
                 CREATE TABLE public.rodzaje_urzadzen
@@ -186,10 +218,15 @@ public static class CoreSchemaManifest
             new("jednostki",
                 new[]
                 {
-                    C("id", "bigint", true, identity: 'a'), C("symbol", "text", true), C("nazwa", "text"), C("grupa", "text"),
+                    C("id", "bigint", true, identity: 'a'), C("symbol", "text", true), C("nazwa", "text"),
+                    C("grupa", "text"),
                     C("mnoznik", "numeric", true, "1")
                 },
-                new[] { Pk("jednostki", "id"), Uq("jednostki_symbol_key", "symbol"), Ck("jednostki_mnoznik_check", "(mnoznik > (0)::numeric)") },
+                new[]
+                {
+                    Pk("jednostki", "id"), Uq("jednostki_symbol_key", "symbol"),
+                    Ck("jednostki_mnoznik_check", "(mnoznik > (0)::numeric)")
+                },
                 """
                 CREATE TABLE public.jednostki
                 (
@@ -202,7 +239,11 @@ public static class CoreSchemaManifest
                 """),
 
             new("parametry_jednostki",
-                new[] { C("parametr_id", "bigint", true), C("jednostka_id", "bigint", true), C("domyslna", "boolean", true, "false") },
+                new[]
+                {
+                    C("parametr_id", "bigint", true), C("jednostka_id", "bigint", true),
+                    C("domyslna", "boolean", true, "false")
+                },
                 new[]
                 {
                     Pk("parametry_jednostki", "parametr_id, jednostka_id"),
@@ -223,8 +264,10 @@ public static class CoreSchemaManifest
                 new[]
                 {
                     C("id", "bigint", true, identity: 'a'), C("urzadzenie_id", "text"), C("zestaw_id", "text"),
-                    C("parametr_id", "bigint", true), C("w_tekst", "text"), C("w_liczba", "numeric"), C("w_bajty", "bigint"),
-                    C("w_bool", "boolean"), C("w_data", "date"), C("w_opcja_id", "bigint"), C("w_jednostka_id", "bigint")
+                    C("parametr_id", "bigint", true), C("w_tekst", "text"), C("w_liczba", "numeric"),
+                    C("w_bajty", "bigint"),
+                    C("w_bool", "boolean"), C("w_data", "date"), C("w_opcja_id", "bigint"),
+                    C("w_jednostka_id", "bigint")
                 },
                 new[]
                 {
@@ -233,9 +276,11 @@ public static class CoreSchemaManifest
                     Fk("wartosci_parametrow_zestaw_id_fkey", "zestaw_id", "zestawy(id)", "CASCADE"),
                     Fk("wartosci_parametrow_parametr_id_fkey", "parametr_id", "definicje_parametrow(id)", "RESTRICT"),
                     Fk("wartosci_parametrow_w_opcja_id_fkey", "w_opcja_id", "opcje_parametrow(id)"),
-                    Fk("fk_wartosc_jednostka", "parametr_id, w_jednostka_id", "parametry_jednostki(parametr_id, jednostka_id)"),
+                    Fk("fk_wartosc_jednostka", "parametr_id, w_jednostka_id",
+                        "parametry_jednostki(parametr_id, jednostka_id)"),
                     Ck("wartosci_parametrow_check", "(num_nonnulls(urzadzenie_id, zestaw_id) = 1)"),
-                    Ck("wartosci_parametrow_check1", "(num_nonnulls(w_tekst, w_liczba, w_bajty, w_bool, w_data, w_opcja_id) = 1)")
+                    Ck("wartosci_parametrow_check1",
+                        "(num_nonnulls(w_tekst, w_liczba, w_bajty, w_bool, w_data, w_opcja_id) = 1)")
                 },
                 """
                 CREATE TABLE public.wartosci_parametrow
@@ -260,17 +305,22 @@ public static class CoreSchemaManifest
             new("raporty",
                 new[]
                 {
-                    C("id", "bigint", true, identity: 'a'), C("numer", "text"), C("obiekt_id", "text", true), C("typ", "text", true),
+                    C("id", "bigint", true, identity: 'a'), C("numer", "text"), C("obiekt_id", "text", true),
+                    C("typ", "text", true),
                     C("stan", "text", true, "'szkic'::text"), C("tytul", "text", true, "''::text"), C("opis", "text"),
-                    C("wykonawca", "text"), C("uwagi", "text"), C("utworzono", "timestamp with time zone", true, "now()"),
-                    C("wygenerowano", "timestamp with time zone"), C("wygasa", "timestamp with time zone"), C("pdf", "bytea")
+                    C("wykonawca", "text"), C("uwagi", "text"),
+                    C("utworzono", "timestamp with time zone", true, "now()"),
+                    C("wygenerowano", "timestamp with time zone"), C("wygasa", "timestamp with time zone"),
+                    C("pdf", "bytea")
                 },
                 new[]
                 {
                     Pk("raporty", "id"), Uq("raporty_numer_key", "numer"),
-                    Ck("raporty_typ_check", "(typ = ANY (ARRAY['naprawa'::text, 'scrap'::text, 'status'::text, 'zmiana'::text]))"),
+                    Ck("raporty_typ_check",
+                        "(typ = ANY (ARRAY['naprawa'::text, 'scrap'::text, 'status'::text, 'zmiana'::text]))"),
                     Ck("raporty_stan_check", "(stan = ANY (ARRAY['szkic'::text, 'gotowy'::text]))"),
-                    Ck("raporty_check", "((stan = 'szkic'::text) OR ((numer IS NOT NULL) AND (pdf IS NOT NULL) AND (wygenerowano IS NOT NULL) AND (wygasa IS NOT NULL)))")
+                    Ck("raporty_check",
+                        "((stan = 'szkic'::text) OR ((numer IS NOT NULL) AND (pdf IS NOT NULL) AND (wygenerowano IS NOT NULL) AND (wygasa IS NOT NULL)))")
                 },
                 """
                 CREATE TABLE public.raporty
@@ -318,35 +368,43 @@ public static class CoreSchemaManifest
             Archive("zestawy_archiwum"),
 
             new("zapisane_wyszukiwania",
-                new[] { C("id", "bigint", true, identity: '?'), C("nazwa", "text", true), C("definicja", "jsonb", true) },
-                new[] { Pk("zapisane_wyszukiwania", "id"), Uq("zapisane_wyszukiwania_nazwa_key", "nazwa") },
-                """
-                CREATE TABLE public.zapisane_wyszukiwania
-                (
-                    id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-                    nazwa     text  NOT NULL UNIQUE,
-                    definicja jsonb NOT NULL
-                )
-                """,
-                "Tabela używana przez kod (InwentarzRepository.Wyszukiwanie), nieobecna w eksporcie DDL. " +
-                "Sprawdzane są tylko kolumny i unikalność, z których korzysta kod.")
-            { InferredFromCode = true }
+                    new[]
+                    {
+                        C("id", "bigint", true, identity: '?'), C("nazwa", "text", true), C("definicja", "jsonb", true)
+                    },
+                    new[] { Pk("zapisane_wyszukiwania", "id"), Uq("zapisane_wyszukiwania_nazwa_key", "nazwa") },
+                    """
+                    CREATE TABLE public.zapisane_wyszukiwania
+                    (
+                        id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                        nazwa     text  NOT NULL UNIQUE,
+                        definicja jsonb NOT NULL
+                    )
+                    """,
+                    "Tabela używana przez kod (InwentarzRepository.Wyszukiwanie), nieobecna w eksporcie DDL. " +
+                    "Sprawdzane są tylko kolumny i unikalność, z których korzysta kod.")
+                { InferredFromCode = true }
         };
 
         var indexes = new List<ExpectedIndex>
         {
-            new("idx_urzadzenia_zestaw", "urzadzenia", "CREATE INDEX idx_urzadzenia_zestaw ON urzadzenia USING btree (zestaw_id)"),
-            new("idx_urzadzenia_rodzaj", "urzadzenia", "CREATE INDEX idx_urzadzenia_rodzaj ON urzadzenia USING btree (rodzaj_id)"),
-            new("uq_rodzaj_wbudowany", "rodzaje_urzadzen", "CREATE UNIQUE INDEX uq_rodzaj_wbudowany ON rodzaje_urzadzen USING btree ((true)) WHERE wbudowany"),
+            new("idx_urzadzenia_zestaw", "urzadzenia",
+                "CREATE INDEX idx_urzadzenia_zestaw ON urzadzenia USING btree (zestaw_id)"),
+            new("idx_urzadzenia_rodzaj", "urzadzenia",
+                "CREATE INDEX idx_urzadzenia_rodzaj ON urzadzenia USING btree (rodzaj_id)"),
+            new("uq_rodzaj_wbudowany", "rodzaje_urzadzen",
+                "CREATE UNIQUE INDEX uq_rodzaj_wbudowany ON rodzaje_urzadzen USING btree ((true)) WHERE wbudowany"),
             new("uq_wartosc_urzadzenie", "wartosci_parametrow",
                 "CREATE UNIQUE INDEX uq_wartosc_urzadzenie ON wartosci_parametrow USING btree (urzadzenie_id, parametr_id) WHERE (urzadzenie_id IS NOT NULL)",
                 MultiChoiceIndexNote),
             new("uq_wartosc_zestaw", "wartosci_parametrow",
                 "CREATE UNIQUE INDEX uq_wartosc_zestaw ON wartosci_parametrow USING btree (zestaw_id, parametr_id) WHERE (zestaw_id IS NOT NULL)",
                 MultiChoiceIndexNote),
-            new("uq_parametr_domyslna", "parametry_jednostki", "CREATE UNIQUE INDEX uq_parametr_domyslna ON parametry_jednostki USING btree (parametr_id) WHERE domyslna"),
+            new("uq_parametr_domyslna", "parametry_jednostki",
+                "CREATE UNIQUE INDEX uq_parametr_domyslna ON parametry_jednostki USING btree (parametr_id) WHERE domyslna"),
             new("idx_raporty_obiekt", "raporty", "CREATE INDEX idx_raporty_obiekt ON raporty USING btree (obiekt_id)"),
-            new("idx_raporty_wygasa", "raporty", "CREATE INDEX idx_raporty_wygasa ON raporty USING btree (wygasa) WHERE (stan = 'gotowy'::text)"),
+            new("idx_raporty_wygasa", "raporty",
+                "CREATE INDEX idx_raporty_wygasa ON raporty USING btree (wygasa) WHERE (stan = 'gotowy'::text)"),
             new("idx_zmiany_raport", "zmiany", "CREATE INDEX idx_zmiany_raport ON zmiany USING btree (raport_id)")
         };
 
@@ -370,31 +428,31 @@ public static class CoreSchemaManifest
 
             new("sprawdz_typ_wartosci", "", "", "trigger", "plpgsql", """
 
-                DECLARE
-                    v_typ typ_parametru;
-                BEGIN
-                    SELECT typ INTO v_typ FROM definicje_parametrow WHERE id = NEW.parametr_id;
+                                                                      DECLARE
+                                                                          v_typ typ_parametru;
+                                                                      BEGIN
+                                                                          SELECT typ INTO v_typ FROM definicje_parametrow WHERE id = NEW.parametr_id;
 
-                    IF (v_typ = 'tekst'     AND NEW.w_tekst  IS NULL)
-                        OR (v_typ = 'liczba'    AND NEW.w_liczba IS NULL)
-                        OR (v_typ = 'pojemnosc' AND NEW.w_bajty  IS NULL)
-                        OR (v_typ = 'tak_nie'   AND NEW.w_bool   IS NULL)
-                        OR (v_typ = 'data'      AND NEW.w_data   IS NULL)
-                        OR (v_typ = 'wybor'     AND NEW.w_opcja_id IS NULL) THEN
-                        RAISE EXCEPTION 'Wartość nie pasuje do typu parametru (%)', v_typ;
-                    END IF;
+                                                                          IF (v_typ = 'tekst'     AND NEW.w_tekst  IS NULL)
+                                                                              OR (v_typ = 'liczba'    AND NEW.w_liczba IS NULL)
+                                                                              OR (v_typ = 'pojemnosc' AND NEW.w_bajty  IS NULL)
+                                                                              OR (v_typ = 'tak_nie'   AND NEW.w_bool   IS NULL)
+                                                                              OR (v_typ = 'data'      AND NEW.w_data   IS NULL)
+                                                                              OR (v_typ = 'wybor'     AND NEW.w_opcja_id IS NULL) THEN
+                                                                              RAISE EXCEPTION 'Wartość nie pasuje do typu parametru (%)', v_typ;
+                                                                          END IF;
 
-                    IF v_typ = 'wybor' AND NOT EXISTS (
-                        SELECT 1 FROM opcje_parametrow
-                        WHERE id = NEW.w_opcja_id AND parametr_id = NEW.parametr_id
-                    ) THEN
-                        RAISE EXCEPTION 'Opcja nie należy do tego parametru';
-                    END IF;
+                                                                          IF v_typ = 'wybor' AND NOT EXISTS (
+                                                                              SELECT 1 FROM opcje_parametrow
+                                                                              WHERE id = NEW.w_opcja_id AND parametr_id = NEW.parametr_id
+                                                                          ) THEN
+                                                                              RAISE EXCEPTION 'Opcja nie należy do tego parametru';
+                                                                          END IF;
 
-                    RETURN NEW;
-                END;
+                                                                          RETURN NEW;
+                                                                      END;
 
-                """),
+                                                                      """),
 
             new("na_bajty", "ilosc numeric, jednostka text", "ilosc numeric, jednostka text", "bigint", "sql", """
 
@@ -410,86 +468,89 @@ public static class CoreSchemaManifest
 
             new("chron_wbudowany_rodzaj", "", "", "trigger", "plpgsql", """
 
-                BEGIN
-                    IF TG_OP = 'DELETE' THEN
-                        IF OLD.wbudowany THEN
-                            RAISE EXCEPTION 'Wbudowanego rodzaju "%" nie można usunąć.', OLD.nazwa;
-                        END IF;
-                        RETURN OLD;
-                    END IF;
+                                                                        BEGIN
+                                                                            IF TG_OP = 'DELETE' THEN
+                                                                                IF OLD.wbudowany THEN
+                                                                                    RAISE EXCEPTION 'Wbudowanego rodzaju "%" nie można usunąć.', OLD.nazwa;
+                                                                                END IF;
+                                                                                RETURN OLD;
+                                                                            END IF;
 
-                    IF OLD.wbudowany AND (NEW.nazwa <> OLD.nazwa OR NOT NEW.wbudowany) THEN
-                        RAISE EXCEPTION 'Wbudowanego rodzaju "%" nie można zmienić.', OLD.nazwa;
-                    END IF;
-                    RETURN NEW;
-                END;
+                                                                            IF OLD.wbudowany AND (NEW.nazwa <> OLD.nazwa OR NOT NEW.wbudowany) THEN
+                                                                                RAISE EXCEPTION 'Wbudowanego rodzaju "%" nie można zmienić.', OLD.nazwa;
+                                                                            END IF;
+                                                                            RETURN NEW;
+                                                                        END;
 
-                """),
+                                                                        """),
 
             new("usun_wygasle_raporty", "", "", "integer", "sql", """
 
-                WITH usuniete AS (
-                    DELETE FROM raporty WHERE stan = 'gotowy' AND wygasa <= now() RETURNING id
-                )
-                SELECT count(*)::integer FROM usuniete;
+                                                                  WITH usuniete AS (
+                                                                      DELETE FROM raporty WHERE stan = 'gotowy' AND wygasa <= now() RETURNING id
+                                                                  )
+                                                                  SELECT count(*)::integer FROM usuniete;
 
-                """),
+                                                                  """),
 
             new("chron_parametr_rolowy", "", "", "trigger", "plpgsql", """
 
-                BEGIN
-                    IF TG_OP = 'DELETE' THEN
-                        IF OLD.rola IS NOT NULL THEN
-                            RAISE EXCEPTION 'Parametru wbudowanego "%" nie można usunąć.', OLD.nazwa;
-                        END IF;
-                        RETURN OLD;
-                    END IF;
+                                                                       BEGIN
+                                                                           IF TG_OP = 'DELETE' THEN
+                                                                               IF OLD.rola IS NOT NULL THEN
+                                                                                   RAISE EXCEPTION 'Parametru wbudowanego "%" nie można usunąć.', OLD.nazwa;
+                                                                               END IF;
+                                                                               RETURN OLD;
+                                                                           END IF;
 
-                    IF OLD.rola IS NOT NULL AND (NEW.typ <> OLD.typ OR NEW.rola IS DISTINCT FROM OLD.rola) THEN
-                        RAISE EXCEPTION 'Typu ani roli parametru wbudowanego "%" nie można zmienić.', OLD.nazwa;
-                    END IF;
-                    RETURN NEW;
-                END;
+                                                                           IF OLD.rola IS NOT NULL AND (NEW.typ <> OLD.typ OR NEW.rola IS DISTINCT FROM OLD.rola) THEN
+                                                                               RAISE EXCEPTION 'Typu ani roli parametru wbudowanego "%" nie można zmienić.', OLD.nazwa;
+                                                                           END IF;
+                                                                           RETURN NEW;
+                                                                       END;
 
-                """),
+                                                                       """),
 
             new("ustaw_domyslny_status", "", "", "trigger", "plpgsql", """
 
-                BEGIN
-                    INSERT INTO wartosci_parametrow (urzadzenie_id, parametr_id, w_opcja_id)
-                    SELECT NEW.id, d.id, o.id
-                    FROM definicje_parametrow d
-                             JOIN opcje_parametrow o ON o.parametr_id = d.id AND o.wartosc = 'Sprawny'
-                    WHERE d.rola = 'status';
-                    RETURN NEW;
-                END;
+                                                                       BEGIN
+                                                                           INSERT INTO wartosci_parametrow (urzadzenie_id, parametr_id, w_opcja_id)
+                                                                           SELECT NEW.id, d.id, o.id
+                                                                           FROM definicje_parametrow d
+                                                                                    JOIN opcje_parametrow o ON o.parametr_id = d.id AND o.wartosc = 'Sprawny'
+                                                                           WHERE d.rola = 'status';
+                                                                           RETURN NEW;
+                                                                       END;
 
-                """),
+                                                                       """),
 
             new("urzadzenia_bump_version", "", "", "trigger", "plpgsql", """
 
-                BEGIN
-                    NEW.version := OLD.version + 1;
-                    RETURN NEW;
-                END;
+                                                                         BEGIN
+                                                                             NEW.version := OLD.version + 1;
+                                                                             RETURN NEW;
+                                                                         END;
 
-                """),
+                                                                         """),
 
             new("zestawy_bump_version", "", "", "trigger", "plpgsql", """
 
-                BEGIN
-                    NEW.version := OLD.version + 1;
-                    RETURN NEW;
-                END;
+                                                                      BEGIN
+                                                                          NEW.version := OLD.version + 1;
+                                                                          RETURN NEW;
+                                                                      END;
 
-                """)
+                                                                      """)
         };
 
         var triggers = new List<ExpectedTrigger>
         {
-            new("trg_sprawdz_typ", "wartosci_parametrow", "sprawdz_typ_wartosci", "BEFORE", new[] { "INSERT", "UPDATE" }),
-            new("trg_chron_wbudowany", "rodzaje_urzadzen", "chron_wbudowany_rodzaj", "BEFORE", new[] { "UPDATE", "DELETE" }),
-            new("trg_chron_parametr_rolowy", "definicje_parametrow", "chron_parametr_rolowy", "BEFORE", new[] { "UPDATE", "DELETE" }),
+            new("trg_sprawdz_typ", "wartosci_parametrow", "sprawdz_typ_wartosci", "BEFORE",
+                new[] { "INSERT", "UPDATE" }),
+            new("trg_chron_wbudowany", "rodzaje_urzadzen", "chron_wbudowany_rodzaj", "BEFORE",
+                new[] { "UPDATE", "DELETE" }),
+            new("trg_chron_parametr_rolowy", "definicje_parametrow", "chron_parametr_rolowy", "BEFORE",
+                new[] { "UPDATE", "DELETE" }),
             new("trg_domyslny_status", "urzadzenia", "ustaw_domyslny_status", "AFTER", new[] { "INSERT" }),
             new("trg_urzadzenia_version", "urzadzenia", "urzadzenia_bump_version", "BEFORE", new[] { "UPDATE" }),
             new("trg_zestawy_version", "zestawy", "zestawy_bump_version", "BEFORE", new[] { "UPDATE" })
@@ -526,28 +587,33 @@ public static class CoreSchemaManifest
         var privileges = new List<ExpectedPrivilege>();
         foreach (var t in new[]
                  {
-                     "liczniki_id", "zestawy", "definicje_parametrow", "opcje_parametrow", "rodzaje_urzadzen", "urzadzenia",
-                     "rodzaje_parametry", "jednostki", "parametry_jednostki", "wartosci_parametrow", "raporty", "zmiany",
+                     "liczniki_id", "zestawy", "definicje_parametrow", "opcje_parametrow", "rodzaje_urzadzen",
+                     "urzadzenia",
+                     "rodzaje_parametry", "jednostki", "parametry_jednostki", "wartosci_parametrow", "raporty",
+                     "zmiany",
                      "zapisane_wyszukiwania"
                  })
-            privileges.Add(new("table", t, dml));
+            privileges.Add(new ExpectedPrivilege("table", t, dml));
 
         // archiwa: eksport nie ma dla nich grantów, a usunięcie urządzenia z rozszerzenia dopisuje migawkę (INSERT + nextval)
-        privileges.Add(new("table", "urzadzenia_archiwum", "SELECT,INSERT"));
-        privileges.Add(new("table", "zestawy_archiwum", "SELECT,INSERT"));
-        privileges.Add(new("sequence", "urzadzenia_archiwum_lp_seq", "USAGE"));
-        privileges.Add(new("sequence", "zestawy_archiwum_lp_seq", "USAGE"));
-        privileges.Add(new("table", "v_parametry", "SELECT"));
-        privileges.Add(new("function", "generuj_id(character)", "EXECUTE"));
-        privileges.Add(new("function", "na_bajty(numeric, text)", "EXECUTE"));
-        privileges.Add(new("function", "usun_wygasle_raporty()", "EXECUTE"));
+        privileges.Add(new ExpectedPrivilege("table", "urzadzenia_archiwum", "SELECT,INSERT"));
+        privileges.Add(new ExpectedPrivilege("table", "zestawy_archiwum", "SELECT,INSERT"));
+        privileges.Add(new ExpectedPrivilege("sequence", "urzadzenia_archiwum_lp_seq", "USAGE"));
+        privileges.Add(new ExpectedPrivilege("sequence", "zestawy_archiwum_lp_seq", "USAGE"));
+        privileges.Add(new ExpectedPrivilege("table", "v_parametry", "SELECT"));
+        privileges.Add(new ExpectedPrivilege("function", "generuj_id(character)", "EXECUTE"));
+        privileges.Add(new ExpectedPrivilege("function", "na_bajty(numeric, text)", "EXECUTE"));
+        privileges.Add(new ExpectedPrivilege("function", "usun_wygasle_raporty()", "EXECUTE"));
 
         return new SchemaManifest
         {
             ComponentId = ComponentId,
             Schema = s,
             Version = CurrentVersion,
-            Enums = new[] { new ExpectedEnum("typ_parametru", new[] { "tekst", "liczba", "wybor", "pojemnosc", "tak_nie", "data" }) },
+            Enums = new[]
+            {
+                new ExpectedEnum("typ_parametru", new[] { "tekst", "liczba", "wybor", "pojemnosc", "tak_nie", "data" })
+            },
             Tables = tables,
             Indexes = indexes,
             Functions = functions,
@@ -557,22 +623,27 @@ public static class CoreSchemaManifest
         };
     }
 
-    private static ExpectedTable Archive(string name) => new(name,
-        new[]
-        {
-            C("lp", "bigint", true, $"nextval('{name}_lp_seq'::regclass)"), C("id", "text", true), C("migawka", "jsonb", true),
-            C("usunieto", "timestamp with time zone", true, "now()"), C("rozszerzenie_id", "text", true), C("powod", "text")
-        },
-        new[] { Pk(name, "lp") },
-        $"""
-        CREATE TABLE public.{name}
-        (
-            lp              bigserial PRIMARY KEY,
-            id              text                                   NOT NULL,
-            migawka         jsonb                                  NOT NULL,
-            usunieto        timestamp with time zone DEFAULT now() NOT NULL,
-            rozszerzenie_id text                                   NOT NULL,
-            powod           text
-        )
-        """);
+    private static ExpectedTable Archive(string name)
+    {
+        return new ExpectedTable(name,
+            new[]
+            {
+                C("lp", "bigint", true, $"nextval('{name}_lp_seq'::regclass)"), C("id", "text", true),
+                C("migawka", "jsonb", true),
+                C("usunieto", "timestamp with time zone", true, "now()"), C("rozszerzenie_id", "text", true),
+                C("powod", "text")
+            },
+            new[] { Pk(name, "lp") },
+            $"""
+             CREATE TABLE public.{name}
+             (
+                 lp              bigserial PRIMARY KEY,
+                 id              text                                   NOT NULL,
+                 migawka         jsonb                                  NOT NULL,
+                 usunieto        timestamp with time zone DEFAULT now() NOT NULL,
+                 rozszerzenie_id text                                   NOT NULL,
+                 powod           text
+             )
+             """);
+    }
 }

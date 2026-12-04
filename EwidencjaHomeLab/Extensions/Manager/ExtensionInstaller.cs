@@ -22,7 +22,8 @@ public static class ExtensionInstaller
     {
         var info = new FileInfo(zipPath);
         if (!info.Exists) throw new InvalidDataException("package file not found");
-        if (info.Length > MaxPackageBytes) throw new InvalidDataException($"package larger than {MaxPackageBytes / 1024 / 1024} MB");
+        if (info.Length > MaxPackageBytes)
+            throw new InvalidDataException($"package larger than {MaxPackageBytes / 1024 / 1024} MB");
 
         var dir = Path.Combine(stagingRoot, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -51,20 +52,24 @@ public static class ExtensionInstaller
                 if (name.Length == 0 || name.EndsWith('/')) continue;
 
                 // linki symboliczne (atrybuty Unix) i ścieżki wychodzące poza katalog są odrzucane
-                if (((e.ExternalAttributes >> 16) & 0xF000) == 0xA000) throw new InvalidDataException("symbolic links are not allowed");
+                if (((e.ExternalAttributes >> 16) & 0xF000) == 0xA000)
+                    throw new InvalidDataException("symbolic links are not allowed");
                 var target = Path.GetFullPath(Path.Combine(dir, name));
-                if (!target.StartsWith(root, StringComparison.Ordinal) || Path.IsPathRooted(name) || name.Contains(".."))
+                if (!target.StartsWith(root, StringComparison.Ordinal) || Path.IsPathRooted(name) ||
+                    name.Contains(".."))
                     throw new InvalidDataException("invalid path in the package: " + name);
 
                 total += e.Length;
                 if (total > MaxUnpackedBytes) throw new InvalidDataException("unpacked package too large");
 
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                e.ExtractToFile(target, overwrite: false);
+                e.ExtractToFile(target, false);
             }
 
-            var manifest = JsonSerializer.Deserialize<ExtensionManifest>(File.ReadAllText(Path.Combine(dir, "manifest.json")), RpcJson.Options)
-                           ?? throw new InvalidDataException("empty manifest");
+            var manifest =
+                JsonSerializer.Deserialize<ExtensionManifest>(File.ReadAllText(Path.Combine(dir, "manifest.json")),
+                    RpcJson.Options)
+                ?? throw new InvalidDataException("empty manifest");
             var errors = ManifestValidator.Validate(manifest);
             if (errors.Count > 0) throw new InvalidDataException(string.Join("; ", errors));
 
@@ -74,7 +79,8 @@ public static class ExtensionInstaller
 
             if (manifest.Database is not null)
             {
-                var bad = ExtensionSchemaService.LoadMigrations(new ExtensionPackageInfo(manifest, dir)).FirstOrDefault(m => m.Error is not null);
+                var bad = ExtensionSchemaService.LoadMigrations(new ExtensionPackageInfo(manifest, dir))
+                    .FirstOrDefault(m => m.Error is not null);
                 if (bad is not null) throw new InvalidDataException($"migration {bad.Ref.Id}: {bad.Error}");
             }
 
@@ -90,7 +96,11 @@ public static class ExtensionInstaller
     /// <summary>Porównanie wersji pakietów (SemVer bez sufiksów; inne zapisy – porządek tekstowy).</summary>
     public static int CompareVersions(string a, string b)
     {
-        static string Core(string v) => v.Split('-', '+')[0];
+        static string Core(string v)
+        {
+            return v.Split('-', '+')[0];
+        }
+
         return Version.TryParse(Core(a), out var va) && Version.TryParse(Core(b), out var vb)
             ? va.CompareTo(vb)
             : string.Compare(a, b, StringComparison.Ordinal);
@@ -100,7 +110,7 @@ public static class ExtensionInstaller
     {
         try
         {
-            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
         }
         catch
         {

@@ -31,8 +31,7 @@ public partial class RaportEdycjaViewModel : ViewModelBase
     [ObservableProperty] private string _wykonawca = "";
     [ObservableProperty] private string _uwagi = "";
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Wolny))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Wolny))]
     private bool _zajety;
 
     public bool Wolny => !Zajety;
@@ -43,30 +42,33 @@ public partial class RaportEdycjaViewModel : ViewModelBase
         _id = raportId;
     }
 
-    public Task WczytajAsync() => RunAsync(async () =>
+    public Task WczytajAsync()
     {
-        var r = await _repo.RaportAsync(_id) ?? throw new InvalidOperationException(Loc.T("err_report_not_found"));
-        var zmiany = await _repo.ZmianyRaportuAsync(_id);
-
-        var nazwa = r.ObiektNazwa ?? Loc.T("deleted_obj");
-        Naglowek = $"{r.ObiektId}  {nazwa}";
-        Typ = Typy.FirstOrDefault(t => t.Kod == r.Typ) ?? Typy[^1];
-        Tytul = r.Tytul.Length > 0 ? r.Tytul : $"{TypyRaportu.Nazwa(r.Typ)}: {nazwa}";
-        Opis = r.Opis ?? "";
-        Wykonawca = r.Wykonawca ?? "";
-        Uwagi = r.Uwagi ?? "";
-
-        Linie.Clear();
-        foreach (var z in zmiany)
+        return RunAsync(async () =>
         {
-            Linie.Add(new ZmianaLinia($"@@ {z.Pole} @@", Brushes.DodgerBlue));
-            if (z.Stara is not null) Linie.Add(new ZmianaLinia($"- {z.Stara}", Brushes.IndianRed));
-            if (z.Nowa is not null) Linie.Add(new ZmianaLinia($"+ {z.Nowa}", Brushes.MediumSeaGreen));
-        }
+            var r = await _repo.RaportAsync(_id) ?? throw new InvalidOperationException(Loc.T("err_report_not_found"));
+            var zmiany = await _repo.ZmianyRaportuAsync(_id);
 
-        if (zmiany.Count == 0)
-            Linie.Add(new ZmianaLinia(Loc.T("report_no_changes"), Brushes.Gray));
-    });
+            var nazwa = r.ObiektNazwa ?? Loc.T("deleted_obj");
+            Naglowek = $"{r.ObiektId}  {nazwa}";
+            Typ = Typy.FirstOrDefault(t => t.Kod == r.Typ) ?? Typy[^1];
+            Tytul = r.Tytul.Length > 0 ? r.Tytul : $"{TypyRaportu.Nazwa(r.Typ)}: {nazwa}";
+            Opis = r.Opis ?? "";
+            Wykonawca = r.Wykonawca ?? "";
+            Uwagi = r.Uwagi ?? "";
+
+            Linie.Clear();
+            foreach (var z in zmiany)
+            {
+                Linie.Add(new ZmianaLinia($"@@ {z.Pole} @@", Brushes.DodgerBlue));
+                if (z.Stara is not null) Linie.Add(new ZmianaLinia($"- {z.Stara}", Brushes.IndianRed));
+                if (z.Nowa is not null) Linie.Add(new ZmianaLinia($"+ {z.Nowa}", Brushes.MediumSeaGreen));
+            }
+
+            if (zmiany.Count == 0)
+                Linie.Add(new ZmianaLinia(Loc.T("report_no_changes"), Brushes.Gray));
+        });
+    }
 
     /// <summary>Wykonuje akcję i mówi, czy się udała (błąd trafia do paska statusu).</summary>
     private async Task<bool> ProbujAsync(Func<Task> akcja)
@@ -89,11 +91,17 @@ public partial class RaportEdycjaViewModel : ViewModelBase
         return !blad;
     }
 
-    private Task ZapiszPolaAsync() => _repo.ZapiszSzkicAsync(
-        _id, Typ?.Kod ?? "zmiana", Tytul.Trim(), Nz(Opis), Nz(Wykonawca), Nz(Uwagi));
+    private Task ZapiszPolaAsync()
+    {
+        return _repo.ZapiszSzkicAsync(
+            _id, Typ?.Kod ?? "zmiana", Tytul.Trim(), Nz(Opis), Nz(Wykonawca), Nz(Uwagi));
+    }
 
     /// <summary>Zapisuje wpisane pola jako szkic (używane też przy zamknięciu okna krzyżykiem).</summary>
-    public Task<bool> ProbujZapisacSzkicAsync() => ProbujAsync(ZapiszPolaAsync);
+    public Task<bool> ProbujZapisacSzkicAsync()
+    {
+        return ProbujAsync(ZapiszPolaAsync);
+    }
 
     [RelayCommand]
     private async Task Przeloz()

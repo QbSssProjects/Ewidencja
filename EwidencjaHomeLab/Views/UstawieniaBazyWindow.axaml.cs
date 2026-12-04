@@ -7,7 +7,10 @@ namespace EwidencjaHomeLab.Views;
 public partial class UstawieniaBazyWindow : Window
 {
     // Bezparametrowy konstruktor wymagany przez loader/previewer Avalonii.
-    public UstawieniaBazyWindow() => InitializeComponent();
+    public UstawieniaBazyWindow()
+    {
+        InitializeComponent();
+    }
 
     public UstawieniaBazyWindow(UstawieniaBazyViewModel vm) : this()
     {

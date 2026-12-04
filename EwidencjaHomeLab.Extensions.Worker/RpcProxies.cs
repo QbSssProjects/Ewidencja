@@ -19,8 +19,6 @@ internal sealed class WorkerContext : IExtensionContext, IExtensionInformation
         Schema = new SchemaProxy(rpc);
         Storage = new StorageProxy(rpc);
         Files = new FilesProxy(rpc);
-        
-        
     }
 
     public string ExtensionId { get; }
@@ -68,18 +66,25 @@ internal sealed class HostRpc
         return r.Data?.Deserialize<OperationResult>(RpcJson.Options) ?? OperationResult.Ok();
     }
 
-    public void Fire(string operation, object payload) =>
+    public void Fire(string operation, object payload)
+    {
         _ = _peer.CallAsync(_id, operation, payload, ReadTimeout).ContinueWith(_ => { });
+    }
 }
 
 internal sealed class DataProxy : IExtensionDataApi
 {
     private readonly HostRpc _rpc;
 
-    public DataProxy(HostRpc rpc) => _rpc = rpc;
+    public DataProxy(HostRpc rpc)
+    {
+        _rpc = rpc;
+    }
 
-    public async Task<IReadOnlyList<DeviceDto>> GetDevicesAsync(CancellationToken ct = default) =>
-        await _rpc.ReadAsync<List<DeviceDto>>(RpcOperations.DevicesList, null, ct);
+    public async Task<IReadOnlyList<DeviceDto>> GetDevicesAsync(CancellationToken ct = default)
+    {
+        return await _rpc.ReadAsync<List<DeviceDto>>(RpcOperations.DevicesList, null, ct);
+    }
 
     public async Task<DeviceDto?> GetDeviceAsync(string id, CancellationToken ct = default)
     {
@@ -93,17 +98,25 @@ internal sealed class DataProxy : IExtensionDataApi
         }
     }
 
-    public async Task<IReadOnlyList<SetDto>> GetSetsAsync(CancellationToken ct = default) =>
-        await _rpc.ReadAsync<List<SetDto>>(RpcOperations.SetsList, null, ct);
+    public async Task<IReadOnlyList<SetDto>> GetSetsAsync(CancellationToken ct = default)
+    {
+        return await _rpc.ReadAsync<List<SetDto>>(RpcOperations.SetsList, null, ct);
+    }
 
-    public Task<OperationResult> CreateDeviceAsync(CreateDeviceRequest r, CancellationToken ct = default) =>
-        _rpc.WriteAsync(RpcOperations.DevicesCreate, r, ct);
+    public Task<OperationResult> CreateDeviceAsync(CreateDeviceRequest r, CancellationToken ct = default)
+    {
+        return _rpc.WriteAsync(RpcOperations.DevicesCreate, r, ct);
+    }
 
-    public Task<OperationResult> UpdateDeviceAsync(UpdateDeviceRequest r, CancellationToken ct = default) =>
-        _rpc.WriteAsync(RpcOperations.DevicesUpdate, r, ct);
+    public Task<OperationResult> UpdateDeviceAsync(UpdateDeviceRequest r, CancellationToken ct = default)
+    {
+        return _rpc.WriteAsync(RpcOperations.DevicesUpdate, r, ct);
+    }
 
-    public Task<OperationResult> DeleteDeviceAsync(DeleteDeviceRequest r, CancellationToken ct = default) =>
-        _rpc.WriteAsync(RpcOperations.DevicesDelete, r, ct);
+    public Task<OperationResult> DeleteDeviceAsync(DeleteDeviceRequest r, CancellationToken ct = default)
+    {
+        return _rpc.WriteAsync(RpcOperations.DevicesDelete, r, ct);
+    }
 }
 
 internal sealed class UiProxy : IExtensionUiApi
@@ -124,18 +137,23 @@ internal sealed class TabsProxy : IExtensionTabsApi
 {
     private readonly HostRpc _rpc;
 
-    public TabsProxy(HostRpc rpc) => _rpc = rpc;
+    public TabsProxy(HostRpc rpc)
+    {
+        _rpc = rpc;
+    }
 
     public async Task RegisterTabAsync(ExtensionTabDefinition definition, CancellationToken ct = default)
     {
         var result = await _rpc.WriteAsync(RpcOperations.TabsRegister, new RegisterTabRequest(definition), ct);
-        if (!result.Success) throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Tab rejected.");
+        if (!result.Success)
+            throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Tab rejected.");
     }
 
     public async Task UnregisterTabAsync(string tabId, CancellationToken ct = default)
     {
         var result = await _rpc.WriteAsync(RpcOperations.TabsUnregister, new UnregisterTabRequest(tabId), ct);
-        if (!result.Success) throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Request rejected.");
+        if (!result.Success)
+            throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Request rejected.");
     }
 }
 
@@ -143,83 +161,131 @@ internal sealed class SchemaProxy : IExtensionSchemaApi
 {
     private readonly HostRpc _rpc;
 
-    public SchemaProxy(HostRpc rpc) => _rpc = rpc;
+    public SchemaProxy(HostRpc rpc)
+    {
+        _rpc = rpc;
+    }
 
-    public Task<ExtensionSchemaStateDto> GetSchemaStateAsync(CancellationToken ct = default) =>
-        _rpc.ReadAsync<ExtensionSchemaStateDto>(RpcOperations.SchemaState, null, ct);
+    public Task<ExtensionSchemaStateDto> GetSchemaStateAsync(CancellationToken ct = default)
+    {
+        return _rpc.ReadAsync<ExtensionSchemaStateDto>(RpcOperations.SchemaState, null, ct);
+    }
 
-    public Task<MigrationPlanDto> PreviewMigrationsAsync(CancellationToken ct = default) =>
-        _rpc.ReadAsync<MigrationPlanDto>(RpcOperations.SchemaPreview, null, ct);
+    public Task<MigrationPlanDto> PreviewMigrationsAsync(CancellationToken ct = default)
+    {
+        return _rpc.ReadAsync<MigrationPlanDto>(RpcOperations.SchemaPreview, null, ct);
+    }
 
     // migracja może czekać na decyzję użytkownika w oknie hosta, więc limit czasu jak dla zapisów
-    public Task<MigrationResultDto> RequestMigrationAsync(string migrationId, CancellationToken ct = default) =>
-        _rpc.ReadAsync<MigrationResultDto>(RpcOperations.SchemaMigrate, new MigrationRequest(migrationId), ct, write: true);
+    public Task<MigrationResultDto> RequestMigrationAsync(string migrationId, CancellationToken ct = default)
+    {
+        return _rpc.ReadAsync<MigrationResultDto>(RpcOperations.SchemaMigrate, new MigrationRequest(migrationId), ct,
+            true);
+    }
 
-    public async Task<IReadOnlyList<ExtensionSchemaObjectDto>> GetOwnedObjectsAsync(CancellationToken ct = default) =>
-        await _rpc.ReadAsync<List<ExtensionSchemaObjectDto>>(RpcOperations.SchemaObjects, null, ct);
+    public async Task<IReadOnlyList<ExtensionSchemaObjectDto>> GetOwnedObjectsAsync(CancellationToken ct = default)
+    {
+        return await _rpc.ReadAsync<List<ExtensionSchemaObjectDto>>(RpcOperations.SchemaObjects, null, ct);
+    }
 }
 
 internal sealed class StorageProxy : IExtensionStorageApi
 {
-    public Task<ExtensionRowsDto> QueryAsync(ExtensionQueryRequest query, CancellationToken ct = default) =>
-        _rpc.ReadAsync<ExtensionRowsDto>(RpcOperations.ExtDataQuery, query, ct);
+    public Task<ExtensionRowsDto> QueryAsync(ExtensionQueryRequest query, CancellationToken ct = default)
+    {
+        return _rpc.ReadAsync<ExtensionRowsDto>(RpcOperations.ExtDataQuery, query, ct);
+    }
 
-    public async Task<long> CountAsync(string table, IReadOnlyList<QueryFilter>? where = null, CancellationToken ct = default) =>
-        (await _rpc.ReadAsync<CountDto>(RpcOperations.ExtDataCount, new ExtensionCountRequest(table, where), ct)).Count;
+    public async Task<long> CountAsync(string table, IReadOnlyList<QueryFilter>? where = null,
+        CancellationToken ct = default)
+    {
+        return (await _rpc.ReadAsync<CountDto>(RpcOperations.ExtDataCount, new ExtensionCountRequest(table, where), ct))
+            .Count;
+    }
 
-    public async Task<BatchResultDto> BatchAsync(IReadOnlyList<BatchOperation> operations, CancellationToken ct = default)
+    public async Task<BatchResultDto> BatchAsync(IReadOnlyList<BatchOperation> operations,
+        CancellationToken ct = default)
     {
         try
         {
-            return await _rpc.ReadAsync<BatchResultDto>(RpcOperations.ExtDataBatch, new ExtensionBatchRequest(operations), ct, write: true);
+            return await _rpc.ReadAsync<BatchResultDto>(RpcOperations.ExtDataBatch,
+                new ExtensionBatchRequest(operations), ct, true);
         }
         catch (ExtensionApiException ex)
         {
-            return new BatchResultDto(false, Array.Empty<string?>(), ex.Message, ex.Code, null); // np. rate_limited, denied
+            return new BatchResultDto(false, Array.Empty<string?>(), ex.Message, ex.Code,
+                null); // np. rate_limited, denied
         }
     }
 
     public Task<OperationResult> UpdateAsync(string table, IReadOnlyDictionary<string, JsonElement> key,
-        IReadOnlyDictionary<string, JsonElement> values, long expectedVersion, CancellationToken ct = default) =>
-        _rpc.WriteAsync(RpcOperations.ExtDataUpdate, new ExtensionUpdateRequest(table, key, values, expectedVersion), ct);
-    
+        IReadOnlyDictionary<string, JsonElement> values, long expectedVersion, CancellationToken ct = default)
+    {
+        return _rpc.WriteAsync(RpcOperations.ExtDataUpdate,
+            new ExtensionUpdateRequest(table, key, values, expectedVersion), ct);
+    }
+
     private readonly HostRpc _rpc;
 
-    public StorageProxy(HostRpc rpc) => _rpc = rpc;
+    public StorageProxy(HostRpc rpc)
+    {
+        _rpc = rpc;
+    }
 
-    public Task<ExtensionRowsDto> ListAsync(string table, int limit = 100, int offset = 0, CancellationToken ct = default) =>
-        _rpc.ReadAsync<ExtensionRowsDto>(RpcOperations.ExtDataList, new ExtensionRowsRequest(table, limit, offset), ct);
+    public Task<ExtensionRowsDto> ListAsync(string table, int limit = 100, int offset = 0,
+        CancellationToken ct = default)
+    {
+        return _rpc.ReadAsync<ExtensionRowsDto>(RpcOperations.ExtDataList,
+            new ExtensionRowsRequest(table, limit, offset), ct);
+    }
 
-    public Task<OperationResult> InsertAsync(string table, IReadOnlyDictionary<string, JsonElement> values, CancellationToken ct = default) =>
-        _rpc.WriteAsync(RpcOperations.ExtDataInsert, new ExtensionInsertRequest(table, values), ct);
+    public Task<OperationResult> InsertAsync(string table, IReadOnlyDictionary<string, JsonElement> values,
+        CancellationToken ct = default)
+    {
+        return _rpc.WriteAsync(RpcOperations.ExtDataInsert, new ExtensionInsertRequest(table, values), ct);
+    }
 
     public Task<OperationResult> UpdateAsync(string table, IReadOnlyDictionary<string, JsonElement> key,
-        IReadOnlyDictionary<string, JsonElement> values, CancellationToken ct = default) =>
-        _rpc.WriteAsync(RpcOperations.ExtDataUpdate, new ExtensionUpdateRequest(table, key, values), ct);
+        IReadOnlyDictionary<string, JsonElement> values, CancellationToken ct = default)
+    {
+        return _rpc.WriteAsync(RpcOperations.ExtDataUpdate, new ExtensionUpdateRequest(table, key, values), ct);
+    }
 
-    public Task<OperationResult> DeleteAsync(string table, IReadOnlyDictionary<string, JsonElement> key, CancellationToken ct = default) =>
-        _rpc.WriteAsync(RpcOperations.ExtDataDelete, new ExtensionDeleteRequest(table, key), ct);
+    public Task<OperationResult> DeleteAsync(string table, IReadOnlyDictionary<string, JsonElement> key,
+        CancellationToken ct = default)
+    {
+        return _rpc.WriteAsync(RpcOperations.ExtDataDelete, new ExtensionDeleteRequest(table, key), ct);
+    }
 }
 
 internal sealed class GridProxy : IExtensionGridApi
 {
     private readonly HostRpc _rpc;
 
-    public GridProxy(HostRpc rpc) => _rpc = rpc;
+    public GridProxy(HostRpc rpc)
+    {
+        _rpc = rpc;
+    }
 
-    public Task<GridSnapshot> GetGridAsync(string gridId, CancellationToken ct = default) =>
-        _rpc.ReadAsync<GridSnapshot>(RpcOperations.GridGet, new GridRequest(gridId), ct);
+    public Task<GridSnapshot> GetGridAsync(string gridId, CancellationToken ct = default)
+    {
+        return _rpc.ReadAsync<GridSnapshot>(RpcOperations.GridGet, new GridRequest(gridId), ct);
+    }
 
     public async Task RegisterColumnAsync(GridColumnDefinition column, CancellationToken ct = default)
     {
-        var result = await _rpc.WriteAsync(RpcOperations.GridRegisterColumn, new RegisterColumnRequest("devices", column), ct);
-        if (!result.Success) throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Column rejected.");
+        var result = await _rpc.WriteAsync(RpcOperations.GridRegisterColumn,
+            new RegisterColumnRequest("devices", column), ct);
+        if (!result.Success)
+            throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Column rejected.");
     }
 
     public async Task UnregisterColumnAsync(string columnId, CancellationToken ct = default)
     {
-        var result = await _rpc.WriteAsync(RpcOperations.GridUnregisterColumn, new UnregisterColumnRequest("devices", columnId), ct);
-        if (!result.Success) throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Request rejected.");
+        var result = await _rpc.WriteAsync(RpcOperations.GridUnregisterColumn,
+            new UnregisterColumnRequest("devices", columnId), ct);
+        if (!result.Success)
+            throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Request rejected.");
     }
 }
 
@@ -227,17 +293,36 @@ internal sealed class LoggerProxy : IExtensionLogger
 {
     private readonly HostRpc _rpc;
 
-    public LoggerProxy(HostRpc rpc) => _rpc = rpc;
+    public LoggerProxy(HostRpc rpc)
+    {
+        _rpc = rpc;
+    }
 
-    public void Information(string message) => _rpc.Fire(RpcOperations.LogWrite, new LogRequest("info", message));
-    public void Warning(string message) => _rpc.Fire(RpcOperations.LogWrite, new LogRequest("warn", message));
-    public void Error(string message) => _rpc.Fire(RpcOperations.LogWrite, new LogRequest("error", message));
+    public void Information(string message)
+    {
+        _rpc.Fire(RpcOperations.LogWrite, new LogRequest("info", message));
+    }
+
+    public void Warning(string message)
+    {
+        _rpc.Fire(RpcOperations.LogWrite, new LogRequest("warn", message));
+    }
+
+    public void Error(string message)
+    {
+        _rpc.Fire(RpcOperations.LogWrite, new LogRequest("error", message));
+    }
 }
+
 internal sealed class ActionsProxy : IExtensionActionsApi
 {
     private readonly IExtensionLocalizer _localizer;
-    public ActionsProxy(IExtensionLocalizer localizer) => _localizer = localizer;
-    
+
+    public ActionsProxy(IExtensionLocalizer localizer)
+    {
+        _localizer = localizer;
+    }
+
     private readonly ConcurrentDictionary<string, ActionHandler> _handlers = new(StringComparer.Ordinal);
 
     public void Register(string actionId, ActionHandler handler)
@@ -276,13 +361,20 @@ internal sealed class FilesProxy : IExtensionFilesApi
 {
     private readonly HostRpc _rpc;
 
-    public FilesProxy(HostRpc rpc) => _rpc = rpc;
+    public FilesProxy(HostRpc rpc)
+    {
+        _rpc = rpc;
+    }
 
-    public Task<StoredFileDto> GetInfoAsync(string fileId, CancellationToken ct = default) =>
-        _rpc.ReadAsync<StoredFileDto>(RpcOperations.FilesInfo, new FileIdRequest(fileId), ct);
+    public Task<StoredFileDto> GetInfoAsync(string fileId, CancellationToken ct = default)
+    {
+        return _rpc.ReadAsync<StoredFileDto>(RpcOperations.FilesInfo, new FileIdRequest(fileId), ct);
+    }
 
-    public async Task<Stream> OpenReadAsync(string fileId, CancellationToken ct = default) =>
-        new ChunkedReadStream(_rpc, await GetInfoAsync(fileId, ct));
+    public async Task<Stream> OpenReadAsync(string fileId, CancellationToken ct = default)
+    {
+        return new ChunkedReadStream(_rpc, await GetInfoAsync(fileId, ct));
+    }
 
     public async Task<StoredFileDto> WriteAsync(string fileName, Stream content, CancellationToken ct = default)
     {
@@ -298,27 +390,35 @@ internal sealed class FilesProxy : IExtensionFilesApi
             while ((read = await ReadFullAsync(content, buffer, ct)) > 0)
             {
                 var result = await _rpc.WriteAsync(
-                    RpcOperations.FilesAppend, new AppendChunkRequest(begin.UploadId, offset, Convert.ToBase64String(buffer, 0, read)), ct);
-                if (!result.Success) throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Upload failed.");
+                    RpcOperations.FilesAppend,
+                    new AppendChunkRequest(begin.UploadId, offset, Convert.ToBase64String(buffer, 0, read)), ct);
+                if (!result.Success)
+                    throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Upload failed.");
                 offset += read;
             }
 
-            return await _rpc.ReadAsync<StoredFileDto>(RpcOperations.FilesCommit, new UploadIdRequest(begin.UploadId), ct, write: true);
+            return await _rpc.ReadAsync<StoredFileDto>(RpcOperations.FilesCommit, new UploadIdRequest(begin.UploadId),
+                ct, true);
         }
         catch
         {
-            await _rpc.WriteAsync(RpcOperations.FilesAbort, new UploadIdRequest(begin.UploadId), CancellationToken.None);
+            await _rpc.WriteAsync(RpcOperations.FilesAbort, new UploadIdRequest(begin.UploadId),
+                CancellationToken.None);
             throw;
         }
     }
 
-    public Task<StoredFileDto> WriteAllBytesAsync(string fileName, ReadOnlyMemory<byte> content, CancellationToken ct = default) =>
-        WriteAsync(fileName, new MemoryStream(content.ToArray(), writable: false), ct);
+    public Task<StoredFileDto> WriteAllBytesAsync(string fileName, ReadOnlyMemory<byte> content,
+        CancellationToken ct = default)
+    {
+        return WriteAsync(fileName, new MemoryStream(content.ToArray(), false), ct);
+    }
 
     public async Task DeleteAsync(string fileId, CancellationToken ct = default)
     {
         var result = await _rpc.WriteAsync(RpcOperations.FilesDelete, new FileIdRequest(fileId), ct);
-        if (!result.Success) throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Delete failed.");
+        if (!result.Success)
+            throw new ExtensionApiException(result.ErrorCode ?? "error", result.Error ?? "Delete failed.");
     }
 
     private static async Task<int> ReadFullAsync(Stream stream, byte[] buffer, CancellationToken ct)
@@ -385,8 +485,10 @@ internal sealed class ChunkedReadStream : Stream
         if (_block.Length == 0) throw new EndOfStreamException("The host returned an empty chunk.");
     }
 
-    public override int Read(byte[] buffer, int offset, int count) =>
-        ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        return ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+    }
 
     public override long Seek(long offset, SeekOrigin origin)
     {
@@ -400,7 +502,17 @@ internal sealed class ChunkedReadStream : Stream
         return _position;
     }
 
-    public override void Flush() { }
-    public override void SetLength(long value) => throw new NotSupportedException();
-    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override void Flush()
+    {
+    }
+
+    public override void SetLength(long value)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override void Write(byte[] buffer, int offset, int count)
+    {
+        throw new NotSupportedException();
+    }
 }

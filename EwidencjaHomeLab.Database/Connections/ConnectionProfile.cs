@@ -40,6 +40,7 @@ public sealed class ConnectionProfile
 
     /// <summary>Opcjonalne konto migracyjne (DDL). Brak = migracje próbują konta runtime albo kończą się skryptem dla administratora.</summary>
     public string? MigrationUsername { get; set; }
+
     public string? MigrationSecretReference { get; set; }
 
     public bool IsDefault { get; set; }
@@ -47,20 +48,34 @@ public sealed class ConnectionProfile
     public DateTimeOffset? LastUsedAt { get; set; }
     public DateTimeOffset? LastSuccessfulConnectionAt { get; set; }
 
-    [JsonIgnore]
-    public string Description => $"{Username}@{Host}:{Port}/{DatabaseName}";
+    [JsonIgnore] public string Description => $"{Username}@{Host}:{Port}/{DatabaseName}";
 
-    [JsonIgnore]
-    public bool HasMigrationAccount => !string.IsNullOrWhiteSpace(MigrationUsername);
+    [JsonIgnore] public bool HasMigrationAccount => !string.IsNullOrWhiteSpace(MigrationUsername);
 
-    public override string ToString() => string.IsNullOrWhiteSpace(DisplayName) ? Description : DisplayName;
+    public override string ToString()
+    {
+        return string.IsNullOrWhiteSpace(DisplayName) ? Description : DisplayName;
+    }
 
-    public ConnectionProfile Clone() => (ConnectionProfile)MemberwiseClone();
+    public ConnectionProfile Clone()
+    {
+        return (ConnectionProfile)MemberwiseClone();
+    }
 
-    public static string NewId() => "p-" + Guid.NewGuid().ToString("N")[..12];
+    public static string NewId()
+    {
+        return "p-" + Guid.NewGuid().ToString("N")[..12];
+    }
 
-    public static string RuntimeSecretKey(string profileId) => $"ehm/connection/{profileId}";
-    public static string MigrationSecretKey(string profileId) => $"ehm/connection/{profileId}/migration";
+    public static string RuntimeSecretKey(string profileId)
+    {
+        return $"ehm/connection/{profileId}";
+    }
+
+    public static string MigrationSecretKey(string profileId)
+    {
+        return $"ehm/connection/{profileId}/migration";
+    }
 
     /// <returns>Lista błędów walidacji (kody); pusta = profil poprawny.</returns>
     public IReadOnlyList<string> Validate()

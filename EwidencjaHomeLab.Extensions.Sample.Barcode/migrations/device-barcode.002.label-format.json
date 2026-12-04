@@ -1,6 +1,22 @@
 {
   "operations": [
-    { "op": "addColumn", "table": "label_prints", "column": { "name": "label_format", "type": "text", "nullable": false, "default": "CODE_128" } },
-    { "op": "createIndex", "name": "ix_label_prints_device", "table": "label_prints", "keys": [ "device_id" ] }
+    {
+      "op": "addColumn",
+      "table": "label_prints",
+      "column": {
+        "name": "label_format",
+        "type": "text",
+        "nullable": false,
+        "default": "CODE_128"
+      }
+    },
+    {
+      "op": "createIndex",
+      "name": "ix_label_prints_device",
+      "table": "label_prints",
+      "keys": [
+        "device_id"
+      ]
+    }
   ]
 }

@@ -3,7 +3,12 @@ using EwidencjaHomeLab.Database.Schema;
 namespace EwidencjaHomeLab.Database.Extensions;
 
 /// <summary>Zależność obiektu spoza zakresu rozszerzenia od jego obiektu (FK z innego schematu, widok, …).</summary>
-public sealed record ExternalDependency(string DependentSchema, string DependentObject, string DependentKind, string TargetSchema, string TargetObject);
+public sealed record ExternalDependency(
+    string DependentSchema,
+    string DependentObject,
+    string DependentKind,
+    string TargetSchema,
+    string TargetObject);
 
 public sealed record UninstallPlan(
     string ExtensionId,
@@ -20,7 +25,10 @@ public sealed record UninstallPlan(
 
     public bool CanExecute => Policy == UninstallPolicy.KeepData || Blockers.Count == 0;
 
-    public int CountOf(SchemaObjectType t) => Objects.Count(o => o.ObjectType == t);
+    public int CountOf(SchemaObjectType t)
+    {
+        return Objects.Count(o => o.ObjectType == t);
+    }
 }
 
 /// <summary>
@@ -41,12 +49,14 @@ public static class UninstallPlanner
         var warnings = new List<string>();
 
         if (policy == UninstallPolicy.KeepData)
-            return new UninstallPlan(extensionId, policy, mine, Array.Empty<RegistryObject>(), Array.Empty<RegistryObject>(),
+            return new UninstallPlan(extensionId, policy, mine, Array.Empty<RegistryObject>(),
+                Array.Empty<RegistryObject>(),
                 Array.Empty<string>(), blockers, warnings);
 
         var toDrop = new List<RegistryObject>();
         var missing = new List<RegistryObject>();
-        var ownSchemas = mine.Where(o => o.ObjectType == SchemaObjectType.Schema).Select(o => o.ObjectName).ToHashSet(StringComparer.Ordinal);
+        var ownSchemas = mine.Where(o => o.ObjectType == SchemaObjectType.Schema).Select(o => o.ObjectName)
+            .ToHashSet(StringComparer.Ordinal);
 
         foreach (var o in mine)
         {
@@ -56,11 +66,14 @@ public static class UninstallPlanner
                 continue;
             }
 
-            var others = registry.Where(r => r.ExtensionId != extensionId && r.ObjectType == o.ObjectType && r.SchemaName == o.SchemaName &&
-                                             r.ObjectName == o.ObjectName && r.ParentObjectName == o.ParentObjectName).ToList();
+            var others = registry.Where(r => r.ExtensionId != extensionId && r.ObjectType == o.ObjectType &&
+                                             r.SchemaName == o.SchemaName &&
+                                             r.ObjectName == o.ObjectName && r.ParentObjectName == o.ParentObjectName)
+                .ToList();
             if (others.Count > 0)
             {
-                blockers.Add($"{o.ObjectType} {o.Path}: also owned by {string.Join(", ", others.Select(x => x.ExtensionId))}");
+                blockers.Add(
+                    $"{o.ObjectType} {o.Path}: also owned by {string.Join(", ", others.Select(x => x.ExtensionId))}");
                 continue;
             }
 
@@ -69,13 +82,15 @@ public static class UninstallPlanner
             {
                 if (o.ObjectType != SchemaObjectType.Column)
                 {
-                    blockers.Add($"{o.ObjectType} {o.Path}: shared object – only column contributions can be removed automatically");
+                    blockers.Add(
+                        $"{o.ObjectType} {o.Path}: shared object – only column contributions can be removed automatically");
                     continue;
                 }
             }
             else if (!inOwnSchema)
             {
-                blockers.Add($"{o.ObjectType} {o.Path}: exclusive object outside the extension schema – not removed automatically");
+                blockers.Add(
+                    $"{o.ObjectType} {o.Path}: exclusive object outside the extension schema – not removed automatically");
                 continue;
             }
 
@@ -88,34 +103,48 @@ public static class UninstallPlanner
             .Select(o => (o.SchemaName, o.ObjectName)).ToHashSet();
         foreach (var d in externalDependencies.Where(d => dropTables.Contains((d.TargetSchema, d.TargetObject))))
             if (!dropTables.Contains((d.DependentSchema, d.DependentObject)))
-                blockers.Add($"{d.DependentKind} {d.DependentSchema}.{d.DependentObject} depends on {d.TargetSchema}.{d.TargetObject}");
+                blockers.Add(
+                    $"{d.DependentKind} {d.DependentSchema}.{d.DependentObject} depends on {d.TargetSchema}.{d.TargetObject}");
 
         // schemat: tylko gdy po usunięciu nie zostanie w nim nic niezarejestrowanego
         foreach (var schema in toDrop.Where(o => o.ObjectType == SchemaObjectType.Schema).ToList())
         {
-            var leftovers = cat.Relations.Where(r => r.Schema == schema.ObjectName && r.Kind is 'r' or 'p' or 'v' or 'm')
+            var leftovers = cat.Relations
+                .Where(r => r.Schema == schema.ObjectName && r.Kind is 'r' or 'p' or 'v' or 'm')
                 .Where(r => !dropTables.Contains((r.Schema, r.Name))).Select(r => r.Name).ToList();
-            leftovers.AddRange(cat.Functions.Where(f => f.Schema == schema.ObjectName && mine.All(m => m.ObjectName != f.Name)).Select(f => f.Name + "()"));
+            leftovers.AddRange(cat.Functions
+                .Where(f => f.Schema == schema.ObjectName && mine.All(m => m.ObjectName != f.Name))
+                .Select(f => f.Name + "()"));
             if (leftovers.Count > 0)
             {
                 toDrop.Remove(schema);
-                warnings.Add($"schema {schema.ObjectName} is kept: it contains unregistered objects ({string.Join(", ", leftovers)})");
+                warnings.Add(
+                    $"schema {schema.ObjectName} is kept: it contains unregistered objects ({string.Join(", ", leftovers)})");
             }
         }
 
         var statements = new List<string>();
         if (blockers.Count == 0)
         {
-            string Q(string n) => SqlText.Ident(n);
+            string Q(string n)
+            {
+                return SqlText.Ident(n);
+            }
+
             foreach (var o in toDrop.Where(o => o.ObjectType == SchemaObjectType.Trigger))
                 statements.Add($"DROP TRIGGER {Q(o.ObjectName)} ON {Q(o.SchemaName)}.{Q(o.ParentObjectName)}");
             foreach (var o in toDrop.Where(o => o.ObjectType == SchemaObjectType.View))
                 statements.Add($"DROP VIEW {Q(o.SchemaName)}.{Q(o.ObjectName)}");
-            foreach (var o in toDrop.Where(o => o.ObjectType == SchemaObjectType.Index && !dropTables.Contains((o.SchemaName, o.ParentObjectName))))
+            foreach (var o in toDrop.Where(o =>
+                         o.ObjectType == SchemaObjectType.Index &&
+                         !dropTables.Contains((o.SchemaName, o.ParentObjectName))))
                 statements.Add($"DROP INDEX {Q(o.SchemaName)}.{Q(o.ObjectName)}");
-            foreach (var o in toDrop.Where(o => o.ObjectType == SchemaObjectType.Column && !dropTables.Contains((o.SchemaName, o.ParentObjectName))))
+            foreach (var o in toDrop.Where(o =>
+                         o.ObjectType == SchemaObjectType.Column &&
+                         !dropTables.Contains((o.SchemaName, o.ParentObjectName))))
                 statements.Add($"ALTER TABLE {Q(o.SchemaName)}.{Q(o.ParentObjectName)} DROP COLUMN {Q(o.ObjectName)}");
-            foreach (var o in OrderTablesForDrop(toDrop.Where(o => o.ObjectType == SchemaObjectType.Table).ToList(), cat))
+            foreach (var o in OrderTablesForDrop(toDrop.Where(o => o.ObjectType == SchemaObjectType.Table).ToList(),
+                         cat))
                 statements.Add($"DROP TABLE {Q(o.SchemaName)}.{Q(o.ObjectName)}");
             foreach (var o in toDrop.Where(o => o.ObjectType == SchemaObjectType.Function))
                 statements.Add($"DROP FUNCTION {Q(o.SchemaName)}.{Q(o.ObjectName)}");
@@ -135,7 +164,9 @@ public static class UninstallPlanner
         var result = new List<RegistryObject>();
         while (remaining.Count > 0)
         {
-            var next = remaining.FirstOrDefault(t => !remaining.Any(other => other != t && References(cat, other, t))) ?? remaining[0];
+            var next =
+                remaining.FirstOrDefault(t => !remaining.Any(other => other != t && References(cat, other, t))) ??
+                remaining[0];
             result.Add(next);
             remaining.Remove(next);
         }
@@ -143,8 +174,14 @@ public static class UninstallPlanner
         return result;
     }
 
-    private static bool References(DatabaseCatalog cat, RegistryObject from, RegistryObject to) =>
-        cat.ConstraintsOf(from.SchemaName, from.ObjectName).Any(c => c.Kind == 'f' &&
-            (c.Definition.Contains($"REFERENCES {to.SchemaName}.{to.ObjectName}(", StringComparison.Ordinal) ||
-             c.Definition.Contains($"REFERENCES {to.ObjectName}(", StringComparison.Ordinal)));
+    private static bool References(DatabaseCatalog cat, RegistryObject from, RegistryObject to)
+    {
+        return cat.ConstraintsOf(from.SchemaName, from.ObjectName).Any(c => c.Kind == 'f' &&
+                                                                            (c.Definition.Contains(
+                                                                                 $"REFERENCES {to.SchemaName}.{to.ObjectName}(",
+                                                                                 StringComparison.Ordinal) ||
+                                                                             c.Definition.Contains(
+                                                                                 $"REFERENCES {to.ObjectName}(",
+                                                                                 StringComparison.Ordinal)));
+    }
 }

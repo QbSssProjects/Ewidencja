@@ -26,43 +26,56 @@ public partial class RaportyViewModel : ViewModelBase
     public RaportyViewModel(InwentarzRepository repo)
     {
         _repo = repo;
-        Loc.Instance.PropertyChanged += (_, _) => OnPropertyChanged(nameof(NaglowekZakladki)); // nagłówek zakładki po zmianie języka
+        Loc.Instance.PropertyChanged +=
+            (_, _) => OnPropertyChanged(nameof(NaglowekZakladki)); // nagłówek zakładki po zmianie języka
     }
 
-    public Task OdswiezAsync() => RunAsync(async () =>
+    public Task OdswiezAsync()
     {
-        var lista = await _repo.RaportyAsync();
+        return RunAsync(async () =>
+        {
+            var lista = await _repo.RaportyAsync();
 
-        Szkice.Clear();
-        Gotowe.Clear();
-        foreach (var r in lista)
-            (r.Gotowy ? Gotowe : Szkice).Add(r);
+            Szkice.Clear();
+            Gotowe.Clear();
+            foreach (var r in lista)
+                (r.Gotowy ? Gotowe : Szkice).Add(r);
 
-        OnPropertyChanged(nameof(NaglowekZakladki));
-    });
+            OnPropertyChanged(nameof(NaglowekZakladki));
+        });
+    }
 
     [RelayCommand]
-    private Task Odswiez() => OdswiezAsync();
+    private Task Odswiez()
+    {
+        return OdswiezAsync();
+    }
 
     [RelayCommand]
-    private Task OdrzucSzkic() => RunAsync(async () =>
+    private Task OdrzucSzkic()
     {
-        if (WybranySzkic is null) return;
+        return RunAsync(async () =>
+        {
+            if (WybranySzkic is null) return;
 
-        await _repo.OdrzucSzkicAsync(WybranySzkic.Id);
-        await OdswiezAsync();
-        Status = Loc.T("st_report_discarded");
-    });
+            await _repo.OdrzucSzkicAsync(WybranySzkic.Id);
+            await OdswiezAsync();
+            Status = Loc.T("st_report_discarded");
+        });
+    }
 
     [RelayCommand]
-    private Task UsunGotowy() => RunAsync(async () =>
+    private Task UsunGotowy()
     {
-        if (WybranyGotowy is null) return;
+        return RunAsync(async () =>
+        {
+            if (WybranyGotowy is null) return;
 
-        await _repo.UsunRaportAsync(WybranyGotowy.Id);
-        await OdswiezAsync();
-        Status = Loc.T("st_report_deleted");
-    });
+            await _repo.UsunRaportAsync(WybranyGotowy.Id);
+            await OdswiezAsync();
+            Status = Loc.T("st_report_deleted");
+        });
+    }
 
     /// <summary>PDF gotowego raportu z bazy; null, gdy raport wygasł lub nie istnieje.</summary>
     public async Task<(string Numer, byte[] Pdf)?> PobierzPdfAsync(long id)

@@ -9,60 +9,71 @@ public sealed partial class InwentarzRepository
 {
     /// <summary>Lista kolumn raportu używana we wspólnych zapytaniach odczytujących raporty.</summary>
     private const string KolumnyRaportu = """
-        r.id, r.numer, r.obiekt_id, COALESCE(u.nazwa, z.nazwa), r.typ, r.stan, r.tytul, r.opis, r.wykonawca, r.uwagi,
-        r.utworzono, r.wygenerowano, r.wygasa, (SELECT count(*) FROM zmiany m WHERE m.raport_id = r.id)
-        """;
+                                          r.id, r.numer, r.obiekt_id, COALESCE(u.nazwa, z.nazwa), r.typ, r.stan, r.tytul, r.opis, r.wykonawca, r.uwagi,
+                                          r.utworzono, r.wygenerowano, r.wygasa, (SELECT count(*) FROM zmiany m WHERE m.raport_id = r.id)
+                                          """;
 
     private const string ZrodloRaportu = """
-        FROM raporty r
-        LEFT JOIN urzadzenia u ON u.id = r.obiekt_id
-        LEFT JOIN zestawy z ON z.id = r.obiekt_id
-        """;
+                                         FROM raporty r
+                                         LEFT JOIN urzadzenia u ON u.id = r.obiekt_id
+                                         LEFT JOIN zestawy z ON z.id = r.obiekt_id
+                                         """;
 
     /// <summary>Mapuje bieżący wiersz zapytania raportowego na model <see cref="Raport"/>.</summary>
     /// <param name="r">Czytnik ustawiony na wierszu w układzie zgodnym z <see cref="KolumnyRaportu"/>.</param>
     /// <returns>Raport z datami przeliczonymi na czas lokalny.</returns>
-    private static Raport MapRaport(NpgsqlDataReader r) => new(
-        r.GetInt64(0), Str(r, 1), r.GetString(2), Str(r, 3), r.GetString(4), r.GetString(5), r.GetString(6),
-        Str(r, 7), Str(r, 8), Str(r, 9),
-        r.GetDateTime(10).ToLocalTime(),
-        r.IsDBNull(11) ? null : r.GetDateTime(11).ToLocalTime(),
-        r.IsDBNull(12) ? null : r.GetDateTime(12).ToLocalTime(),
-        r.GetInt64(13));
+    private static Raport MapRaport(NpgsqlDataReader r)
+    {
+        return new Raport(
+            r.GetInt64(0), Str(r, 1), r.GetString(2), Str(r, 3), r.GetString(4), r.GetString(5), r.GetString(6),
+            Str(r, 7), Str(r, 8), Str(r, 9),
+            r.GetDateTime(10).ToLocalTime(),
+            r.IsDBNull(11) ? null : r.GetDateTime(11).ToLocalTime(),
+            r.IsDBNull(12) ? null : r.GetDateTime(12).ToLocalTime(),
+            r.GetInt64(13));
+    }
 
     // ---------- listy i odczyt ----------
 
     /// <summary>Pobiera wszystkie szkice oraz gotowe raporty, które nie wygasły.</summary>
     /// <returns>Raporty posortowane od najnowszego utworzenia lub wygenerowania.</returns>
     /// <example><code>List&lt;Raport&gt; raporty = await repo.RaportyAsync();</code></example>
-    public Task<List<Raport>> RaportyAsync() => QueryAsync(
-        $"""
-        SELECT {KolumnyRaportu}
-        {ZrodloRaportu}
-        WHERE r.stan = 'szkic' OR r.wygasa > now()
-        ORDER BY COALESCE(r.wygenerowano, r.utworzono) DESC
-        """,
-        MapRaport);
+    public Task<List<Raport>> RaportyAsync()
+    {
+        return QueryAsync(
+            $"""
+             SELECT {KolumnyRaportu}
+             {ZrodloRaportu}
+             WHERE r.stan = 'szkic' OR r.wygasa > now()
+             ORDER BY COALESCE(r.wygenerowano, r.utworzono) DESC
+             """,
+            MapRaport);
+    }
 
     /// <summary>Pobiera raport o podanym identyfikatorze, niezależnie od jego stanu.</summary>
     /// <param name="id">Identyfikator raportu.</param>
     /// <returns>Raport albo <see langword="null"/>, jeśli nie znaleziono takiego identyfikatora.</returns>
-    public async Task<Raport?> RaportAsync(long id) =>
-        (await QueryAsync(
+    public async Task<Raport?> RaportAsync(long id)
+    {
+        return (await QueryAsync(
             $"""
-            SELECT {KolumnyRaportu}
-            {ZrodloRaportu}
-            WHERE r.id = @id
-            """,
+             SELECT {KolumnyRaportu}
+             {ZrodloRaportu}
+             WHERE r.id = @id
+             """,
             MapRaport, P("id", id))).FirstOrDefault();
+    }
 
     /// <summary>Pobiera historię zmian zapisaną w raporcie.</summary>
     /// <param name="raportId">Identyfikator raportu.</param>
     /// <returns>Zmiany w kolejności ich zarejestrowania.</returns>
-    public Task<List<Zmiana>> ZmianyRaportuAsync(long raportId) => QueryAsync(
-        "SELECT pole, stara, nowa FROM zmiany WHERE raport_id = @r ORDER BY id",
-        r => new Zmiana(r.GetString(0), Str(r, 1), Str(r, 2)),
-        P("r", raportId));
+    public Task<List<Zmiana>> ZmianyRaportuAsync(long raportId)
+    {
+        return QueryAsync(
+            "SELECT pole, stara, nowa FROM zmiany WHERE raport_id = @r ORDER BY id",
+            r => new Zmiana(r.GetString(0), Str(r, 1), Str(r, 2)),
+            P("r", raportId));
+    }
 
     /// <summary>Pobiera numer i PDF gotowego raportu, o ile raport nie wygasł.</summary>
     /// <param name="id">Identyfikator raportu.</param>
@@ -101,7 +112,8 @@ public sealed partial class InwentarzRepository
         string? istniejacyTyp = null;
 
         await using (var szukaj = new NpgsqlCommand(
-            "SELECT id, typ FROM raporty WHERE stan = 'szkic' AND obiekt_id = @o ORDER BY id DESC LIMIT 1", conn, tx))
+                         "SELECT id, typ FROM raporty WHERE stan = 'szkic' AND obiekt_id = @o ORDER BY id DESC LIMIT 1",
+                         conn, tx))
         {
             szukaj.Parameters.Add(P("o", obiektId));
             await using var r = await szukaj.ExecuteReaderAsync();
@@ -120,7 +132,8 @@ public sealed partial class InwentarzRepository
                 "INSERT INTO raporty (obiekt_id, typ) VALUES (@o, @t) RETURNING id", conn, tx);
             ins.Parameters.AddRange(new[] { P("o", obiektId), P("t", typ) });
             id = Convert.ToInt64(await ins.ExecuteScalarAsync()
-                                 ?? throw new InvalidOperationException("INSERT INTO raporty nie zwrócił identyfikatora."));
+                                 ?? throw new InvalidOperationException(
+                                     "INSERT INTO raporty nie zwrócił identyfikatora."));
         }
         else
         {
@@ -150,50 +163,68 @@ public sealed partial class InwentarzRepository
     /// <param name="uwagi">Opcjonalne uwagi.</param>
     /// <returns>Liczba zaktualizowanych wierszy; zero, jeśli raport nie istnieje lub nie jest szkicem.</returns>
     public Task<int> ZapiszSzkicAsync(
-        long id, string typ, string tytul, string? opis, string? wykonawca, string? uwagi) => ExecAsync(
-        """
-        UPDATE raporty
-        SET typ = @t, tytul = @tyt, opis = @o, wykonawca = @w, uwagi = @u
-        WHERE id = @id AND stan = 'szkic'
-        """,
-        P("id", id), P("t", typ), P("tyt", tytul), P("o", opis), P("w", wykonawca), P("u", uwagi));
+        long id, string typ, string tytul, string? opis, string? wykonawca, string? uwagi)
+    {
+        return ExecAsync(
+            """
+            UPDATE raporty
+            SET typ = @t, tytul = @tyt, opis = @o, wykonawca = @w, uwagi = @u
+            WHERE id = @id AND stan = 'szkic'
+            """,
+            P("id", id), P("t", typ), P("tyt", tytul), P("o", opis), P("w", wykonawca), P("u", uwagi));
+    }
 
     /// <summary>Odrzuca szkic raportu i usuwa jego listę zmian; zapisane dane obiektu pozostają bez zmian.</summary>
     /// <param name="id">Identyfikator szkicu do odrzucenia.</param>
     /// <returns>Liczba usuniętych wierszy.</returns>
-    public Task<int> OdrzucSzkicAsync(long id) => ExecAsync(
-        "DELETE FROM raporty WHERE id = @id AND stan = 'szkic'", P("id", id));
+    public Task<int> OdrzucSzkicAsync(long id)
+    {
+        return ExecAsync(
+            "DELETE FROM raporty WHERE id = @id AND stan = 'szkic'", P("id", id));
+    }
 
     /// <summary>Usuwa raport o podanym identyfikatorze.</summary>
     /// <param name="id">Identyfikator raportu.</param>
     /// <returns>Liczba usuniętych wierszy.</returns>
-    public Task<int> UsunRaportAsync(long id) => ExecAsync(
-        "DELETE FROM raporty WHERE id = @id", P("id", id));
+    public Task<int> UsunRaportAsync(long id)
+    {
+        return ExecAsync(
+            "DELETE FROM raporty WHERE id = @id", P("id", id));
+    }
 
     // ---------- generowanie ----------
 
     /// <summary>Rezerwuje numer raportu z prefiksem R; kolejne wywołanie dla tego szkicu zachowuje ten sam numer.</summary>
     /// <param name="id">Identyfikator szkicu, dla którego ma być zarezerwowany numer.</param>
     /// <returns>Zarezerwowany numer raportu.</returns>
-    public Task<string> RezerwujNumerAsync(long id) => ScalarAsync<string>(
-        "UPDATE raporty SET numer = COALESCE(numer, generuj_id('R')) WHERE id = @id AND stan = 'szkic' RETURNING numer",
-        P("id", id));
+    public Task<string> RezerwujNumerAsync(long id)
+    {
+        return ScalarAsync<string>(
+            "UPDATE raporty SET numer = COALESCE(numer, generuj_id('R')) WHERE id = @id AND stan = 'szkic' RETURNING numer",
+            P("id", id));
+    }
 
     /// <summary>Zapisuje plik PDF, oznacza szkic jako gotowy i ustawia jego wygaśnięcie za 30 dni.</summary>
     /// <param name="id">Identyfikator szkicu do zakończenia.</param>
     /// <param name="pdf">Zawartość wygenerowanego dokumentu PDF.</param>
     /// <returns>Liczba zaktualizowanych wierszy; zero, jeżeli raport nie jest szkicem.</returns>
-    public Task<int> ZakonczRaportAsync(long id, byte[] pdf) => ExecAsync(
-        """
-        UPDATE raporty
-        SET stan = 'gotowy', wygenerowano = now(), wygasa = now() + interval '30 days', pdf = @pdf
-        WHERE id = @id AND stan = 'szkic'
-        """,
-        P("id", id), P("pdf", pdf));
+    public Task<int> ZakonczRaportAsync(long id, byte[] pdf)
+    {
+        return ExecAsync(
+            """
+            UPDATE raporty
+            SET stan = 'gotowy', wygenerowano = now(), wygasa = now() + interval '30 days', pdf = @pdf
+            WHERE id = @id AND stan = 'szkic'
+            """,
+            P("id", id), P("pdf", pdf));
+    }
 
     /// <summary>Uruchamia bazową procedurę usuwającą wygasłe raporty.</summary>
     /// <returns>Liczba raportów usuniętych przez procedurę.</returns>
-    public Task<int> UsunWygasleRaportyAsync() => ScalarAsync<int>("SELECT usun_wygasle_raporty()");
+    public Task<int> UsunWygasleRaportyAsync()
+    {
+        return ScalarAsync<int>("SELECT usun_wygasle_raporty()");
+    }
 
     /// <summary>Pobiera aktualną kartę urządzenia lub zestawu, aby dołączyć stan obiektu do raportu.</summary>
     /// <param name="obiektId">Identyfikator urządzenia lub zestawu.</param>

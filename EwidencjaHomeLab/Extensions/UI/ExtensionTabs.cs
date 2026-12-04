@@ -5,8 +5,12 @@ namespace EwidencjaHomeLab.Extensions.UI;
 
 /// <summary>Zakładka zarejestrowana przez rozszerzenie (host trzyma definicję, rozszerzenie nie ma dostępu do kontrolek).</summary>
 public sealed record ExtensionTabRegistration(
-    string OwnerId, string OwnerName, ExtensionTabDefinition Definition, string Table,
-    IReadOnlyList<ExtensionActionDefinition> Actions, IReadOnlyList<QueryOrder>? OrderBy = null,
+    string OwnerId,
+    string OwnerName,
+    ExtensionTabDefinition Definition,
+    string Table,
+    IReadOnlyList<ExtensionActionDefinition> Actions,
+    IReadOnlyList<QueryOrder>? OrderBy = null,
     IReadOnlyList<ExtensionTabColumn>? Columns = null);
 
 /// <summary>
@@ -20,7 +24,8 @@ public sealed partial class ExtensionTabRegistry
 
     public static readonly IReadOnlyDictionary<string, string> Icons = new Dictionary<string, string>
     {
-        ["puzzle"] = "✦", ["barcode"] = "▥", ["printer"] = "⎙", ["table"] = "▦", ["chart"] = "◔", ["list"] = "☰", ["tag"] = "◈"
+        ["puzzle"] = "✦", ["barcode"] = "▥", ["printer"] = "⎙", ["table"] = "▦", ["chart"] = "◔", ["list"] = "☰",
+        ["tag"] = "◈"
     };
 
     private readonly object _lock = new();
@@ -31,7 +36,10 @@ public sealed partial class ExtensionTabRegistry
 
     public IReadOnlyList<ExtensionTabRegistration> Snapshot()
     {
-        lock (_lock) return _tabs.OrderBy(t => t.Definition.Order).ThenBy(t => t.Definition.Id, StringComparer.Ordinal).ToList();
+        lock (_lock)
+        {
+            return _tabs.OrderBy(t => t.Definition.Order).ThenBy(t => t.Definition.Id, StringComparer.Ordinal).ToList();
+        }
     }
 
     [GeneratedRegex("^[a-z0-9][a-z0-9._-]{1,63}$")]
@@ -52,7 +60,8 @@ public sealed partial class ExtensionTabRegistry
         if (tab.ViewType != "data-table") return "Unsupported view type. Supported: data-table.";
 
         var src = SourceRegex().Match(tab.DataSourceId ?? "");
-        if (!src.Success) return "Invalid data source. Expected table:<name>[;sort=[-]column] from the extension's own schema.";
+        if (!src.Success)
+            return "Invalid data source. Expected table:<name>[;sort=[-]column] from the extension's own schema.";
         if (manifest.Database is null) return "Data-table tabs require an extension database schema.";
 
         var title = (tab.Title ?? "").Trim();
@@ -65,7 +74,8 @@ public sealed partial class ExtensionTabRegistry
             Order = Math.Clamp(tab.Order, 0, 1000)
         };
 
-        var actions = manifest.Ui?.Actions?.Where(a => a.TabId == tab.Id).ToList() ?? new List<ExtensionActionDefinition>();
+        var actions = manifest.Ui?.Actions?.Where(a => a.TabId == tab.Id).ToList() ??
+                      new List<ExtensionActionDefinition>();
         var order = src.Groups[3].Success
             ? new[] { new QueryOrder(src.Groups[3].Value, src.Groups[2].Value == "-") }
             : null;
@@ -73,8 +83,10 @@ public sealed partial class ExtensionTabRegistry
         lock (_lock)
         {
             _tabs.RemoveAll(t => t.OwnerId == ownerId && t.Definition.Id == tab.Id);
-            if (_tabs.Count(t => t.OwnerId == ownerId) >= MaxTabsPerExtension) return $"Limit of {MaxTabsPerExtension} tabs per extension.";
-            _tabs.Add(new ExtensionTabRegistration(ownerId, ownerName, normalized, src.Groups[1].Value, actions, order, manifest.Ui?.Tabs?.FirstOrDefault(t => t.Id == tab.Id)?.Columns));
+            if (_tabs.Count(t => t.OwnerId == ownerId) >= MaxTabsPerExtension)
+                return $"Limit of {MaxTabsPerExtension} tabs per extension.";
+            _tabs.Add(new ExtensionTabRegistration(ownerId, ownerName, normalized, src.Groups[1].Value, actions, order,
+                manifest.Ui?.Tabs?.FirstOrDefault(t => t.Id == tab.Id)?.Columns));
         }
 
         Changed?.Invoke();
@@ -84,7 +96,11 @@ public sealed partial class ExtensionTabRegistry
     public bool Unregister(string ownerId, string tabId)
     {
         int removed;
-        lock (_lock) removed = _tabs.RemoveAll(t => t.OwnerId == ownerId && t.Definition.Id == tabId);
+        lock (_lock)
+        {
+            removed = _tabs.RemoveAll(t => t.OwnerId == ownerId && t.Definition.Id == tabId);
+        }
+
         if (removed > 0) Changed?.Invoke();
         return removed > 0;
     }
@@ -92,7 +108,11 @@ public sealed partial class ExtensionTabRegistry
     public void RemoveOwner(string ownerId)
     {
         int removed;
-        lock (_lock) removed = _tabs.RemoveAll(t => t.OwnerId == ownerId);
+        lock (_lock)
+        {
+            removed = _tabs.RemoveAll(t => t.OwnerId == ownerId);
+        }
+
         if (removed > 0) Changed?.Invoke();
     }
 }

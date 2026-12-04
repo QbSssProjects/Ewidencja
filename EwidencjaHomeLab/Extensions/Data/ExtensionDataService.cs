@@ -26,20 +26,32 @@ internal sealed class ExtensionDataService
     /// <summary>Po udanym zapisie (zbiór, id rekordu): host odświeża widoki.</summary>
     public Action<string, string?>? AfterWrite { get; set; }
 
-    private static DeviceDto ToDto(UrzadzenieZWersja x) => new(
-        x.Urzadzenie.Id, x.Urzadzenie.Nazwa, x.Urzadzenie.Producent, x.Urzadzenie.Model, x.Urzadzenie.NumerSeryjny,
-        x.Urzadzenie.ZestawId, x.Urzadzenie.RodzajId, x.Urzadzenie.RodzajNazwa, x.Wersja);
+    private static DeviceDto ToDto(UrzadzenieZWersja x)
+    {
+        return new DeviceDto(
+            x.Urzadzenie.Id, x.Urzadzenie.Nazwa, x.Urzadzenie.Producent, x.Urzadzenie.Model, x.Urzadzenie.NumerSeryjny,
+            x.Urzadzenie.ZestawId, x.Urzadzenie.RodzajId, x.Urzadzenie.RodzajNazwa, x.Wersja);
+    }
 
-    private static string? Nz(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+    private static string? Nz(string? s)
+    {
+        return string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+    }
 
-    public async Task<IReadOnlyList<DeviceDto>> ListDevicesAsync() =>
-        (await _repo.UrzadzeniaZWersjaAsync()).Select(ToDto).ToList();
+    public async Task<IReadOnlyList<DeviceDto>> ListDevicesAsync()
+    {
+        return (await _repo.UrzadzeniaZWersjaAsync()).Select(ToDto).ToList();
+    }
 
-    public async Task<DeviceDto?> GetDeviceAsync(string id) =>
-        (await _repo.UrzadzeniaZWersjaAsync()).Where(x => x.Urzadzenie.Id == id).Select(ToDto).FirstOrDefault();
+    public async Task<DeviceDto?> GetDeviceAsync(string id)
+    {
+        return (await _repo.UrzadzeniaZWersjaAsync()).Where(x => x.Urzadzenie.Id == id).Select(ToDto).FirstOrDefault();
+    }
 
-    public async Task<IReadOnlyList<SetDto>> ListSetsAsync() =>
-        (await _repo.ZestawyAsync()).Select(z => new SetDto(z.Id, z.Nazwa, z.Opis)).ToList();
+    public async Task<IReadOnlyList<SetDto>> ListSetsAsync()
+    {
+        return (await _repo.ZestawyAsync()).Select(z => new SetDto(z.Id, z.Nazwa, z.Opis)).ToList();
+    }
 
     public async Task<OperationResult> CreateDeviceAsync(CreateDeviceRequest r)
     {
@@ -63,20 +75,27 @@ internal sealed class ExtensionDataService
         {
             var current = (await _repo.UrzadzeniaZWersjaAsync()).FirstOrDefault(x => x.Urzadzenie.Id == r.DeviceId);
             if (current is null) return OperationResult.Failure("not_found", "Device does not exist.");
-            if (current.Wersja != r.ExpectedVersion) return OperationResult.Failure("conflict", "The record was changed by someone else.");
+            if (current.Wersja != r.ExpectedVersion)
+                return OperationResult.Failure("conflict", "The record was changed by someone else.");
 
             var s = current.Urzadzenie;
             var ch = new Dictionary<string, JsonElement>(r.Changes, StringComparer.OrdinalIgnoreCase);
 
-            string? Text(string key, string? now) =>
-                ch.TryGetValue(key, out var e) ? (e.ValueKind == JsonValueKind.Null ? null : Nz(e.GetString())) : now;
+            string? Text(string key, string? now)
+            {
+                return ch.TryGetValue(key, out var e)
+                    ? e.ValueKind == JsonValueKind.Null ? null : Nz(e.GetString())
+                    : now;
+            }
 
             var name = Text("Name", s.Nazwa) ?? s.Nazwa;
             var manufacturer = Text("Manufacturer", s.Producent);
             var model = Text("Model", s.Model);
             var serial = Text("SerialNumber", s.NumerSeryjny);
             var setId = Text("SetId", s.ZestawId);
-            var kindId = ch.TryGetValue("KindId", out var k) ? (k.ValueKind == JsonValueKind.Null ? (long?)null : k.GetInt64()) : s.RodzajId;
+            var kindId = ch.TryGetValue("KindId", out var k)
+                ? k.ValueKind == JsonValueKind.Null ? (long?)null : k.GetInt64()
+                : s.RodzajId;
 
             // warunkowy UPDATE: 0 wierszy = ktoś zmienił rekord między odczytem a zapisem
             var rows = await _repo.ZapiszUrzadzenieWarunkowoAsync(
@@ -84,12 +103,21 @@ internal sealed class ExtensionDataService
             if (rows == 0) return OperationResult.Failure("conflict", "The record was changed by someone else.");
 
             // identyczny diff jak z formularza aplikacji, podpisany identyfikatorem addonu
-            var kinds = await _repo.RodzajeAsync(zWbudowanymi: false);
+            var kinds = await _repo.RodzajeAsync(false);
             var sets = await _repo.ZestawyAsync();
-            string? Kind(long? id) => id is null ? null : kinds.FirstOrDefault(x => x.Id == id)?.Nazwa;
-            string? Set(string? id) => id is null ? null : sets.FirstOrDefault(x => x.Id == id)?.Etykieta ?? id;
+
+            string? Kind(long? id)
+            {
+                return id is null ? null : kinds.FirstOrDefault(x => x.Id == id)?.Nazwa;
+            }
+
+            string? Set(string? id)
+            {
+                return id is null ? null : sets.FirstOrDefault(x => x.Id == id)?.Etykieta ?? id;
+            }
 
             var changes = new List<Zmiana>();
+
             void Diff(string label, string? before, string? after)
             {
                 if (Nz(before) != Nz(after)) changes.Add(new Zmiana(label, Nz(before), Nz(after)));
@@ -119,7 +147,8 @@ internal sealed class ExtensionDataService
         {
             var current = (await _repo.UrzadzeniaZWersjaAsync()).FirstOrDefault(x => x.Urzadzenie.Id == r.DeviceId);
             if (current is null) return OperationResult.Failure("not_found", "Device does not exist.");
-            if (current.Wersja != r.ExpectedVersion) return OperationResult.Failure("conflict", "The record was changed by someone else.");
+            if (current.Wersja != r.ExpectedVersion)
+                return OperationResult.Failure("conflict", "The record was changed by someone else.");
 
             // jedna rekordowa operacja: migawka do archiwum + DELETE w jednej transakcji
             var reason = r.Reason is { Length: > 500 } ? r.Reason[..500] : r.Reason;

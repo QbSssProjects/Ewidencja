@@ -43,5 +43,8 @@ public static class Permissions
     /// </summary>
     public static readonly IReadOnlyList<string> NeverGranted = new[] { CoreSchemaContribute, LifecycleRequest };
 
-    public static bool IsSupported(string? permission) => permission is not null && Supported.Contains(permission);
+    public static bool IsSupported(string? permission)
+    {
+        return permission is not null && Supported.Contains(permission);
+    }
 }

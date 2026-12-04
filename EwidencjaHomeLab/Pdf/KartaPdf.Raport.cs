@@ -8,26 +8,30 @@ namespace EwidencjaHomeLab.Pdf;
 
 public static partial class KartaPdf
 {
-    public static Document UtworzRaport(RaportDane r) => Document.Create(kontener =>
+    public static Document UtworzRaport(RaportDane r)
     {
-        kontener.Page(strona =>
+        return Document.Create(kontener =>
         {
-            strona.Size(PageSizes.A4);
-            strona.Margin(30);
-            strona.DefaultTextStyle(t => t.FontSize(10.5f));
+            kontener.Page(strona =>
+            {
+                strona.Size(PageSizes.A4);
+                strona.Margin(30);
+                strona.DefaultTextStyle(t => t.FontSize(10.5f));
 
-            // nagłówek: numer raportu R/... i jego kod kreskowy, ten sam układ co w kartach
-            var naglowek = new KartaDane(
-                r.Raport.Numer ?? "", r.Raport.Tytul, Loc.T("pdf_report_hdr", r.Raport.TypNazwa),
-                Array.Empty<PoleKarty>(), Array.Empty<PoleKarty>(), Array.Empty<Urzadzenie>());
+                // nagłówek: numer raportu R/... i jego kod kreskowy, ten sam układ co w kartach
+                var naglowek = new KartaDane(
+                    r.Raport.Numer ?? "", r.Raport.Tytul, Loc.T("pdf_report_hdr", r.Raport.TypNazwa),
+                    Array.Empty<PoleKarty>(), Array.Empty<PoleKarty>(), Array.Empty<Urzadzenie>());
 
-            strona.Header().Element(g => Naglowek(g, naglowek));
-            strona.Content().PaddingVertical(14).Element(c => TrescRaportu(c, r));
-            strona.Footer().Element(Stopka);
+                strona.Header().Element(g => Naglowek(g, naglowek));
+                strona.Content().PaddingVertical(14).Element(c => TrescRaportu(c, r));
+                strona.Footer().Element(Stopka);
+            });
         });
-    });
+    }
 
-    private static void TrescRaportu(IContainer c, RaportDane r) =>
+    private static void TrescRaportu(IContainer c, RaportDane r)
+    {
         c.Column(col =>
         {
             col.Spacing(16);
@@ -57,16 +61,20 @@ public static partial class KartaPdf
                 col.Item().Text(Loc.T("pdf_object_deleted", rap.ObiektId))
                     .FontColor(Colors.Grey.Darken1);
         });
+    }
 
-    private static void Akapit(IContainer c, string tytul, string tekst) =>
+    private static void Akapit(IContainer c, string tytul, string tekst)
+    {
         c.Column(col =>
         {
             col.Item().PaddingBottom(4).Text(tytul).FontSize(14).Bold();
             col.Item().Text(tekst);
         });
+    }
 
     /// <summary>Lista zmian w stylu git: nagłówki ---/+++, bloki @@ pole @@, linie - (stara) i + (nowa).</summary>
-    private static void ListaZmian(IContainer c, string obiektId, IReadOnlyList<Zmiana> zmiany) =>
+    private static void ListaZmian(IContainer c, string obiektId, IReadOnlyList<Zmiana> zmiany)
+    {
         c.Column(col =>
         {
             col.Item().PaddingBottom(4).Text(Loc.T("pdf_changes_n", zmiany.Count)).FontSize(14).Bold();
@@ -93,9 +101,11 @@ public static partial class KartaPdf
                         .Text($"+ {z.Nowa}").FontColor(Colors.Green.Darken3);
             }
         });
+    }
 
     /// <summary>Aktualny stan obiektu: jego numer z kodem kreskowym, informacje, parametry (i urządzenia zestawu).</summary>
-    private static void BlokObiektu(IContainer c, KartaDane k) =>
+    private static void BlokObiektu(IContainer c, KartaDane k)
+    {
         c.BorderTop(1.5f).BorderColor(Colors.Grey.Darken1).PaddingTop(8).Column(col =>
         {
             col.Spacing(10);
@@ -123,9 +133,11 @@ public static partial class KartaPdf
             if (k.Czlonkowie.Count > 0)
                 col.Item().Element(x => CzlonkowieZKodami(x, k.Czlonkowie));
         });
+    }
 
     /// <summary>Urządzenia zestawu, każde z własnym kodem kreskowym.</summary>
-    private static void CzlonkowieZKodami(IContainer c, IReadOnlyList<Urzadzenie> lista) =>
+    private static void CzlonkowieZKodami(IContainer c, IReadOnlyList<Urzadzenie> lista)
+    {
         c.Column(col =>
         {
             col.Item().PaddingBottom(4).Text(Loc.T("hdr_devices_in_set")).FontSize(14).Bold();
@@ -142,7 +154,8 @@ public static partial class KartaPdf
 
                 t.Header(h =>
                 {
-                    foreach (var naglowek in new[] { Loc.T("lbl_id"), Loc.T("lbl_name"), Loc.T("lbl_kind"), Loc.T("pdf_col_barcode") })
+                    foreach (var naglowek in new[]
+                                 { Loc.T("lbl_id"), Loc.T("lbl_name"), Loc.T("lbl_kind"), Loc.T("pdf_col_barcode") })
                         h.Cell().Element(Komorka).Text(naglowek).SemiBold();
                 });
 
@@ -155,4 +168,5 @@ public static partial class KartaPdf
                 }
             });
         });
+    }
 }

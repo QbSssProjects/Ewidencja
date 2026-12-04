@@ -30,7 +30,7 @@ public sealed partial class InwentarzRepository
     /// <summary>Pobiera skonfigurowane źródło danych lub zgłasza wyjątek, gdy brak konfiguracji.</summary>
     /// <exception cref="InvalidOperationException">Połączenie nie zostało skonfigurowane.</exception>
     private NpgsqlDataSource Ds => _ds ??
-        throw new InvalidOperationException(Loc.T("err_repo_no_conn"));
+                                   throw new InvalidOperationException(Loc.T("err_repo_no_conn"));
 
     /// <summary>Określa, czy repozytorium ma skonfigurowane źródło połączeń.</summary>
     public bool JestSkonfigurowane => _ds is not null;
@@ -54,7 +54,10 @@ public sealed partial class InwentarzRepository
     }
 
     /// <summary>Otwiera połączenie z aktywnej puli (dla warstwy rozszerzeń: dane we własnych schematach).</summary>
-    internal ValueTask<NpgsqlConnection> OtworzPolaczenieAsync() => Ds.OpenConnectionAsync();
+    internal ValueTask<NpgsqlConnection> OtworzPolaczenieAsync()
+    {
+        return Ds.OpenConnectionAsync();
+    }
 
     /// <summary>Sprawdza, czy podany connection string pozwala wykonać zapytanie testowe.</summary>
     /// <param name="connectionString">Connection string do przetestowania.</param>
@@ -74,21 +77,29 @@ public sealed partial class InwentarzRepository
     /// <param name="name">Nazwa parametru bez prefiksu <c>@</c>.</param>
     /// <param name="value">Wartość parametru albo <see langword="null"/>.</param>
     /// <returns>Parametr gotowy do dodania do polecenia Npgsql.</returns>
-    private static NpgsqlParameter P(string name, object? value) => new(name, value ?? DBNull.Value);
+    private static NpgsqlParameter P(string name, object? value)
+    {
+        return new NpgsqlParameter(name, value ?? DBNull.Value);
+    }
 
     /// <summary>Odczytuje tekstową kolumnę wyniku, zwracając <see langword="null"/> dla SQL NULL.</summary>
     /// <param name="r">Czytnik ustawiony na bieżącym wierszu wyniku.</param>
     /// <param name="i">Indeks kolumny w wyniku zapytania.</param>
     /// <returns>Tekst kolumny albo <see langword="null"/>.</returns>
-    private static string? Str(NpgsqlDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
+    private static string? Str(NpgsqlDataReader r, int i)
+    {
+        return r.IsDBNull(i) ? null : r.GetString(i);
+    }
 
     /// <summary>Odczytuje wartość typu wartościowego, zwracając brak wartości dla SQL NULL.</summary>
     /// <typeparam name="T">Typ wartości obsługiwany przez czytnik Npgsql.</typeparam>
     /// <param name="r">Czytnik ustawiony na bieżącym wierszu wyniku.</param>
     /// <param name="i">Indeks kolumny w wyniku zapytania.</param>
     /// <returns>Odczytana wartość albo <see langword="null"/>.</returns>
-    private static T? Val<T>(NpgsqlDataReader r, int i) where T : struct =>
-        r.IsDBNull(i) ? null : r.GetFieldValue<T>(i);
+    private static T? Val<T>(NpgsqlDataReader r, int i) where T : struct
+    {
+        return r.IsDBNull(i) ? null : r.GetFieldValue<T>(i);
+    }
 
     /// <summary>Wykonuje zapytanie zwracające wiersze i mapuje każdy wiersz do wskazanego typu.</summary>
     /// <typeparam name="T">Typ elementów zwracanej listy.</typeparam>
@@ -145,74 +156,104 @@ public sealed partial class InwentarzRepository
     /// <summary>Pobiera wszystkie zestawy uporządkowane według daty utworzenia i nazwy.</summary>
     /// <returns>Lista zestawów; pusta, jeśli baza nie zawiera żadnych zestawów.</returns>
     /// <example><code>List&lt;Zestaw&gt; zestawy = await repo.ZestawyAsync();</code></example>
-    public Task<List<Zestaw>> ZestawyAsync() => QueryAsync(
-        "SELECT id, nazwa, opis FROM zestawy ORDER BY utworzono, nazwa",
-        r => new Zestaw(r.GetString(0), r.GetString(1), Str(r, 2)));
+    public Task<List<Zestaw>> ZestawyAsync()
+    {
+        return QueryAsync(
+            "SELECT id, nazwa, opis FROM zestawy ORDER BY utworzono, nazwa",
+            r => new Zestaw(r.GetString(0), r.GetString(1), Str(r, 2)));
+    }
 
     /// <summary>Dodaje zestaw i zwraca nadany przez bazę identyfikator.</summary>
     /// <param name="nazwa">Nazwa zestawu.</param>
     /// <param name="opis">Opcjonalny opis zestawu; <see langword="null"/> zapisuje SQL NULL.</param>
     /// <returns>Identyfikator nowo utworzonego zestawu.</returns>
     /// <example><code>string id = await repo.DodajZestawAsync("Serwer", "Szafa rack");</code></example>
-    public Task<string> DodajZestawAsync(string nazwa, string? opis) => ScalarAsync<string>(
-        "INSERT INTO zestawy (nazwa, opis) VALUES (@n, @o) RETURNING id",
-        P("n", nazwa), P("o", opis));
+    public Task<string> DodajZestawAsync(string nazwa, string? opis)
+    {
+        return ScalarAsync<string>(
+            "INSERT INTO zestawy (nazwa, opis) VALUES (@n, @o) RETURNING id",
+            P("n", nazwa), P("o", opis));
+    }
 
     /// <summary>Aktualizuje nazwę i opis zestawu o podanym identyfikatorze.</summary>
     /// <param name="id">Identyfikator aktualizowanego zestawu.</param>
     /// <param name="nazwa">Nowa nazwa zestawu.</param>
     /// <param name="opis">Nowy opis albo <see langword="null"/>.</param>
     /// <returns>Liczba zmienionych wierszy; zero oznacza, że zestaw nie został znaleziony.</returns>
-    public Task<int> ZapiszZestawAsync(string id, string nazwa, string? opis) => ExecAsync(
-        "UPDATE zestawy SET nazwa = @n, opis = @o WHERE id = @id",
-        P("id", id), P("n", nazwa), P("o", opis));
+    public Task<int> ZapiszZestawAsync(string id, string nazwa, string? opis)
+    {
+        return ExecAsync(
+            "UPDATE zestawy SET nazwa = @n, opis = @o WHERE id = @id",
+            P("id", id), P("n", nazwa), P("o", opis));
+    }
 
     /// <summary>Usuwa zestaw o wskazanym identyfikatorze.</summary>
     /// <param name="id">Identyfikator zestawu do usunięcia.</param>
     /// <returns>Liczba usuniętych wierszy.</returns>
-    public Task<int> UsunZestawAsync(string id) => ExecAsync(
-        "DELETE FROM zestawy WHERE id = @id", P("id", id));
+    public Task<int> UsunZestawAsync(string id)
+    {
+        return ExecAsync(
+            "DELETE FROM zestawy WHERE id = @id", P("id", id));
+    }
 
     // ---------- usuwanie urządzeń, definicji i opcji ----------
 
     /// <summary>Usuwa urządzenie o podanym identyfikatorze.</summary>
     /// <param name="id">Identyfikator urządzenia.</param>
     /// <returns>Liczba usuniętych wierszy.</returns>
-    public Task<int> UsunUrzadzenieAsync(string id) => ExecAsync(
-        "DELETE FROM urzadzenia WHERE id = @id", P("id", id));
+    public Task<int> UsunUrzadzenieAsync(string id)
+    {
+        return ExecAsync(
+            "DELETE FROM urzadzenia WHERE id = @id", P("id", id));
+    }
 
     /// <summary>Usuwa definicję parametru o podanym identyfikatorze.</summary>
     /// <param name="id">Identyfikator definicji parametru.</param>
     /// <returns>Liczba usuniętych wierszy.</returns>
-    public Task<int> UsunDefinicjeAsync(long id) => ExecAsync(
-        "DELETE FROM definicje_parametrow WHERE id = @id", P("id", id));
+    public Task<int> UsunDefinicjeAsync(long id)
+    {
+        return ExecAsync(
+            "DELETE FROM definicje_parametrow WHERE id = @id", P("id", id));
+    }
 
     /// <summary>Pobiera wszystkie opcje parametrów wraz z przypisanymi typami raportów.</summary>
     /// <returns>Opcje uporządkowane alfabetycznie według wartości.</returns>
-    public Task<List<OpcjaParametru>> OpcjeAsync() => QueryAsync(
-        "SELECT id, parametr_id, wartosc, typ_raportu FROM opcje_parametrow ORDER BY wartosc",
-        r => new OpcjaParametru(r.GetInt64(0), r.GetInt64(1), r.GetString(2)) { TypRaportu = Str(r, 3) });
+    public Task<List<OpcjaParametru>> OpcjeAsync()
+    {
+        return QueryAsync(
+            "SELECT id, parametr_id, wartosc, typ_raportu FROM opcje_parametrow ORDER BY wartosc",
+            r => new OpcjaParametru(r.GetInt64(0), r.GetInt64(1), r.GetString(2)) { TypRaportu = Str(r, 3) });
+    }
 
     /// <summary>Dodaje opcję do definicji parametru.</summary>
     /// <param name="parametrId">Identyfikator definicji, do której należy opcja.</param>
     /// <param name="wartosc">Tekst opcji wyświetlany użytkownikowi.</param>
     /// <param name="typRaportu">Opcjonalny typ raportu uruchamianego zmianą na tę opcję.</param>
     /// <returns>Liczba wstawionych wierszy.</returns>
-    public Task<int> DodajOpcjeAsync(long parametrId, string wartosc, string? typRaportu = null) => ExecAsync(
-        "INSERT INTO opcje_parametrow (parametr_id, wartosc, typ_raportu) VALUES (@p, @w, @t)",
-        P("p", parametrId), P("w", wartosc), P("t", typRaportu));
+    public Task<int> DodajOpcjeAsync(long parametrId, string wartosc, string? typRaportu = null)
+    {
+        return ExecAsync(
+            "INSERT INTO opcje_parametrow (parametr_id, wartosc, typ_raportu) VALUES (@p, @w, @t)",
+            P("p", parametrId), P("w", wartosc), P("t", typRaportu));
+    }
 
     /// <summary>Ustawia typ raportu powiązany z istniejącą opcją parametru.</summary>
     /// <param name="id">Identyfikator opcji.</param>
     /// <param name="typRaportu">Kod typu raportu.</param>
     /// <returns>Liczba zmienionych wierszy.</returns>
-    public Task<int> UstawTypOpcjiAsync(long id, string typRaportu) => ExecAsync(
-        "UPDATE opcje_parametrow SET typ_raportu = @t WHERE id = @id",
-        P("id", id), P("t", typRaportu));
+    public Task<int> UstawTypOpcjiAsync(long id, string typRaportu)
+    {
+        return ExecAsync(
+            "UPDATE opcje_parametrow SET typ_raportu = @t WHERE id = @id",
+            P("id", id), P("t", typRaportu));
+    }
 
     /// <summary>Usuwa opcję parametru o wskazanym identyfikatorze.</summary>
     /// <param name="id">Identyfikator opcji.</param>
     /// <returns>Liczba usuniętych wierszy.</returns>
-    public Task<int> UsunOpcjeAsync(long id) => ExecAsync(
-        "DELETE FROM opcje_parametrow WHERE id = @id", P("id", id));
+    public Task<int> UsunOpcjeAsync(long id)
+    {
+        return ExecAsync(
+            "DELETE FROM opcje_parametrow WHERE id = @id", P("id", id));
+    }
 }

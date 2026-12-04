@@ -47,52 +47,76 @@ internal sealed class PermissionManager
     public ExtensionGrant Get(string extensionId)
     {
         lock (_lock)
+        {
             return _grants.TryGetValue(extensionId, out var g) ? g : new ExtensionGrant { ExtensionId = extensionId };
+        }
     }
 
     public bool IsGranted(string extensionId, string permission)
     {
         lock (_lock)
-            return _grants.TryGetValue(extensionId, out var g) && g.Enabled && !g.Hidden && g.Granted.Contains(permission) &&
+        {
+            return _grants.TryGetValue(extensionId, out var g) && g.Enabled && !g.Hidden &&
+                   g.Granted.Contains(permission) &&
                    !Permissions.NeverGranted.Contains(permission);
+        }
     }
 
-    public bool ConfirmWrites(string extensionId) => Get(extensionId).ConfirmWrites;
+    public bool ConfirmWrites(string extensionId)
+    {
+        return Get(extensionId).ConfirmWrites;
+    }
 
-    public bool IsApproved(string extensionId, string sha256) =>
-        Get(extensionId).ApprovedSha256 is { } approved && string.Equals(approved, sha256, StringComparison.OrdinalIgnoreCase);
+    public bool IsApproved(string extensionId, string sha256)
+    {
+        return Get(extensionId).ApprovedSha256 is { } approved &&
+               string.Equals(approved, sha256, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>Zatwierdzenie pakietu: zapamiętuje hash i przyznaje wskazane uprawnienia.</summary>
-    public void Approve(string extensionId, string sha256, IEnumerable<string> permissions) =>
+    public void Approve(string extensionId, string sha256, IEnumerable<string> permissions)
+    {
         Update(extensionId, g =>
         {
             g.ApprovedSha256 = sha256;
             g.Hidden = false;
             // manifest tylko prosi; uprawnień spoza katalogu i tych, których host nie przyznaje w tej wersji, nie zapisujemy
-            g.Granted = permissions.Where(p => Permissions.IsSupported(p) && !Permissions.NeverGranted.Contains(p)).Distinct().ToList();
+            g.Granted = permissions.Where(p => Permissions.IsSupported(p) && !Permissions.NeverGranted.Contains(p))
+                .Distinct().ToList();
         });
+    }
 
-    public void SetEnabled(string extensionId, bool enabled) => Update(extensionId, g => g.Enabled = enabled);
+    public void SetEnabled(string extensionId, bool enabled)
+    {
+        Update(extensionId, g => g.Enabled = enabled);
+    }
 
-    public void SetPermission(string extensionId, string permission, bool granted) =>
+    public void SetPermission(string extensionId, string permission, bool granted)
+    {
         Update(extensionId, g =>
         {
             g.Granted.Remove(permission);
-            if (granted && Permissions.IsSupported(permission) && !Permissions.NeverGranted.Contains(permission)) g.Granted.Add(permission);
+            if (granted && Permissions.IsSupported(permission) && !Permissions.NeverGranted.Contains(permission))
+                g.Granted.Add(permission);
         });
+    }
 
-    public void SetHidden(string extensionId, bool hidden) => Update(extensionId, g =>
+    public void SetHidden(string extensionId, bool hidden)
     {
-        g.Hidden = hidden;
-        if (hidden) g.Enabled = false;
-    });
+        Update(extensionId, g =>
+        {
+            g.Hidden = hidden;
+            if (hidden) g.Enabled = false;
+        });
+    }
 
     /// <summary>Odinstalowanie: zapomina zgody, hash i uprawnienia (ponowna instalacja wymaga ponownej zgody).</summary>
     public void Forget(string extensionId, bool keepHiddenMarker)
     {
         lock (_lock)
         {
-            if (keepHiddenMarker) _grants[extensionId] = new ExtensionGrant { ExtensionId = extensionId, Hidden = true };
+            if (keepHiddenMarker)
+                _grants[extensionId] = new ExtensionGrant { ExtensionId = extensionId, Hidden = true };
             else _grants.Remove(extensionId);
             Save();
         }
@@ -132,7 +156,8 @@ internal sealed class PermissionManager
         try
         {
             if (File.Exists(StorePath))
-                return (JsonSerializer.Deserialize<List<ExtensionGrant>>(File.ReadAllText(StorePath)) ?? new())
+                return (JsonSerializer.Deserialize<List<ExtensionGrant>>(File.ReadAllText(StorePath)) ??
+                        new List<ExtensionGrant>())
                     .ToDictionary(g => g.ExtensionId);
         }
         catch

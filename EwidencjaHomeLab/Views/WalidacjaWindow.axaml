@@ -6,62 +6,73 @@
         Title="{Binding L[win_validation_title]}"
         Width="920" Height="680"
         WindowStartupLocation="CenterOwner">
-  <DockPanel Margin="16">
-    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
-      <TextBlock Text="{Binding Naglowek}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
-      <TextBlock Text="{Binding Podsumowanie}" TextWrapping="Wrap" />
-    </StackPanel>
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
+            <TextBlock Text="{Binding Naglowek}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Podsumowanie}" TextWrapping="Wrap" />
+        </StackPanel>
 
-    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
-      <CheckBox Content="{Binding L[chk_backup_confirmed]}" IsChecked="{Binding KopiaPotwierdzona}" IsVisible="{Binding MaReczne}" />
-      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
-      <WrapPanel HorizontalAlignment="Right">
-        <Button Margin="8,0,0,0" Content="{Binding L[btn_save_script]}" Click="ZapiszSkrypt" />
-        <Button Margin="8,0,0,0" Content="{Binding L[btn_repair]}" Command="{Binding NaprawCommand}" IsVisible="{Binding MoznaNaprawic}" />
-        <Button Margin="8,0,0,0" Content="{Binding L[btn_connect]}" Command="{Binding PolaczCommand}" IsVisible="{Binding MoznaPolaczyc}" IsDefault="True" />
-        <Button Margin="8,0,0,0" Content="{Binding L[btn_connect_anyway]}" Command="{Binding PolaczMimoToCommand}" IsVisible="{Binding MoznaPolaczycMimoTo}" />
-        <Button Margin="8,0,0,0" Content="{Binding L[btn_close]}" Command="{Binding AnulujCommand}" IsCancel="True" />
-      </WrapPanel>
-    </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
+            <CheckBox Content="{Binding L[chk_backup_confirmed]}" IsChecked="{Binding KopiaPotwierdzona}"
+                      IsVisible="{Binding MaReczne}" />
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+            <WrapPanel HorizontalAlignment="Right">
+                <Button Margin="8,0,0,0" Content="{Binding L[btn_save_script]}" Click="ZapiszSkrypt" />
+                <Button Margin="8,0,0,0" Content="{Binding L[btn_repair]}" Command="{Binding NaprawCommand}"
+                        IsVisible="{Binding MoznaNaprawic}" />
+                <Button Margin="8,0,0,0" Content="{Binding L[btn_connect]}" Command="{Binding PolaczCommand}"
+                        IsVisible="{Binding MoznaPolaczyc}" IsDefault="True" />
+                <Button Margin="8,0,0,0" Content="{Binding L[btn_connect_anyway]}"
+                        Command="{Binding PolaczMimoToCommand}" IsVisible="{Binding MoznaPolaczycMimoTo}" />
+                <Button Margin="8,0,0,0" Content="{Binding L[btn_close]}" Command="{Binding AnulujCommand}"
+                        IsCancel="True" />
+            </WrapPanel>
+        </StackPanel>
 
-    <ScrollViewer>
-      <StackPanel Spacing="10">
-        <ItemsControl ItemsSource="{Binding Problemy}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:RoznicaViewModel">
-              <Border BorderBrush="Gray" BorderThickness="0,0,0,1" Padding="4,6">
-                <Grid ColumnDefinitions="24,150,*,Auto">
-                  <TextBlock Text="{Binding Waga}" FontSize="14" />
-                  <TextBlock Grid.Column="1" Text="{Binding Klasa}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                  <StackPanel Grid.Column="2" Spacing="2">
-                    <TextBlock Text="{Binding Obiekt}" FontFamily="Consolas, Menlo, monospace" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding Opis}" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding Szczegoly}" TextWrapping="Wrap" FontSize="12" Opacity="0.7" IsVisible="{Binding MaSzczegoly}" />
-                  </StackPanel>
-                  <CheckBox Grid.Column="3" Content="{Binding $parent[Window].((vm:WalidacjaViewModel)DataContext).L[chk_apply]}"
-                            IsChecked="{Binding Zaznaczona}" IsVisible="{Binding Reczna}" VerticalAlignment="Top" />
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <ScrollViewer>
+            <StackPanel Spacing="10">
+                <ItemsControl ItemsSource="{Binding Problemy}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RoznicaViewModel">
+                            <Border BorderBrush="Gray" BorderThickness="0,0,0,1" Padding="4,6">
+                                <Grid ColumnDefinitions="24,150,*,Auto">
+                                    <TextBlock Text="{Binding Waga}" FontSize="14" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Klasa}" FontWeight="SemiBold"
+                                               TextWrapping="Wrap" />
+                                    <StackPanel Grid.Column="2" Spacing="2">
+                                        <TextBlock Text="{Binding Obiekt}" FontFamily="Consolas, Menlo, monospace"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Opis}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Szczegoly}" TextWrapping="Wrap" FontSize="12"
+                                                   Opacity="0.7" IsVisible="{Binding MaSzczegoly}" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="3"
+                                              Content="{Binding $parent[Window].((vm:WalidacjaViewModel)DataContext).L[chk_apply]}"
+                                              IsChecked="{Binding Zaznaczona}" IsVisible="{Binding Reczna}"
+                                              VerticalAlignment="Top" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
-        <CheckBox Content="{Binding L[chk_show_info]}" IsChecked="{Binding PokazInformacje}" />
-        <ItemsControl ItemsSource="{Binding Informacje}" IsVisible="{Binding PokazInformacje}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:RoznicaViewModel">
-              <Grid ColumnDefinitions="24,150,*" Margin="4,3">
-                <TextBlock Text="{Binding Waga}" />
-                <TextBlock Grid.Column="1" Text="{Binding Klasa}" TextWrapping="Wrap" />
-                <StackPanel Grid.Column="2">
-                  <TextBlock Text="{Binding Obiekt}" FontFamily="Consolas, Menlo, monospace" TextWrapping="Wrap" />
-                  <TextBlock Text="{Binding Opis}" TextWrapping="Wrap" FontSize="12" Opacity="0.75" />
-                </StackPanel>
-              </Grid>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </ScrollViewer>
-  </DockPanel>
+                <CheckBox Content="{Binding L[chk_show_info]}" IsChecked="{Binding PokazInformacje}" />
+                <ItemsControl ItemsSource="{Binding Informacje}" IsVisible="{Binding PokazInformacje}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RoznicaViewModel">
+                            <Grid ColumnDefinitions="24,150,*" Margin="4,3">
+                                <TextBlock Text="{Binding Waga}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Klasa}" TextWrapping="Wrap" />
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="{Binding Obiekt}" FontFamily="Consolas, Menlo, monospace"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Opis}" TextWrapping="Wrap" FontSize="12" Opacity="0.75" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
 </Window>

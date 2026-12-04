@@ -6,7 +6,10 @@ namespace EwidencjaHomeLab.Views;
 /// <summary>Proste okno Tak / Nie / Anuluj. Wynik: true, false albo null (anulowanie lub zamknięcie okna).</summary>
 public partial class PytanieWindow : Window
 {
-    public PytanieWindow() => InitializeComponent();
+    public PytanieWindow()
+    {
+        InitializeComponent();
+    }
 
     public PytanieWindow(string tytul, string tresc) : this()
     {
@@ -15,11 +18,21 @@ public partial class PytanieWindow : Window
         Opened += (_, _) => LimitHeight();
     }
 
-    private void Tak(object? sender, RoutedEventArgs e) => Close(true);
+    private void Tak(object? sender, RoutedEventArgs e)
+    {
+        Close(true);
+    }
 
-    private void Nie(object? sender, RoutedEventArgs e) => Close(false);
+    private void Nie(object? sender, RoutedEventArgs e)
+    {
+        Close(false);
+    }
 
-    private void Anuluj(object? sender, RoutedEventArgs e) => Close(null);
+    private void Anuluj(object? sender, RoutedEventArgs e)
+    {
+        Close(null);
+    }
+
     private void LimitHeight()
     {
         var screen = Screens.ScreenFromVisual(this) ?? Screens.Primary;

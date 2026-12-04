@@ -36,8 +36,9 @@ public sealed class ConnectionProfileStore
             try
             {
                 if (File.Exists(FilePath))
-                    return Normalize(JsonSerializer.Deserialize<ConnectionProfilesDocument>(File.ReadAllText(FilePath), Json)
-                                     ?? new ConnectionProfilesDocument());
+                    return Normalize(
+                        JsonSerializer.Deserialize<ConnectionProfilesDocument>(File.ReadAllText(FilePath), Json)
+                        ?? new ConnectionProfilesDocument());
             }
             catch
             {
@@ -63,7 +64,7 @@ public sealed class ConnectionProfileStore
                 File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 
             File.WriteAllText(tmp, JsonSerializer.Serialize(doc, Json));
-            File.Move(tmp, FilePath, overwrite: true); // podmiana atomowa: przerwany zapis nie psuje pliku
+            File.Move(tmp, FilePath, true); // podmiana atomowa: przerwany zapis nie psuje pliku
         }
     }
 
@@ -110,13 +111,16 @@ public sealed class ConnectionProfileStore
         return null;
     }
 
-    public string? ResolveSecret(string? reference, string fallbackKey) =>
-        SessionSecrets.TryRead(reference ?? fallbackKey)
-        ?? (reference is null ? null : Secrets.TryRead(reference));
+    public string? ResolveSecret(string? reference, string fallbackKey)
+    {
+        return SessionSecrets.TryRead(reference ?? fallbackKey)
+               ?? (reference is null ? null : Secrets.TryRead(reference));
+    }
 
     public void DeleteSecrets(ConnectionProfile p)
     {
-        foreach (var key in new[] { ConnectionProfile.RuntimeSecretKey(p.Id), ConnectionProfile.MigrationSecretKey(p.Id) })
+        foreach (var key in new[]
+                     { ConnectionProfile.RuntimeSecretKey(p.Id), ConnectionProfile.MigrationSecretKey(p.Id) })
         {
             Secrets.Delete(key);
             SessionSecrets.Delete(key);
@@ -127,11 +131,15 @@ public sealed class ConnectionProfileStore
 
     private static ConnectionProfilesDocument Normalize(ConnectionProfilesDocument doc)
     {
-        doc.Profiles ??= new();
+        doc.Profiles ??= new List<ConnectionProfile>();
         // dokładnie jeden profil domyślny (albo żaden), unikalne identyfikatory
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var p in doc.Profiles)
-            if (string.IsNullOrWhiteSpace(p.Id) || !seen.Add(p.Id)) { p.Id = ConnectionProfile.NewId(); seen.Add(p.Id); }
+            if (string.IsNullOrWhiteSpace(p.Id) || !seen.Add(p.Id))
+            {
+                p.Id = ConnectionProfile.NewId();
+                seen.Add(p.Id);
+            }
 
         var defaults = doc.Profiles.Where(p => p.IsDefault).ToList();
         foreach (var extra in defaults.Skip(1)) extra.IsDefault = false;
@@ -143,7 +151,13 @@ public sealed class ConnectionProfileStore
 
     private void TryBackupCorrupted()
     {
-        try { File.Copy(FilePath, FilePath + $".corrupt-{DateTime.Now:yyyyMMddHHmmss}", overwrite: false); } catch { }
+        try
+        {
+            File.Copy(FilePath, FilePath + $".corrupt-{DateTime.Now:yyyyMMddHHmmss}", false);
+        }
+        catch
+        {
+        }
     }
 
     /// <summary>
@@ -173,7 +187,8 @@ public sealed class ConnectionProfileStore
             var password = (string?)node["Password"];
             var remember = (bool?)node["ZapamietajHaslo"] ?? false;
             if (!string.IsNullOrEmpty(password))
-                profile.SecretReference = StoreSecret(ConnectionProfile.RuntimeSecretKey(profile.Id), password, remember, out _);
+                profile.SecretReference = StoreSecret(ConnectionProfile.RuntimeSecretKey(profile.Id), password,
+                    remember, out _);
 
             var doc = new ConnectionProfilesDocument
             {

@@ -27,7 +27,8 @@ public sealed class SiatkaRozszerzalna : UserControl
         AvaloniaProperty.Register<SiatkaRozszerzalna, IEnumerable?>(nameof(Wiersze));
 
     public static readonly StyledProperty<GridRow?> WybranyProperty =
-        AvaloniaProperty.Register<SiatkaRozszerzalna, GridRow?>(nameof(Wybrany), defaultBindingMode: BindingMode.TwoWay);
+        AvaloniaProperty.Register<SiatkaRozszerzalna, GridRow?>(nameof(Wybrany),
+            defaultBindingMode: BindingMode.TwoWay);
 
     private readonly StackPanel _header = new() { Orientation = Orientation.Horizontal };
     private readonly ListBox _list = new();
@@ -38,7 +39,7 @@ public sealed class SiatkaRozszerzalna : UserControl
         // wiersz bez wewnętrznego odstępu: kolumny nagłówka i komórek zaczynają się w tym samym miejscu
         _list.Styles.Add(new Style(x => x.OfType<ListBoxItem>())
         {
-            Setters = { new Setter(ListBoxItem.PaddingProperty, new Thickness(0)) }
+            Setters = { new Setter(PaddingProperty, new Thickness(0)) }
         });
 
         _list.SelectionChanged += (_, _) =>
@@ -46,11 +47,18 @@ public sealed class SiatkaRozszerzalna : UserControl
             if (_sync) return;
 
             _sync = true;
-            try { Wybrany = _list.SelectedItem as GridRow; }
-            finally { _sync = false; }
+            try
+            {
+                Wybrany = _list.SelectedItem as GridRow;
+            }
+            finally
+            {
+                _sync = false;
+            }
         };
 
-        var frame = new Border { BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = Brushes.Gray, Child = _header };
+        var frame = new Border
+            { BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = Brushes.Gray, Child = _header };
         var layout = new DockPanel();
         DockPanel.SetDock(frame, Dock.Top);
         layout.Children.Add(frame);
@@ -64,9 +72,23 @@ public sealed class SiatkaRozszerzalna : UserControl
         };
     }
 
-    public ExtensionGrid? Model { get => GetValue(ModelProperty); set => SetValue(ModelProperty, value); }
-    public IEnumerable? Wiersze { get => GetValue(WierszeProperty); set => SetValue(WierszeProperty, value); }
-    public GridRow? Wybrany { get => GetValue(WybranyProperty); set => SetValue(WybranyProperty, value); }
+    public ExtensionGrid? Model
+    {
+        get => GetValue(ModelProperty);
+        set => SetValue(ModelProperty, value);
+    }
+
+    public IEnumerable? Wiersze
+    {
+        get => GetValue(WierszeProperty);
+        set => SetValue(WierszeProperty, value);
+    }
+
+    public GridRow? Wybrany
+    {
+        get => GetValue(WybranyProperty);
+        set => SetValue(WybranyProperty, value);
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -92,8 +114,14 @@ public sealed class SiatkaRozszerzalna : UserControl
     private void Select(GridRow? row)
     {
         _sync = true;
-        try { _list.SelectedItem = row; }
-        finally { _sync = false; }
+        try
+        {
+            _list.SelectedItem = row;
+        }
+        finally
+        {
+            _sync = false;
+        }
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -109,7 +137,10 @@ public sealed class SiatkaRozszerzalna : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e) => Dispatcher.UIThread.Post(Rebuild);
+    private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        Dispatcher.UIThread.Post(Rebuild);
+    }
 
     private void Rebuild()
     {
@@ -120,14 +151,21 @@ public sealed class SiatkaRozszerzalna : UserControl
         foreach (var c in columns)
         {
             string header;
-            try { header = c.Header() ?? ""; }
-            catch { header = "?"; }
+            try
+            {
+                header = c.Header() ?? "";
+            }
+            catch
+            {
+                header = "?";
+            }
 
             _header.Children.Add(new Border
             {
                 Width = c.Width,
                 Padding = new Thickness(6, 4),
-                Child = new TextBlock { Text = header, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }
+                Child = new TextBlock
+                    { Text = header, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }
             });
         }
 
@@ -138,7 +176,6 @@ public sealed class SiatkaRozszerzalna : UserControl
             if (row is null || model is null) return line;
 
             foreach (var c in columns)
-            {
                 line.Children.Add(new Border
                 {
                     Width = c.Width,
@@ -146,7 +183,6 @@ public sealed class SiatkaRozszerzalna : UserControl
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = Cell(model, c, row)
                 });
-            }
 
             return line;
         });
@@ -157,7 +193,6 @@ public sealed class SiatkaRozszerzalna : UserControl
         var text = model.CellText(column, row);
 
         if (column.Renderer == CellRenderer.Barcode)
-        {
             try
             {
                 var panel = new StackPanel { Spacing = 2 };
@@ -169,7 +204,8 @@ public sealed class SiatkaRozszerzalna : UserControl
                 });
 
                 if (column.ShowText)
-                    panel.Children.Add(new TextBlock { Text = text, FontSize = 10, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
+                    panel.Children.Add(new TextBlock
+                        { Text = text, FontSize = 10, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
 
                 return panel;
             }
@@ -177,8 +213,10 @@ public sealed class SiatkaRozszerzalna : UserControl
             {
                 // wartość, której CODE_128 nie potrafi zakodować: pokazujemy sam tekst
             }
-        }
 
-        return new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        return new TextBlock
+        {
+            Text = text, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+        };
     }
 }

@@ -24,12 +24,10 @@ public partial class UstawieniaBazyViewModel : ViewModelBase
     [ObservableProperty] private string _password = "";
     [ObservableProperty] private bool _zapamietajHaslo;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TrybSslPozycja))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(TrybSslPozycja))]
     private SslMode _trybSsl = SslMode.Prefer;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Wolny))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Wolny))]
     private bool _zajety;
 
     public bool Wolny => !Zajety;
@@ -62,16 +60,19 @@ public partial class UstawieniaBazyViewModel : ViewModelBase
         TrybSsl = s.TrybSsl;
     }
 
-    public DbSettings DoUstawien() => new()
+    public DbSettings DoUstawien()
     {
-        Host = Host.Trim(),
-        Port = (int)(Port ?? 5432),
-        Database = Database.Trim(),
-        Username = Username.Trim(),
-        Password = Password,
-        ZapamietajHaslo = ZapamietajHaslo,
-        TrybSsl = TrybSsl
-    };
+        return new DbSettings
+        {
+            Host = Host.Trim(),
+            Port = (int)(Port ?? 5432),
+            Database = Database.Trim(),
+            Username = Username.Trim(),
+            Password = Password,
+            ZapamietajHaslo = ZapamietajHaslo,
+            TrybSsl = TrybSsl
+        };
+    }
 
     private string? Waliduj()
     {
@@ -110,7 +111,10 @@ public partial class UstawieniaBazyViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task Testuj() => await SprawdzAsync();
+    private async Task Testuj()
+    {
+        await SprawdzAsync();
+    }
 
     [RelayCommand]
     private async Task Zapisz()
@@ -120,5 +124,8 @@ public partial class UstawieniaBazyViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void Anuluj() => Zamknij?.Invoke(false);
+    private void Anuluj()
+    {
+        Zamknij?.Invoke(false);
+    }
 }

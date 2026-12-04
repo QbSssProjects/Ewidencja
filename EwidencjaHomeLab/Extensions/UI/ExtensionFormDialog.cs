@@ -18,7 +18,9 @@ public sealed class ExtensionFormDialog : Window
     private readonly record struct FieldResult(JsonElement? Value, string? Error);
 
     private static readonly string[] Palette =
-        { "#000000", "#FFFFFF", "#808080", "#E53935", "#FB8C00", "#FDD835", "#43A047", "#1E88E5", "#8E24AA", "#6D4C41" };
+    {
+        "#000000", "#FFFFFF", "#808080", "#E53935", "#FB8C00", "#FDD835", "#43A047", "#1E88E5", "#8E24AA", "#6D4C41"
+    };
 
     private readonly ExtensionFormRequest _request;
     private readonly List<(ResolvedField Field, TextBlock Error, Func<FieldResult> Read)> _fields = new();
@@ -83,19 +85,20 @@ public sealed class ExtensionFormDialog : Window
     private Control BuildField(ResolvedField resolved)
     {
         var f = resolved.Field;
-        var error = new TextBlock { Foreground = Brushes.IndianRed, FontSize = 12, IsVisible = false, TextWrapping = TextWrapping.Wrap };
+        var error = new TextBlock
+            { Foreground = Brushes.IndianRed, FontSize = 12, IsVisible = false, TextWrapping = TextWrapping.Wrap };
 
         var (editor, read) = f.Type switch
         {
-            FormFieldTypes.TextArea => TextEditor(f, multiline: true),
-            FormFieldTypes.Number => NumberEditor(f, integer: false),
-            FormFieldTypes.Integer => NumberEditor(f, integer: true),
+            FormFieldTypes.TextArea => TextEditor(f, true),
+            FormFieldTypes.Number => NumberEditor(f, false),
+            FormFieldTypes.Integer => NumberEditor(f, true),
             FormFieldTypes.Date => DateEditor(f),
             FormFieldTypes.Select => SelectEditor(resolved),
             FormFieldTypes.Checkbox => CheckEditor(f),
             FormFieldTypes.Color => ColorEditor(f),
             FormFieldTypes.File => FileEditor(f, error),
-            _ => TextEditor(f, multiline: false)
+            _ => TextEditor(f, false)
         };
 
         _fields.Add((resolved, error, read));
@@ -104,21 +107,27 @@ public sealed class ExtensionFormDialog : Window
         box.Children.Add(new TextBlock { Text = f.Label + (f.Required ? " *" : ""), FontWeight = FontWeight.SemiBold });
         box.Children.Add(editor);
         if (!string.IsNullOrWhiteSpace(f.Help))
-            box.Children.Add(new TextBlock { Text = f.Help, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap });
+            box.Children.Add(new TextBlock
+                { Text = f.Help, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap });
         box.Children.Add(error);
         return box;
     }
 
-    private static string DefaultString(FormFieldDefinition f) => f.Default switch
+    private static string DefaultString(FormFieldDefinition f)
     {
-        null => "",
-        { ValueKind: JsonValueKind.Null } => "",
-        { ValueKind: JsonValueKind.String } d => d.GetString() ?? "",
-        { } d => d.GetRawText()
-    };
+        return f.Default switch
+        {
+            null => "",
+            { ValueKind: JsonValueKind.Null } => "",
+            { ValueKind: JsonValueKind.String } d => d.GetString() ?? "",
+            { } d => d.GetRawText()
+        };
+    }
 
-    private static FieldResult Empty(FormFieldDefinition f) =>
-        f.Required ? new FieldResult(null, Loc.T("ext_form_required")) : new FieldResult(null, null);
+    private static FieldResult Empty(FormFieldDefinition f)
+    {
+        return f.Required ? new FieldResult(null, Loc.T("ext_form_required")) : new FieldResult(null, null);
+    }
 
     private static (Control Editor, Func<FieldResult> Read) TextEditor(FormFieldDefinition f, bool multiline)
     {
@@ -147,13 +156,16 @@ public sealed class ExtensionFormDialog : Window
             {
                 if (!long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
                     return new FieldResult(null, Loc.T("ext_form_invalid_number"));
-                if ((f.Min is { } min && n < min) || (f.Max is { } max && n > max)) return new FieldResult(null, Loc.T("ext_form_range"));
+                if ((f.Min is { } min && n < min) || (f.Max is { } max && n > max))
+                    return new FieldResult(null, Loc.T("ext_form_range"));
                 return new FieldResult(JsonSerializer.SerializeToElement(n), null);
             }
 
-            if (!decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var d))
+            if (!decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+                    CultureInfo.InvariantCulture, out var d))
                 return new FieldResult(null, Loc.T("ext_form_invalid_number"));
-            if ((f.Min is { } lo && (double)d < lo) || (f.Max is { } hi && (double)d > hi)) return new FieldResult(null, Loc.T("ext_form_range"));
+            if ((f.Min is { } lo && (double)d < lo) || (f.Max is { } hi && (double)d > hi))
+                return new FieldResult(null, Loc.T("ext_form_range"));
             return new FieldResult(JsonSerializer.SerializeToElement(d), null);
         });
     }
@@ -162,13 +174,15 @@ public sealed class ExtensionFormDialog : Window
     {
         var picker = new CalendarDatePicker
         {
-            SelectedDate = DateTimeOffset.TryParse(DefaultString(f), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
+            SelectedDate = DateTimeOffset.TryParse(DefaultString(f), CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal, out var parsed)
                 ? parsed.UtcDateTime.Date
                 : (DateTime?)null
         };
 
         return (picker, () => picker.SelectedDate is { } date
-            ? new FieldResult(JsonSerializer.SerializeToElement(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), null)
+            ? new FieldResult(
+                JsonSerializer.SerializeToElement(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)), null)
             : Empty(f));
     }
 
@@ -181,7 +195,7 @@ public sealed class ExtensionFormDialog : Window
 
         var box = new ComboBox { ItemsSource = items, HorizontalAlignment = HorizontalAlignment.Stretch };
         var wanted = DefaultString(f);
-        box.SelectedIndex = Math.Max(0, items.FindIndex(i => (i.Tag as string) == wanted && wanted.Length > 0));
+        box.SelectedIndex = Math.Max(0, items.FindIndex(i => i.Tag as string == wanted && wanted.Length > 0));
 
         return (box, () => (box.SelectedItem as ComboBoxItem)?.Tag is string value
             ? new FieldResult(JsonSerializer.SerializeToElement(value), null)
@@ -200,10 +214,16 @@ public sealed class ExtensionFormDialog : Window
         var box = new TextBox { Text = initial.Length > 0 ? initial : "#808080", Width = 110, MaxLength = 7 };
         var swatch = new Border
         {
-            Width = 28, Height = 28, CornerRadius = new CornerRadius(4), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1)
+            Width = 28, Height = 28, CornerRadius = new CornerRadius(4), BorderBrush = Brushes.Gray,
+            BorderThickness = new Thickness(1)
         };
 
-        void Refresh() => swatch.Background = Color.TryParse(box.Text ?? "", out var c) ? new SolidColorBrush(c) : Brushes.Transparent;
+        void Refresh()
+        {
+            swatch.Background =
+                Color.TryParse(box.Text ?? "", out var c) ? new SolidColorBrush(c) : Brushes.Transparent;
+        }
+
         box.TextChanged += (_, _) => Refresh();
         Refresh();
 
@@ -212,14 +232,16 @@ public sealed class ExtensionFormDialog : Window
         {
             var button = new Button
             {
-                Width = 24, Height = 24, Padding = new Thickness(0), Margin = new Thickness(0, 0, 4, 4), Background = new SolidColorBrush(Color.Parse(hex))
+                Width = 24, Height = 24, Padding = new Thickness(0), Margin = new Thickness(0, 0, 4, 4),
+                Background = new SolidColorBrush(Color.Parse(hex))
             };
             button.Click += (_, _) => box.Text = hex;
             presets.Children.Add(button);
         }
 
         var panel = new StackPanel();
-        panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { swatch, box } });
+        panel.Children.Add(new StackPanel
+            { Orientation = Orientation.Horizontal, Spacing = 8, Children = { swatch, box } });
         panel.Children.Add(presets);
 
         return (panel, () =>
@@ -235,7 +257,8 @@ public sealed class ExtensionFormDialog : Window
     private (Control Editor, Func<FieldResult> Read) FileEditor(FormFieldDefinition f, TextBlock error)
     {
         string? fileId = null;
-        var name = new TextBlock { Text = Loc.T("ext_action_none"), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75 };
+        var name = new TextBlock
+            { Text = Loc.T("ext_action_none"), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75 };
         var pick = new Button { Content = Loc.T("ext_form_pick_file") };
 
         pick.Click += async (_, _) =>
@@ -243,13 +266,15 @@ public sealed class ExtensionFormDialog : Window
             error.IsVisible = false;
             var options = new FilePickerOpenOptions { AllowMultiple = false };
             if (f.Accept is { Count: > 0 } accept)
-                options.FileTypeFilter = new[] { new FilePickerFileType(f.Label) { Patterns = accept.Select(a => "*" + a).ToList() } };
+                options.FileTypeFilter = new[]
+                    { new FilePickerFileType(f.Label) { Patterns = accept.Select(a => "*" + a).ToList() } };
 
             var files = await StorageProvider.OpenFilePickerAsync(options);
             if (files.Count == 0) return;
 
             var file = files[0];
-            if (f.Accept is { Count: > 0 } allowed && !allowed.Any(a => file.Name.EndsWith(a, StringComparison.OrdinalIgnoreCase)))
+            if (f.Accept is { Count: > 0 } allowed &&
+                !allowed.Any(a => file.Name.EndsWith(a, StringComparison.OrdinalIgnoreCase)))
             {
                 Show(error, Loc.T("ext_form_bad_file"));
                 return;
@@ -275,6 +300,7 @@ public sealed class ExtensionFormDialog : Window
         };
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { pick, name } };
-        return (row, () => fileId is null ? Empty(f) : new FieldResult(JsonSerializer.SerializeToElement(fileId), null));
+        return (row,
+            () => fileId is null ? Empty(f) : new FieldResult(JsonSerializer.SerializeToElement(fileId), null));
     }
 }

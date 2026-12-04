@@ -21,7 +21,10 @@ public partial class WyborOpcjiViewModel : ObservableObject
         _zmieniono = zmieniono;
     }
 
-    partial void OnZaznaczonaChanged(bool value) => _zmieniono();
+    partial void OnZaznaczonaChanged(bool value)
+    {
+        _zmieniono();
+    }
 }
 
 /// <summary>
@@ -71,7 +74,7 @@ public partial class ParametrWartoscViewModel : ObservableObject
     [ObservableProperty] private JednostkaParametru? _jednostka;
     [ObservableProperty] private decimal? _pojemnosc;
     [ObservableProperty] private string _pojemnoscJednostka = "GB";
-    [ObservableProperty] private bool? _tak;            // null = nie ustawiono
+    [ObservableProperty] private bool? _tak; // null = nie ustawiono
     [ObservableProperty] private DateTime? _data;
     [ObservableProperty] private OpcjaParametru? _opcja; // lista pojedynczego wyboru
 
@@ -110,7 +113,10 @@ public partial class ParametrWartoscViewModel : ObservableObject
         }
     }
 
-    private void OdswiezPodsumowanie() => OnPropertyChanged(nameof(PodsumowanieWyboru));
+    private void OdswiezPodsumowanie()
+    {
+        OnPropertyChanged(nameof(PodsumowanieWyboru));
+    }
 
     /// <summary>Zamienia stan pola na wiersz do zapisu; wypełniona jest tylko kolumna zgodna z typem.</summary>
     public WartoscRow ToRow()
@@ -126,7 +132,10 @@ public partial class ParametrWartoscViewModel : ObservableObject
                 JednostkaId = Liczba.HasValue ? Jednostka?.JednostkaId : null
             },
             TypParametru.Pojemnosc => Pojemnosc is { } p
-                ? row with { Bajty = (long)(p * (1L << (10 * Math.Max(0, Array.IndexOf(Jednostki, PojemnoscJednostka))))) }
+                ? row with
+                {
+                    Bajty = (long)(p * (1L << (10 * Math.Max(0, Array.IndexOf(Jednostki, PojemnoscJednostka)))))
+                }
                 : row,
             TypParametru.TakNie => row with { Bool = Tak },
             TypParametru.Data => row with { Data = Data is { } d ? DateOnly.FromDateTime(d) : null },
@@ -139,7 +148,9 @@ public partial class ParametrWartoscViewModel : ObservableObject
     {
         var ids = Wielokrotny
             ? Wybory.Where(w => w.Zaznaczona).Select(w => w.Opcja.Id).ToList()
-            : Opcja is null ? new List<long>() : new List<long> { Opcja.Id };
+            : Opcja is null
+                ? new List<long>()
+                : new List<long> { Opcja.Id };
 
         // OpcjaId = pierwsza zaznaczona (używa jej m.in. wykrywanie zmiany Statusu), OpcjeIds = wszystkie
         return row with { OpcjeIds = ids, OpcjaId = ids.Count > 0 ? ids[0] : null };

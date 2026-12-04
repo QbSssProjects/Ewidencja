@@ -35,9 +35,10 @@ public sealed class ExtensionTabView : UserControl
     private int _selected = -1;
     private bool _busy;
     private readonly Button _all = new() { Content = Loc.T("ext_tab_show_all"), IsVisible = false };
+
     /// <summary>Filtr po rekordzie znalezionym wyszukiwarką; null = pełna lista.</summary>
     private IReadOnlyList<QueryFilter>? _focus;
-    
+
 
     public ExtensionTabView(
         ExtensionTabRegistration tab,
@@ -56,11 +57,20 @@ public sealed class ExtensionTabView : UserControl
             _offset = 0;
             await LoadAsync();
         };
-        
-        _prev.Click += async (_, _) => { _offset = Math.Max(0, _offset - PageSize); await LoadAsync(); };
-        _next.Click += async (_, _) => { _offset += PageSize; await LoadAsync(); };
+
+        _prev.Click += async (_, _) =>
+        {
+            _offset = Math.Max(0, _offset - PageSize);
+            await LoadAsync();
+        };
+        _next.Click += async (_, _) =>
+        {
+            _offset += PageSize;
+            await LoadAsync();
+        };
 
         var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+
         void AddToBar(Control c)
         {
             c.Margin = new Thickness(0, 0, 8, 4);
@@ -85,13 +95,14 @@ public sealed class ExtensionTabView : UserControl
         var dock = new DockPanel();
         DockPanel.SetDock(bar, Dock.Top);
         dock.Children.Add(bar);
-        dock.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _body });
+        dock.Children.Add(
+            new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _body });
         Content = dock;
 
         UpdateButtons();
         AttachedToVisualTree += async (_, _) => await LoadAsync();
     }
-    
+
     /// <summary>
     /// Pokazuje wyłącznie rekord o podanym identyfikatorze (wynik wyszukiwarki); przycisk „Pokaż wszystkie” przywraca listę.
     /// Gdy zakładka jest już widoczna, wczytuje się od razu; w przeciwnym razie zrobi to zdarzenie dołączenia do drzewa.
@@ -102,13 +113,14 @@ public sealed class ExtensionTabView : UserControl
         _offset = 0;
         if (VisualRoot is not null) _ = LoadAsync();
     }
-    
+
     private async Task LoadAsync()
     {
         _info.Text = Loc.T("st_loading");
         try
         {
-            var rows = await _load(_tab.OwnerId, new ExtensionQueryRequest(_tab.Table, _focus, _tab.OrderBy, PageSize, _offset));
+            var rows = await _load(_tab.OwnerId,
+                new ExtensionQueryRequest(_tab.Table, _focus, _tab.OrderBy, PageSize, _offset));
             _rows = rows;
             _selected = -1;
 
@@ -121,10 +133,11 @@ public sealed class ExtensionTabView : UserControl
             _body.Content = BuildTable(rows);
             _all.IsVisible = _focus is not null;
             if (_focus is not null && rows.Rows.Count == 1) Select(0); // akcje wiersza (np. edycja) od razu dostępne
-            
+
             _prev.IsEnabled = _offset > 0;
             _next.IsEnabled = rows.Rows.Count == PageSize;
-            _info.Text = Loc.T("ext_tab_info", _tab.OwnerName, _offset + (rows.Rows.Count == 0 ? 0 : 1), _offset + rows.Rows.Count);
+            _info.Text = Loc.T("ext_tab_info", _tab.OwnerName, _offset + (rows.Rows.Count == 0 ? 0 : 1),
+                _offset + rows.Rows.Count);
         }
         catch (Exception ex)
         {
@@ -155,7 +168,9 @@ public sealed class ExtensionTabView : UserControl
         {
             var result = await _run(_tab.OwnerId, action.Id, key);
             if (result.ErrorCode != "cancelled")
-                message = result.Success ? result.Message : Loc.T("ext_action_failed", result.Message ?? result.ErrorCode);
+                message = result.Success
+                    ? result.Message
+                    : Loc.T("ext_action_failed", result.Message ?? result.ErrorCode);
             if (result.Success && result.Refresh) await LoadAsync();
         }
         catch (Exception ex)
@@ -179,7 +194,8 @@ public sealed class ExtensionTabView : UserControl
 
     private IReadOnlyDictionary<string, JsonElement>? SelectedKey()
     {
-        if (_rows is null || _selected < 0 || _selected >= _rows.Rows.Count || _rows.PrimaryKey is not { Count: > 0 } pk) return null;
+        if (_rows is null || _selected < 0 || _selected >= _rows.Rows.Count ||
+            _rows.PrimaryKey is not { Count: > 0 } pk) return null;
 
         var row = _rows.Rows[_selected];
         var key = new Dictionary<string, JsonElement>();
@@ -195,7 +211,8 @@ public sealed class ExtensionTabView : UserControl
     private void Select(int index)
     {
         _selected = index;
-        for (var i = 0; i < _rowBorders.Count; i++) _rowBorders[i].Background = i == index ? SelectedBrush : Brushes.Transparent;
+        for (var i = 0; i < _rowBorders.Count; i++)
+            _rowBorders[i].Background = i == index ? SelectedBrush : Brushes.Transparent;
         UpdateButtons();
     }
 
@@ -240,7 +257,8 @@ public sealed class ExtensionTabView : UserControl
         {
             var header = new TextBlock
             {
-                Text = shown[c].Header ?? shown[c].Column, FontWeight = FontWeight.SemiBold, Margin = new Thickness(6, 3), IsHitTestVisible = false
+                Text = shown[c].Header ?? shown[c].Column, FontWeight = FontWeight.SemiBold,
+                Margin = new Thickness(6, 3), IsHitTestVisible = false
             };
             Grid.SetRow(header, 0);
             Grid.SetColumn(header, c);
@@ -270,26 +288,34 @@ public sealed class ExtensionTabView : UserControl
             case ColumnRenders.Progress:
             {
                 var percent = value.ValueKind == JsonValueKind.Number ? Math.Clamp(value.GetDouble(), 0, 100) : 0;
-                var label = col.TextColumn is not null && row.TryGetValue(col.TextColumn, out var t) ? Format(t, null) : $"{percent:0}%";
+                var label = col.TextColumn is not null && row.TryGetValue(col.TextColumn, out var t)
+                    ? Format(t, null)
+                    : $"{percent:0}%";
                 var bar = new ProgressBar
                 {
                     Minimum = 0, Maximum = 100, Value = percent, Width = 110, Height = 12,
-                    Foreground = ResolveBrush(col, row, col.ColorBy, "#43A047"), VerticalAlignment = VerticalAlignment.Center
+                    Foreground = ResolveBrush(col, row, col.ColorBy, "#43A047"),
+                    VerticalAlignment = VerticalAlignment.Center
                 };
-                var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(6, 3) };
+                var panel = new StackPanel
+                    { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(6, 3) };
                 panel.Children.Add(bar);
                 panel.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
                 return panel;
             }
             case ColumnRenders.Color:
             {
-                var label = col.TextColumn is not null && row.TryGetValue(col.TextColumn, out var t) ? Format(t, null) : text;
+                var label = col.TextColumn is not null && row.TryGetValue(col.TextColumn, out var t)
+                    ? Format(t, null)
+                    : text;
                 var swatch = new Border
                 {
-                    Width = 16, Height = 16, CornerRadius = new CornerRadius(3), BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1),
+                    Width = 16, Height = 16, CornerRadius = new CornerRadius(3), BorderBrush = Brushes.Gray,
+                    BorderThickness = new Thickness(1),
                     Background = Color.TryParse(text, out var color) ? new SolidColorBrush(color) : Brushes.Transparent
                 };
-                var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(6, 3) };
+                var panel = new StackPanel
+                    { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(6, 3) };
                 panel.Children.Add(swatch);
                 panel.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
                 return panel;
@@ -297,7 +323,8 @@ public sealed class ExtensionTabView : UserControl
             case ColumnRenders.Badge:
                 return new Border
                 {
-                    Margin = new Thickness(6, 3), Padding = new Thickness(8, 2), CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Left,
+                    Margin = new Thickness(6, 3), Padding = new Thickness(8, 2), CornerRadius = new CornerRadius(8),
+                    HorizontalAlignment = HorizontalAlignment.Left,
                     Background = ResolveBrush(col, row, col.ColorBy ?? col.Column, "#757575"),
                     Child = new TextBlock { Text = text, Foreground = Brushes.White, FontSize = 12 }
                 };
@@ -310,7 +337,8 @@ public sealed class ExtensionTabView : UserControl
         }
     }
 
-    private static IBrush ResolveBrush(ExtensionTabColumn col, IReadOnlyDictionary<string, JsonElement> row, string? keyColumn, string fallback)
+    private static IBrush ResolveBrush(ExtensionTabColumn col, IReadOnlyDictionary<string, JsonElement> row,
+        string? keyColumn, string fallback)
     {
         var key = keyColumn is not null && row.TryGetValue(keyColumn, out var k) ? Format(k, null) : null;
         string? hex = null;
@@ -335,11 +363,14 @@ public sealed class ExtensionTabView : UserControl
             case JsonValueKind.False:
                 return "—";
             case JsonValueKind.Number:
-                return format is not null && v.TryGetDecimal(out var d) ? d.ToString(format, CultureInfo.CurrentCulture) : v.GetRawText();
+                return format is not null && v.TryGetDecimal(out var d)
+                    ? d.ToString(format, CultureInfo.CurrentCulture)
+                    : v.GetRawText();
             case JsonValueKind.String:
             {
                 var s = v.GetString() ?? "";
-                if (IsoTimestamp.IsMatch(s) && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var dto))
+                if (IsoTimestamp.IsMatch(s) && DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture,
+                        DateTimeStyles.AssumeUniversal, out var dto))
                     return dto.TimeOfDay == TimeSpan.Zero
                         ? dto.ToString(format ?? "yyyy-MM-dd", CultureInfo.InvariantCulture) // kolumna typu date
                         : dto.ToLocalTime().ToString(format ?? "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);

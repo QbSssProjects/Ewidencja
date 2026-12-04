@@ -4,5 +4,8 @@ namespace EwidencjaHomeLab.Views;
 
 public partial class ParametryEditor : UserControl
 {
-    public ParametryEditor() => InitializeComponent();
+    public ParametryEditor()
+    {
+        InitializeComponent();
+    }
 }

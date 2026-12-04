@@ -33,13 +33,20 @@ public sealed class LifecycleAudit : ILifecycleAudit
     public LifecycleAudit(string? directory = null, bool persist = true)
     {
         _directory = persist
-            ? directory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Inwentarz", "audit")
+            ? directory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "Inwentarz", "audit")
             : null;
     }
 
     public IReadOnlyList<DatabaseLifecycleAuditEntry> Recent
     {
-        get { lock (_lock) return _recent.ToList(); }
+        get
+        {
+            lock (_lock)
+            {
+                return _recent.ToList();
+            }
+        }
     }
 
     public void Record(string operation, bool success, string? resultCode = null, string? details = null,
@@ -68,5 +75,8 @@ public sealed class LifecycleAudit : ILifecycleAudit
         }
     }
 
-    private static string Truncate(string s, int max) => s.Length > max ? s[..max] : s;
+    private static string Truncate(string s, int max)
+    {
+        return s.Length > max ? s[..max] : s;
+    }
 }

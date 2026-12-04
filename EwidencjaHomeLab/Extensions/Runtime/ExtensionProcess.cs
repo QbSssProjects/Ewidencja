@@ -37,20 +37,24 @@ internal sealed class ExtensionProcess : IDisposable
     private bool _authenticated;
     private int _stopped;
 
-    
+
     /// <summary>Host → worker: wywołanie akcji zadeklarowanej w manifeście.</summary>
-    public async Task<ActionResult> InvokeActionAsync(ActionInvocation invocation, TimeSpan timeout, CancellationToken ct = default)
+    public async Task<ActionResult> InvokeActionAsync(ActionInvocation invocation, TimeSpan timeout,
+        CancellationToken ct = default)
     {
         if (_peer is null || _stopped == 1) return ActionResult.Fail("unavailable", "The extension is not running.");
 
         var response = await _peer.CallAsync(_extension.Id, RpcOperations.ActionInvoke, invocation, timeout, ct);
-        if (!response.Success) return ActionResult.Fail(response.ErrorCode ?? "error", response.Error ?? "Action failed.");
+        if (!response.Success)
+            return ActionResult.Fail(response.ErrorCode ?? "error", response.Error ?? "Action failed.");
 
-        return response.Data?.Deserialize<ActionResult>(RpcJson.Options) ?? ActionResult.Fail("error", "Empty response.");
+        return response.Data?.Deserialize<ActionResult>(RpcJson.Options) ??
+               ActionResult.Fail("error", "Empty response.");
     }
-    
+
     public ExtensionProcess(
-        InstalledExtension extension, ExtensionGateway gateway, RuntimeLimits limits, string workerPath, ExtensionAudit audit)
+        InstalledExtension extension, ExtensionGateway gateway, RuntimeLimits limits, string workerPath,
+        ExtensionAudit audit)
     {
         _extension = extension;
         _gateway = gateway;
@@ -74,7 +78,8 @@ internal sealed class ExtensionProcess : IDisposable
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
             var workDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Inwentarz", "ext-work", _extension.Id);
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Inwentarz", "ext-work",
+                _extension.Id);
             Directory.CreateDirectory(workDir);
 
             var psi = new ProcessStartInfo(_workerPath)
@@ -95,7 +100,8 @@ internal sealed class ExtensionProcess : IDisposable
             var inherited = EnvironmentWhitelist.Select(k => (k, v: Environment.GetEnvironmentVariable(k))).ToList();
             psi.Environment.Clear();
             foreach (var (k, v) in inherited)
-                if (v is not null) psi.Environment[k] = v;
+                if (v is not null)
+                    psi.Environment[k] = v;
             psi.Environment["TEMP"] = workDir;
             psi.Environment["TMP"] = workDir;
             psi.Environment["HOME"] = workDir;
@@ -168,7 +174,8 @@ internal sealed class ExtensionProcess : IDisposable
             var hello = request.Payload?.Deserialize<HelloPayload>(RpcJson.Options);
             if (hello is null) return false;
 
-            return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(hello.Token), Encoding.UTF8.GetBytes(_token));
+            return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(hello.Token),
+                Encoding.UTF8.GetBytes(_token));
         }
         catch
         {
@@ -193,7 +200,11 @@ internal sealed class ExtensionProcess : IDisposable
             if (_process is null || _process.HasExited)
             {
                 string tail;
-                lock (_stderr) tail = _stderr.ToString().Trim();
+                lock (_stderr)
+                {
+                    tail = _stderr.ToString().Trim();
+                }
+
                 Kill($"process exited (code {_process?.ExitCode}){(tail.Length > 0 ? ": " + tail : "")}");
                 return;
             }
@@ -236,11 +247,31 @@ internal sealed class ExtensionProcess : IDisposable
 
         _cts.Cancel();
 
-        try { if (_process is { HasExited: false }) _process.Kill(entireProcessTree: true); }
-        catch { /* już zakończony */ }
+        try
+        {
+            if (_process is { HasExited: false }) _process.Kill(true);
+        }
+        catch
+        {
+            /* już zakończony */
+        }
 
-        try { _peer?.Dispose(); } catch { }
-        try { _pipe?.Dispose(); } catch { }
+        try
+        {
+            _peer?.Dispose();
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            _pipe?.Dispose();
+        }
+        catch
+        {
+        }
+
         _job?.Dispose();
 
         _audit.Record(new ExtensionAuditEntry(
@@ -249,5 +280,8 @@ internal sealed class ExtensionProcess : IDisposable
         Exited?.Invoke(reason);
     }
 
-    public void Dispose() => Kill("disposed");
+    public void Dispose()
+    {
+        Kill("disposed");
+    }
 }

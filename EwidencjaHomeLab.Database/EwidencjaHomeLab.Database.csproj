@@ -12,12 +12,12 @@
         <RootNamespace>EwidencjaHomeLab.Database</RootNamespace>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="NpgsqlYugabyteDB" Version="9.0.2.2" />
+        <PackageReference Include="NpgsqlYugabyteDB" Version="9.0.2.2"/>
     </ItemGroup>
     <ItemGroup>
-        <ProjectReference Include="..\EwidencjaHomeLab.Extensions.Contracts\EwidencjaHomeLab.Extensions.Contracts.csproj" />
+        <ProjectReference Include="..\EwidencjaHomeLab.Extensions.Contracts\EwidencjaHomeLab.Extensions.Contracts.csproj"/>
     </ItemGroup>
     <ItemGroup>
-        <InternalsVisibleTo Include="EwidencjaHomeLab.Tests" />
+        <InternalsVisibleTo Include="EwidencjaHomeLab.Tests"/>
     </ItemGroup>
 </Project>

@@ -11,7 +11,10 @@ namespace EwidencjaHomeLab.Views;
 public partial class WalidacjaWindow : Window
 {
     /// <summary>Konstruktor dla loadera/previewera Avalonii.</summary>
-    public WalidacjaWindow() => InitializeComponent();
+    public WalidacjaWindow()
+    {
+        InitializeComponent();
+    }
 
     /// <summary>Okno dla podanego raportu.</summary>
     public WalidacjaWindow(WalidacjaViewModel vm) : this()

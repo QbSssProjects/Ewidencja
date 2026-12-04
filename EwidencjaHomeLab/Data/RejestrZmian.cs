@@ -35,7 +35,10 @@ public sealed class RejestrZmian
     /// <summary>Tworzy rejestr zmian korzystający ze wskazanego repozytorium.</summary>
     /// <param name="repo">Repozytorium, w którym przechowywane są szkice i zmiany.</param>
     /// <example><code>var rejestr = new RejestrZmian(repozytorium);</code></example>
-    public RejestrZmian(InwentarzRepository repo) => _repo = repo;
+    public RejestrZmian(InwentarzRepository repo)
+    {
+        _repo = repo;
+    }
 
     /// <summary>
     /// Rejestruje zmiany obiektu w raporcie. Pusta lista nie wykonuje zapisu. Jeśli dla obiektu

@@ -24,53 +24,68 @@ public partial class JednostkiViewModel : ViewModelBase
     [ObservableProperty] private string _nowaGrupa = "";
     [ObservableProperty] private string _nowyMnoznik = "1";
 
-    public JednostkiViewModel(InwentarzRepository repo) => _repo = repo;
-
-    public Task OdswiezAsync() => RunAsync(async () =>
+    public JednostkiViewModel(InwentarzRepository repo)
     {
-        var lista = await _repo.JednostkiAsync();
+        _repo = repo;
+    }
 
-        Lista.Clear();
-        foreach (var j in lista) Lista.Add(j);
-    });
-
-    [RelayCommand]
-    private Task Odswiez() => OdswiezAsync();
-
-    [RelayCommand]
-    private Task Dodaj() => RunAsync(async () =>
+    public Task OdswiezAsync()
     {
-        var symbol = NowySymbol.Trim();
-        if (symbol.Length == 0)
+        return RunAsync(async () =>
         {
-            Status = Loc.T("st_enter_unit_symbol");
-            return;
-        }
+            var lista = await _repo.JednostkiAsync();
 
-        if (!decimal.TryParse(NowyMnoznik.Trim().Replace(',', '.'), NumberStyles.Float,
-                CultureInfo.InvariantCulture, out var mnoznik) || mnoznik <= 0)
-        {
-            Status = Loc.T("st_multiplier_invalid");
-            return;
-        }
-
-        await _repo.DodajJednostkeAsync(symbol, Nz(NowaNazwa), Nz(NowaGrupa), mnoznik);
-        NowySymbol = "";
-        NowaNazwa = "";
-        await OdswiezAsync();
-        Zmieniono?.Invoke();
-        Status = Loc.T("st_unit_added", symbol);
-    });
+            Lista.Clear();
+            foreach (var j in lista) Lista.Add(j);
+        });
+    }
 
     [RelayCommand]
-    private Task Usun() => RunAsync(async () =>
+    private Task Odswiez()
     {
-        if (Wybrana is null) return;
+        return OdswiezAsync();
+    }
 
-        var symbol = Wybrana.Symbol;
-        await _repo.UsunJednostkeAsync(Wybrana.Id); // baza nie pozwoli usunąć jednostki przypisanej do parametru
-        await OdswiezAsync();
-        Zmieniono?.Invoke();
-        Status = Loc.T("st_unit_deleted", symbol);
-    });
+    [RelayCommand]
+    private Task Dodaj()
+    {
+        return RunAsync(async () =>
+        {
+            var symbol = NowySymbol.Trim();
+            if (symbol.Length == 0)
+            {
+                Status = Loc.T("st_enter_unit_symbol");
+                return;
+            }
+
+            if (!decimal.TryParse(NowyMnoznik.Trim().Replace(',', '.'), NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out var mnoznik) || mnoznik <= 0)
+            {
+                Status = Loc.T("st_multiplier_invalid");
+                return;
+            }
+
+            await _repo.DodajJednostkeAsync(symbol, Nz(NowaNazwa), Nz(NowaGrupa), mnoznik);
+            NowySymbol = "";
+            NowaNazwa = "";
+            await OdswiezAsync();
+            Zmieniono?.Invoke();
+            Status = Loc.T("st_unit_added", symbol);
+        });
+    }
+
+    [RelayCommand]
+    private Task Usun()
+    {
+        return RunAsync(async () =>
+        {
+            if (Wybrana is null) return;
+
+            var symbol = Wybrana.Symbol;
+            await _repo.UsunJednostkeAsync(Wybrana.Id); // baza nie pozwoli usunąć jednostki przypisanej do parametru
+            await OdswiezAsync();
+            Zmieniono?.Invoke();
+            Status = Loc.T("st_unit_deleted", symbol);
+        });
+    }
 }

@@ -15,7 +15,10 @@ public sealed class ExtensionLoc
     public static ExtensionLoc Instance { get; } = new();
 
     private static readonly Regex KeyRegex = new("^@([a-z0-9][a-z0-9._-]{0,80})$", RegexOptions.Compiled);
-    private static readonly JsonSerializerOptions Options = new() { ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
+    private static readonly JsonSerializerOptions Options = new()
+        { ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
     private readonly ConcurrentDictionary<string, Dictionary<string, string>?> _cache = new();
 
     /// <summary>Ustawia menedżer: katalog, wersja i sekcja localization rozszerzenia.</summary>
@@ -35,19 +38,23 @@ public sealed class ExtensionLoc
                ?? "!" + key;
     }
 
-    public ExtensionFormDefinition Localize(string extId, ExtensionFormDefinition form) => form with
+    public ExtensionFormDefinition Localize(string extId, ExtensionFormDefinition form)
     {
-        Title = Resolve(extId, form.Title),
-        SubmitLabel = form.SubmitLabel is null ? null : Resolve(extId, form.SubmitLabel),
-        Fields = form.Fields.Select(f => f with
+        return form with
         {
-            Label = Resolve(extId, f.Label),
-            Help = f.Help is null ? null : Resolve(extId, f.Help),
-            Options = f.Options?.Select(o => o with { Label = Resolve(extId, o.Label) }).ToList()
-        }).ToList()
-    };
+            Title = Resolve(extId, form.Title),
+            SubmitLabel = form.SubmitLabel is null ? null : Resolve(extId, form.SubmitLabel),
+            Fields = form.Fields.Select(f => f with
+            {
+                Label = Resolve(extId, f.Label),
+                Help = f.Help is null ? null : Resolve(extId, f.Help),
+                Options = f.Options?.Select(o => o with { Label = Resolve(extId, o.Label) }).ToList()
+            }).ToList()
+        };
+    }
 
-    private Dictionary<string, string>? Load(string extId, ExtensionLocSource src, ExtensionLocalizationManifest loc, string language)
+    private Dictionary<string, string>? Load(string extId, ExtensionLocSource src, ExtensionLocalizationManifest loc,
+        string language)
     {
         if (!loc.Languages.Contains(language)) return null;
         return _cache.GetOrAdd($"{extId}|{src.Version}|{language}", _ =>

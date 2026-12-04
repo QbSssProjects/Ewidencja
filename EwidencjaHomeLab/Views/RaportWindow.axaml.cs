@@ -8,7 +8,10 @@ public partial class RaportWindow : Window
 {
     private bool _zamykane;
 
-    public RaportWindow() => InitializeComponent();
+    public RaportWindow()
+    {
+        InitializeComponent();
+    }
 
     public RaportWindow(RaportEdycjaViewModel vm) : this()
     {

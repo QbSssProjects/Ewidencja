@@ -19,6 +19,7 @@ public partial class UrzadzeniaViewModel : ViewModelBase
     public ObservableCollection<RodzajUrzadzenia> RodzajeDoWyboru { get; } = new();
     public ParametryEditorViewModel Parametry { get; }
     public object Urzadzenia { get; }
+
     /// <summary>Siatka urządzeń: kolumny aplikacji + kolumny dodane przez rozszerzenia.</summary>
     public ExtensionGrid Siatka { get; } = new("devices");
 
@@ -26,7 +27,7 @@ public partial class UrzadzeniaViewModel : ViewModelBase
     public ObservableCollection<GridRow> Wiersze { get; } = new();
 
     [ObservableProperty] private GridRow? _wybranyWiersz;
-    
+
 
     public event Action? Zmieniono;
 
@@ -42,7 +43,7 @@ public partial class UrzadzeniaViewModel : ViewModelBase
     {
         _repo = repo;
         _rejestr = rejestr;
-        Parametry = new ParametryEditorViewModel(repo, rejestr, dlaUrzadzenia: true);
+        Parametry = new ParametryEditorViewModel(repo, rejestr, true);
         Siatka.AddAppColumn("id", "lbl_id", 110, 1000, w => w.Id);
         Siatka.AddAppColumn("nazwa", "lbl_name", 170, 1100, w => w.Tekst("nazwa"));
         Siatka.AddAppColumn("rodzaj", "lbl_kind", 100, 1200, w => w.Tekst("rodzaj_nazwa"));
@@ -52,7 +53,7 @@ public partial class UrzadzeniaViewModel : ViewModelBase
     {
         Wybrane = value is null ? null : Lista.FirstOrDefault(u => u.Id == value.Id);
     }
-    
+
     partial void OnWybraneChanged(Urzadzenie? value)
     {
         Wypelnij(value);
@@ -85,42 +86,46 @@ public partial class UrzadzeniaViewModel : ViewModelBase
         }
     }
 
-    public Task OdswiezAsync(string? wybierzId = null) => RunAsync(async () =>
+    public Task OdswiezAsync(string? wybierzId = null)
     {
-        var zestawy = await _repo.ZestawyAsync();
-        var rodzaje = await _repo.RodzajeAsync(zWbudowanymi: false);
-        var urzadzenia = await _repo.UrzadzeniaAsync();
-
-        _wypelnianie = true; // czyszczenie list resetuje listy rozwijane, nie chcemy wtedy przeładowywać parametrów
-        try
+        return RunAsync(async () =>
         {
-            ZestawyDoWyboru.Clear();
-            ZestawyDoWyboru.Add(Zestaw.Brak);
-            foreach (var z in zestawy) ZestawyDoWyboru.Add(z);
+            var zestawy = await _repo.ZestawyAsync();
+            var rodzaje = await _repo.RodzajeAsync(false);
+            var urzadzenia = await _repo.UrzadzeniaAsync();
 
-            RodzajeDoWyboru.Clear();
-            RodzajeDoWyboru.Add(RodzajUrzadzenia.Brak);
-            foreach (var r in rodzaje) RodzajeDoWyboru.Add(r);
+            _wypelnianie = true; // czyszczenie list resetuje listy rozwijane, nie chcemy wtedy przeładowywać parametrów
+            try
+            {
+                ZestawyDoWyboru.Clear();
+                ZestawyDoWyboru.Add(Zestaw.Brak);
+                foreach (var z in zestawy) ZestawyDoWyboru.Add(z);
 
-            Lista.Clear();
-            foreach (var u in urzadzenia) Lista.Add(u);
-            Wiersze.Clear();
-            foreach (var u in urzadzenia) Wiersze.Add(GridRow.FromDevice(u));
-            
-        }
-        finally
-        {
-            _wypelnianie = false;
-        }
+                RodzajeDoWyboru.Clear();
+                RodzajeDoWyboru.Add(RodzajUrzadzenia.Brak);
+                foreach (var r in rodzaje) RodzajeDoWyboru.Add(r);
 
-        Wybrane = wybierzId is null ? null : Lista.FirstOrDefault(u => u.Id == wybierzId);
-        Wypelnij(Wybrane); // gdy zaznaczenie się nie zmieniło, formularz i tak odświeżamy
-        Siatka.SetRows(Wiersze.ToList()); // migawka dla bramy rozszerzeń
-        
-    });
+                Lista.Clear();
+                foreach (var u in urzadzenia) Lista.Add(u);
+                Wiersze.Clear();
+                foreach (var u in urzadzenia) Wiersze.Add(GridRow.FromDevice(u));
+            }
+            finally
+            {
+                _wypelnianie = false;
+            }
+
+            Wybrane = wybierzId is null ? null : Lista.FirstOrDefault(u => u.Id == wybierzId);
+            Wypelnij(Wybrane); // gdy zaznaczenie się nie zmieniło, formularz i tak odświeżamy
+            Siatka.SetRows(Wiersze.ToList()); // migawka dla bramy rozszerzeń
+        });
+    }
 
     [RelayCommand]
-    private Task Odswiez() => OdswiezAsync(Wybrane?.Id);
+    private Task Odswiez()
+    {
+        return OdswiezAsync(Wybrane?.Id);
+    }
 
     [RelayCommand]
     private void Nowy()
@@ -130,11 +135,15 @@ public partial class UrzadzeniaViewModel : ViewModelBase
         Status = "";
     }
 
-    private string? EtykietaZestawu(string? id) =>
-        id is null ? null : ZestawyDoWyboru.FirstOrDefault(z => z.Id == id)?.Etykieta ?? id;
+    private string? EtykietaZestawu(string? id)
+    {
+        return id is null ? null : ZestawyDoWyboru.FirstOrDefault(z => z.Id == id)?.Etykieta ?? id;
+    }
 
-    private string? NazwaRodzaju(long? id) =>
-        id is null ? null : RodzajeDoWyboru.FirstOrDefault(r => r.Id == id)?.Nazwa;
+    private string? NazwaRodzaju(long? id)
+    {
+        return id is null ? null : RodzajeDoWyboru.FirstOrDefault(r => r.Id == id)?.Nazwa;
+    }
 
     /// <summary>Lista zmian pól formularza względem stanu sprzed zapisu.</summary>
     private List<Zmiana> Roznice(Urzadzenie stare, string? zestawId, long? rodzajId)
@@ -158,49 +167,55 @@ public partial class UrzadzeniaViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private Task Zapisz() => RunAsync(async () =>
+    private Task Zapisz()
     {
-        if (string.IsNullOrWhiteSpace(Nazwa))
+        return RunAsync(async () =>
         {
-            Status = Loc.T("st_enter_device_name");
-            return;
-        }
+            if (string.IsNullOrWhiteSpace(Nazwa))
+            {
+                Status = Loc.T("st_enter_device_name");
+                return;
+            }
 
-        var zestawId = WybranyZestaw is { Id.Length: > 0 } z ? z.Id : null;
-        long? rodzajId = WybranyRodzaj is { Id: > 0 } r ? r.Id : null;
+            var zestawId = WybranyZestaw is { Id.Length: > 0 } z ? z.Id : null;
+            long? rodzajId = WybranyRodzaj is { Id: > 0 } r ? r.Id : null;
 
-        var poprzedni = Wybrane; // stan sprzed zapisu; null przy nowym urządzeniu
-        var zmiany = poprzedni is null ? new List<Zmiana>() : Roznice(poprzedni, zestawId, rodzajId);
+            var poprzedni = Wybrane; // stan sprzed zapisu; null przy nowym urządzeniu
+            var zmiany = poprzedni is null ? new List<Zmiana>() : Roznice(poprzedni, zestawId, rodzajId);
 
-        string id;
-        if (poprzedni is null)
-        {
-            id = await _repo.DodajUrzadzenieAsync(
-                Nazwa.Trim(), Nz(Producent), Nz(Model), Nz(NumerSeryjny), zestawId, rodzajId);
-        }
-        else
-        {
-            id = poprzedni.Id;
-            await _repo.ZapiszUrzadzenieAsync(
-                id, Nazwa.Trim(), Nz(Producent), Nz(Model), Nz(NumerSeryjny), zestawId, rodzajId);
-        }
+            string id;
+            if (poprzedni is null)
+            {
+                id = await _repo.DodajUrzadzenieAsync(
+                    Nazwa.Trim(), Nz(Producent), Nz(Model), Nz(NumerSeryjny), zestawId, rodzajId);
+            }
+            else
+            {
+                id = poprzedni.Id;
+                await _repo.ZapiszUrzadzenieAsync(
+                    id, Nazwa.Trim(), Nz(Producent), Nz(Model), Nz(NumerSeryjny), zestawId, rodzajId);
+            }
 
-        await OdswiezAsync(id);
-        Zmieniono?.Invoke();
+            await OdswiezAsync(id);
+            Zmieniono?.Invoke();
 
-        var info = await _rejestr.ZglosAsync(id, "zmiana", zmiany);
-        Status = info ?? Loc.T("st_saved", id);
-    });
+            var info = await _rejestr.ZglosAsync(id, "zmiana", zmiany);
+            Status = info ?? Loc.T("st_saved", id);
+        });
+    }
 
     [RelayCommand]
-    private Task Usun() => RunAsync(async () =>
+    private Task Usun()
     {
-        if (Wybrane is null) return;
+        return RunAsync(async () =>
+        {
+            if (Wybrane is null) return;
 
-        var id = Wybrane.Id;
-        await _repo.UsunUrzadzenieAsync(id);
-        await OdswiezAsync();
-        Zmieniono?.Invoke();
-        Status = Loc.T("st_deleted", id);
-    });
+            var id = Wybrane.Id;
+            await _repo.UsunUrzadzenieAsync(id);
+            await OdswiezAsync();
+            Zmieniono?.Invoke();
+            Status = Loc.T("st_deleted", id);
+        });
+    }
 }

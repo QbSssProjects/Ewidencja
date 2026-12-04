@@ -26,9 +26,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public RaportyViewModel Raporty { get; }
     public SzybkieWyszukiwanieViewModel Szybkie { get; }
     public WyszukiwanieViewModel Wyszukiwanie { get; }
+
     /// <summary>Extension Manager: wykrywanie, zgody użytkownika i cykl życia rozszerzeń (osobne procesy).</summary>
     public ExtensionManager Rozszerzenia { get; }
-    
+
 
     /// <summary>Profile połączeń, sekrety, audyt i cykl życia schematu.</summary>
     public HostDatabase Baza => _db;
@@ -100,14 +101,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         // Zmiana urządzeń -> lista członków zaznaczonego zestawu.
         Urzadzenia.Zmieniono += () => _ = Zestawy.OdswiezCzlonkowAsync();
-        
+
         // Extension Framework: rozszerzenia działają w osobnych procesach, a ten obiekt jest jedynym mostem do aplikacji.
         Rozszerzenia = new ExtensionManager(repo, Rejestr, Urzadzenia.Siatka, db);
-        
+
         // Wyszukiwarki (szybka i zaawansowana) szukają też w danych rozszerzeń, które zadeklarowały sekcję "search".
         Szybkie.Rozszerzenia = Rozszerzenia.SzukajSzybkoAsync;
         Wyszukiwanie.Rozszerzenia = Rozszerzenia.SzukajAsync;
-        
+
 
 // Zapis z rozszerzenia -> te same odświeżenia, co po zapisie z formularza (zawsze w wątku UI).
         Rozszerzenia.AfterWrite = (zbior, _) => Dispatcher.UIThread.Post(() =>
@@ -129,8 +130,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>Edytor raportu o podanym id (szkic) dla okna raportu.</summary>
-    public RaportEdycjaViewModel NowyEdytorRaportu(long raportId) => new(_repo, raportId);
-    
+    public RaportEdycjaViewModel NowyEdytorRaportu(long raportId)
+    {
+        return new RaportEdycjaViewModel(_repo, raportId);
+    }
+
     /// <summary>
     /// Wynik z rozszerzenia otwiera widok (zakładki rozszerzeń buduje okno główne, nie ViewModel).
     /// Zwraca true, gdy znalazła się zakładka z tabelą wyniku.
@@ -139,26 +143,29 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     /// <summary>Przełącza zakładkę i zaznacza znalezioną pozycję.</summary>
     /// <summary>Przełącza zakładkę i zaznacza znalezioną pozycję.</summary>
-    public Task PokazAsync(WynikWyszukiwania wynik) => RunAsync(async () =>
+    public Task PokazAsync(WynikWyszukiwania wynik)
     {
-        if (wynik.Zrodlo is not null)
+        return RunAsync(async () =>
         {
-            if (OtworzWynikRozszerzenia?.Invoke(wynik) != true)
-                Status = Loc.T("st_ext_result_no_tab", wynik.Zrodlo.Etykieta);
-            return;
-        }
+            if (wynik.Zrodlo is not null)
+            {
+                if (OtworzWynikRozszerzenia?.Invoke(wynik) != true)
+                    Status = Loc.T("st_ext_result_no_tab", wynik.Zrodlo.Etykieta);
+                return;
+            }
 
-        if (wynik.Typ == "U")
-        {
-            AktywnaZakladka = 0;
-            await Urzadzenia.OdswiezAsync(wynik.Id);
-        }
-        else
-        {
-            AktywnaZakladka = 1;
-            await Zestawy.OdswiezAsync(wynik.Id);
-        }
-    });
+            if (wynik.Typ == "U")
+            {
+                AktywnaZakladka = 0;
+                await Urzadzenia.OdswiezAsync(wynik.Id);
+            }
+            else
+            {
+                AktywnaZakladka = 1;
+                await Zestawy.OdswiezAsync(wynik.Id);
+            }
+        });
+    }
 
     /// <summary>Zbiera dane do PDF-a (zapytania do bazy); sam plik tworzy okno, bo potrzebuje okna zapisu.</summary>
     public async Task<KartaDane?> PrzygotujKarteAsync(string id, bool urzadzenie, bool szczegoly = false)
@@ -230,13 +237,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 return false;
             }
 
-            for (var runda = 0; ; runda++)
+            for (var runda = 0;; runda++)
             {
-                var bezNapraw = check.CanActivate && check.Report.AutomaticRepairs.Count == 0 && check.Report.ManualRepairs.Count == 0;
+                var bezNapraw = check.CanActivate && check.Report.AutomaticRepairs.Count == 0 &&
+                                check.Report.ManualRepairs.Count == 0;
                 if (bezNapraw)
                 {
                     if (check.NeedsBaseline)
-                        check = (await Task.Run(() => _db.Lifecycle.RepairAsync(p, check, new RepairOptions()))).After; // tylko metadane
+                        check = (await Task.Run(() => _db.Lifecycle.RepairAsync(p, check, new RepairOptions())))
+                            .After; // tylko metadane
                     break;
                 }
 
@@ -246,11 +255,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                     return false;
                 }
 
-                var decyzja = await PokazWalidacje(new WalidacjaViewModel(_db.Lifecycle, p, check, trybPolaczenia: true));
+                var decyzja = await PokazWalidacje(new WalidacjaViewModel(_db.Lifecycle, p, check, true));
                 if (decyzja.Akcja == WalidacjaAkcja.Anuluj)
                 {
                     _db.Audit.Record("connection.switch", false, "cancelled_by_user", null, p.Id);
-                    Status = _db.Active is null ? Loc.T("st_switch_cancelled") : Loc.T("st_switch_cancelled_kept", _db.Active.DisplayName);
+                    Status = _db.Active is null
+                        ? Loc.T("st_switch_cancelled")
+                        : Loc.T("st_switch_cancelled_kept", _db.Active.DisplayName);
                     return false;
                 }
 
@@ -265,9 +276,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 Status = Loc.T("st_repairing");
                 var wynik = await Task.Run(() => _db.Lifecycle.RepairAsync(p, check, decyzja.Opcje));
                 check = wynik.After;
-                if (!check.Connected) { Status = Loc.T("st_conn_fail", check.Error); return false; }
+                if (!check.Connected)
+                {
+                    Status = Loc.T("st_conn_fail", check.Error);
+                    return false;
+                }
+
                 if (wynik.Error is not null) Status = Loc.T("st_repair_partial", wynik.Error);
-                if (check.CanActivate && check.Report.AutomaticRepairs.Count == 0 && check.Report.ManualRepairs.Count == 0) break;
+                if (check.CanActivate && check.Report.AutomaticRepairs.Count == 0 &&
+                    check.Report.ManualRepairs.Count == 0) break;
             }
 
             await AktywujAsync(p, check);
@@ -294,7 +311,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _db.Document.LastSelectedProfileId = p.Id;
         _db.Save();
         _db.SetActive(p, check);
-        _db.Audit.Record("connection.switch", true, check.Report.HasErrors ? "accepted_with_errors" : "ok", p.Description, p.Id);
+        _db.Audit.Record("connection.switch", true, check.Report.HasErrors ? "accepted_with_errors" : "ok",
+            p.Description, p.Id);
 
         await SprzatajRaportyAsync();
         await Definicje.OdswiezAsync();
@@ -332,46 +350,50 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         var check = await Task.Run(() => _db.Lifecycle.CheckAsync(p));
         while (PokazWalidacje is not null && check.Connected)
         {
-            var decyzja = await PokazWalidacje(new WalidacjaViewModel(_db.Lifecycle, p, check, trybPolaczenia: false));
+            var decyzja = await PokazWalidacje(new WalidacjaViewModel(_db.Lifecycle, p, check, false));
             if (decyzja.Akcja != WalidacjaAkcja.Napraw) break;
             Status = Loc.T("st_repairing");
             check = (await Task.Run(() => _db.Lifecycle.RepairAsync(p, check, decyzja.Opcje))).After;
         }
 
         _db.LastCheck = check;
-        Status = check.Connected ? Loc.T("st_validation_done", check.Report.Problems.Count()) : Loc.T("st_conn_fail", check.Error);
+        Status = check.Connected
+            ? Loc.T("st_validation_done", check.Report.Problems.Count())
+            : Loc.T("st_conn_fail", check.Error);
     }
 
     /// <summary>
     /// Przełącza język. Teksty z XAML-a zmieniają się natychmiast (Loc zgłasza zmianę), a listy z etykietami
     /// liczonymi w kodzie ładują się od nowo, równolegle, z zachowaniem zaznaczenia.
     /// </summary>
-    public Task ZmienJezykAsync(string kod) => RunAsync(async () =>
+    public Task ZmienJezykAsync(string kod)
     {
-        if (!Loc.Instance.Ustaw(kod))
+        return RunAsync(async () =>
         {
-            Status = Loc.T("st_lang_missing", kod);
-            return;
-        }
+            if (!Loc.Instance.Ustaw(kod))
+            {
+                Status = Loc.T("st_lang_missing", kod);
+                return;
+            }
 
-        _ui.Save(new UiSettings { Jezyk = kod });
-        Definicje.OdswiezEtykiety();
-        Status = Loc.T("st_lang_changed", Loc.Instance.Nazwa);
+            _ui.Save(new UiSettings { Jezyk = kod });
+            Definicje.OdswiezEtykiety();
+            Status = Loc.T("st_lang_changed", Loc.Instance.Nazwa);
 
-        if (!Skonfigurowane) return;
+            if (!Skonfigurowane) return;
 
-        var definicjaId = Definicje.Wybrana?.Id;
-        var rodzajId = Rodzaje.Wybrany?.Id;
-        var zestawId = Zestawy.Wybrany?.Id;
-        var urzadzenieId = Urzadzenia.Wybrane?.Id;
+            var definicjaId = Definicje.Wybrana?.Id;
+            var rodzajId = Rodzaje.Wybrany?.Id;
+            var zestawId = Zestawy.Wybrany?.Id;
+            var urzadzenieId = Urzadzenia.Wybrane?.Id;
 
-        await Task.WhenAll(
-            Definicje.OdswiezAsync(definicjaId),
-            Jednostki.OdswiezAsync(),
-            Rodzaje.OdswiezAsync(rodzajId),
-            Zestawy.OdswiezAsync(zestawId),
-            Urzadzenia.OdswiezAsync(urzadzenieId),
-            Raporty.OdswiezAsync());
-    });
-
+            await Task.WhenAll(
+                Definicje.OdswiezAsync(definicjaId),
+                Jednostki.OdswiezAsync(),
+                Rodzaje.OdswiezAsync(rodzajId),
+                Zestawy.OdswiezAsync(zestawId),
+                Urzadzenia.OdswiezAsync(urzadzenieId),
+                Raporty.OdswiezAsync());
+        });
+    }
 }

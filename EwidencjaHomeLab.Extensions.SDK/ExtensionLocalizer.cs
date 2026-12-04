@@ -16,7 +16,9 @@ public interface IExtensionLocalizer
 /// </summary>
 public sealed class ExtensionLocalizer : IExtensionLocalizer
 {
-    private static readonly JsonSerializerOptions Options = new() { ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+    private static readonly JsonSerializerOptions Options = new()
+        { ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
     private readonly string _directory;
     private readonly string _default;
     private readonly ConcurrentDictionary<string, Dictionary<string, string>?> _files = new();
@@ -35,7 +37,8 @@ public sealed class ExtensionLocalizer : IExtensionLocalizer
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory, "manifest.json")),
                 new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-            if (doc.RootElement.TryGetProperty("localization", out var l) && l.TryGetProperty("default", out var d) && d.GetString() is { } s)
+            if (doc.RootElement.TryGetProperty("localization", out var l) && l.TryGetProperty("default", out var d) &&
+                d.GetString() is { } s)
                 language = s;
         }
         catch
@@ -46,8 +49,10 @@ public sealed class ExtensionLocalizer : IExtensionLocalizer
         return new ExtensionLocalizer(directory, language);
     }
 
-    public string T(string key, string? language = null) =>
-        Load(language)?.GetValueOrDefault(key) ?? Load(_default)?.GetValueOrDefault(key) ?? "!" + key;
+    public string T(string key, string? language = null)
+    {
+        return Load(language)?.GetValueOrDefault(key) ?? Load(_default)?.GetValueOrDefault(key) ?? "!" + key;
+    }
 
     public string T(string key, string? language, params object?[] args)
     {
@@ -62,12 +67,21 @@ public sealed class ExtensionLocalizer : IExtensionLocalizer
         }
     }
 
-    private Dictionary<string, string>? Load(string? language) =>
-        string.IsNullOrWhiteSpace(language)
+    private Dictionary<string, string>? Load(string? language)
+    {
+        return string.IsNullOrWhiteSpace(language)
             ? null
             : _files.GetOrAdd(Path.GetFileName(language), code =>
             {
-                try { return JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(_directory, "i18n", code + ".json")), Options); }
-                catch { return null; }
+                try
+                {
+                    return JsonSerializer.Deserialize<Dictionary<string, string>>(
+                        File.ReadAllText(Path.Combine(_directory, "i18n", code + ".json")), Options);
+                }
+                catch
+                {
+                    return null;
+                }
             });
+    }
 }

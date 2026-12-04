@@ -23,6 +23,7 @@ internal sealed class ExtensionAudit
 
     private readonly object _lock = new();
     private readonly List<ExtensionAuditEntry> _recent = new();
+
     private readonly string _directory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Inwentarz", "audit");
 
@@ -30,7 +31,10 @@ internal sealed class ExtensionAudit
     {
         get
         {
-            lock (_lock) return _recent.ToList();
+            lock (_lock)
+            {
+                return _recent.ToList();
+            }
         }
     }
 

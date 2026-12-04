@@ -37,17 +37,30 @@ public sealed class HostDatabase
 
     public event Action? ActiveChanged;
 
-    public void Save() => Profiles.Save(Document);
+    public void Save()
+    {
+        Profiles.Save(Document);
+    }
 
-    public void Reload() => Document = Profiles.Load();
+    public void Reload()
+    {
+        Document = Profiles.Load();
+    }
 
-    public ConnectionProfile? Find(string? id) => Document.Profiles.FirstOrDefault(p => p.Id == id);
+    public ConnectionProfile? Find(string? id)
+    {
+        return Document.Profiles.FirstOrDefault(p => p.Id == id);
+    }
 
     /// <summary>Profil do zaznaczenia w liście: ostatnio wybrany, inaczej domyślny, inaczej pierwszy.</summary>
     public ConnectionProfile? Preferred =>
-        Find(Document.LastSelectedProfileId) ?? Document.Profiles.FirstOrDefault(p => p.IsDefault) ?? Document.Profiles.FirstOrDefault();
+        Find(Document.LastSelectedProfileId) ??
+        Document.Profiles.FirstOrDefault(p => p.IsDefault) ?? Document.Profiles.FirstOrDefault();
 
-    public bool HasStoredSecret(ConnectionProfile p) => Factory.ResolvePassword(p, ConnectionPurpose.Runtime) is not null;
+    public bool HasStoredSecret(ConnectionProfile p)
+    {
+        return Factory.ResolvePassword(p, ConnectionPurpose.Runtime) is not null;
+    }
 
     internal void SetActive(ConnectionProfile? p, LifecycleCheck? check)
     {

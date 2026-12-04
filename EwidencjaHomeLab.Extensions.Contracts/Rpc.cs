@@ -33,9 +33,9 @@ public static class RpcOperations
     public const string ExtDataInsert = "extdata.insert";
     public const string ExtDataUpdate = "extdata.update";
     public const string ExtDataDelete = "extdata.delete";
-    
+
     // API 1.2
-    public const string ActionInvoke = "action.invoke";   // host → worker
+    public const string ActionInvoke = "action.invoke"; // host → worker
     public const string ExtDataQuery = "extdata.query";
     public const string ExtDataCount = "extdata.count";
     public const string ExtDataBatch = "extdata.batch";
@@ -46,15 +46,22 @@ public static class RpcOperations
     public const string FilesInfo = "files.info";
     public const string FilesRead = "files.read";
     public const string FilesDelete = "files.delete";
-    
 }
 
 public sealed record HelloPayload(string Token);
+
 public sealed record InitializePayload(string ApiVersion);
+
 public sealed record IdPayload(string Id);
 
 public sealed record RpcRequest(string RequestId, string ExtensionId, string Operation, JsonElement? Payload);
-public sealed record RpcResponse(string RequestId, bool Success, JsonElement? Data, string? Error, string? ErrorCode = null);
+
+public sealed record RpcResponse(
+    string RequestId,
+    bool Success,
+    JsonElement? Data,
+    string? Error,
+    string? ErrorCode = null);
 
 /// <summary>Jedna ramka protokołu: dokładnie jedno z pól jest ustawione.</summary>
 public sealed class RpcEnvelope
@@ -92,7 +99,8 @@ public sealed class RpcPeer : IDisposable
     private readonly ConcurrentDictionary<string, TaskCompletionSource<RpcResponse>> _pending = new();
     private readonly CancellationTokenSource _cts = new();
 
-    public RpcPeer(Stream stream, Func<RpcRequest, CancellationToken, Task<RpcResponse>> handler, int maxMessageBytes = 1 << 20)
+    public RpcPeer(Stream stream, Func<RpcRequest, CancellationToken, Task<RpcResponse>> handler,
+        int maxMessageBytes = 1 << 20)
     {
         _stream = stream;
         _handler = handler;
@@ -104,7 +112,10 @@ public sealed class RpcPeer : IDisposable
 
     public Exception? Fault { get; private set; }
 
-    public void Start() => Completion = Task.Run(ReadLoopAsync);
+    public void Start()
+    {
+        Completion = Task.Run(ReadLoopAsync);
+    }
 
     public async Task<RpcResponse> CallAsync(
         string extensionId, string operation, object? payload, TimeSpan timeout, CancellationToken ct = default)
@@ -115,7 +126,9 @@ public sealed class RpcPeer : IDisposable
 
         try
         {
-            var element = payload is null ? (JsonElement?)null : JsonSerializer.SerializeToElement(payload, RpcJson.Options);
+            var element = payload is null
+                ? (JsonElement?)null
+                : JsonSerializer.SerializeToElement(payload, RpcJson.Options);
             await SendAsync(new RpcEnvelope { Request = new RpcRequest(id, extensionId, operation, element) });
 
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _cts.Token);
@@ -175,7 +188,8 @@ public sealed class RpcPeer : IDisposable
 
                 var length = BinaryPrimitives.ReadInt32LittleEndian(header);
                 if (length <= 0 || length > _maxBytes)
-                    throw new InvalidDataException("Frame size out of range."); // nie da się zsynchronizować strumienia: zamykamy
+                    throw new InvalidDataException(
+                        "Frame size out of range."); // nie da się zsynchronizować strumienia: zamykamy
 
                 var body = new byte[length];
                 if (!await ReadExactAsync(body, length)) break;

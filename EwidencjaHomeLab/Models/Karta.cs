@@ -8,10 +8,10 @@ public sealed record PoleKarty(string Etykieta, string Wartosc);
 public sealed record KartaDane(
     string Id,
     string Nazwa,
-    string Rodzaj,                         // np. "Urządzenie · RAM" albo "Zestaw"
+    string Rodzaj, // np. "Urządzenie · RAM" albo "Zestaw"
     IReadOnlyList<PoleKarty> Pola,
     IReadOnlyList<PoleKarty> Parametry,
-    IReadOnlyList<Urzadzenie> Czlonkowie)  // tylko dla zestawów
+    IReadOnlyList<Urzadzenie> Czlonkowie) // tylko dla zestawów
 {
     /// <summary>Pełne karty komponentów zestawu; wypełniane tylko, gdy użytkownik poprosił o szczegóły.</summary>
     public IReadOnlyList<KartaDane> Komponenty { get; init; } = Array.Empty<KartaDane>();
@@ -33,6 +33,7 @@ public static class Formatowanie
             v /= 1024;
             idx++;
         }
+
         return (v, JednostkiPojemnosci[idx]);
     }
 

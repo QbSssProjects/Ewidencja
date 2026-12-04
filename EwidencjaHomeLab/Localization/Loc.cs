@@ -7,7 +7,10 @@ namespace EwidencjaHomeLab.Localization;
 /// <summary>Język dostępny w folderze Assets/Lang (plik {kod}.json).</summary>
 public sealed record JezykInfo(string Kod, string Nazwa)
 {
-    public override string ToString() => Nazwa;
+    public override string ToString()
+    {
+        return Nazwa;
+    }
 }
 
 /// <summary>
@@ -43,7 +46,10 @@ public sealed class Loc : INotifyPropertyChanged
     /// <summary>Indekser dla bindingów XAML: {Binding L[klucz]}.</summary>
     public string this[string klucz] => Pobierz(klucz);
 
-    public static string T(string klucz) => Instance.Pobierz(klucz);
+    public static string T(string klucz)
+    {
+        return Instance.Pobierz(klucz);
+    }
 
     public static string T(string klucz, params object?[] argumenty)
     {
@@ -58,12 +64,18 @@ public sealed class Loc : INotifyPropertyChanged
         }
     }
 
-    public bool Ma(string klucz) => _biezacy.ContainsKey(klucz) || _zapasowy.ContainsKey(klucz);
+    public bool Ma(string klucz)
+    {
+        return _biezacy.ContainsKey(klucz) || _zapasowy.ContainsKey(klucz);
+    }
 
-    private string Pobierz(string klucz) =>
-        _biezacy.TryGetValue(klucz, out var tekst) ? tekst
-        : _zapasowy.TryGetValue(klucz, out tekst) ? tekst
-        : "!" + klucz; // brakujący klucz widać od razu w interfejsie
+    private string Pobierz(string klucz)
+    {
+        return _biezacy.TryGetValue(klucz, out var tekst) ? tekst
+            : _zapasowy.TryGetValue(klucz, out tekst) ? tekst
+            : "!" + klucz;
+        // brakujący klucz widać od razu w interfejsie
+    }
 
     /// <summary>Języki znalezione w Assets/Lang (nazwa z pola "_name").</summary>
     public static IReadOnlyList<JezykInfo> Dostepne()
@@ -71,7 +83,8 @@ public sealed class Loc : INotifyPropertyChanged
         var lista = new List<JezykInfo>();
         if (!Directory.Exists(Folder)) return lista;
 
-        foreach (var plik in Directory.EnumerateFiles(Folder, "*.json").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+        foreach (var plik in Directory.EnumerateFiles(Folder, "*.json")
+                     .OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
             var kod = Path.GetFileNameWithoutExtension(plik);
             var slownik = Wczytaj(plik);
@@ -103,7 +116,9 @@ public sealed class Loc : INotifyPropertyChanged
         var nowy = Wczytaj(Path.Combine(Folder, kod + ".json"));
         if (nowy is null) return false;
 
-        _zapasowy = kod == Domyslny ? nowy : Wczytaj(Path.Combine(Folder, Domyslny + ".json")) ?? new();
+        _zapasowy = kod == Domyslny
+            ? nowy
+            : Wczytaj(Path.Combine(Folder, Domyslny + ".json")) ?? new Dictionary<string, string>();
         _biezacy = nowy;
         Kod = kod;
 

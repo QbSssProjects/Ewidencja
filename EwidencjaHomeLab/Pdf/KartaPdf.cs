@@ -9,16 +9,22 @@ namespace EwidencjaHomeLab.Pdf;
 
 public static partial class KartaPdf
 {
-    static KartaPdf() => QuestPDF.Settings.License = LicenseType.Community;
-
-    public static Document Utworz(KartaDane d) => Document.Create(kontener =>
+    static KartaPdf()
     {
-        kontener.Page(strona => Strona(strona, d));
+        QuestPDF.Settings.License = LicenseType.Community;
+    }
 
-        // szczegóły komponentów: każdy na osobnej stronie, z własnym numerem i kodem kreskowym w nagłówku
-        foreach (var komponent in d.Komponenty)
-            kontener.Page(strona => Strona(strona, komponent));
-    });
+    public static Document Utworz(KartaDane d)
+    {
+        return Document.Create(kontener =>
+        {
+            kontener.Page(strona => Strona(strona, d));
+
+            // szczegóły komponentów: każdy na osobnej stronie, z własnym numerem i kodem kreskowym w nagłówku
+            foreach (var komponent in d.Komponenty)
+                kontener.Page(strona => Strona(strona, komponent));
+        });
+    }
 
     private static void Strona(PageDescriptor strona, KartaDane d)
     {
@@ -31,11 +37,11 @@ public static partial class KartaPdf
         strona.Footer().Element(Stopka);
     }
 
-    
 
     // ---------- nagłówek: numer U/Z + kod kreskowy ----------
 
-    private static void Naglowek(IContainer c, KartaDane d) =>
+    private static void Naglowek(IContainer c, KartaDane d)
+    {
         c.PaddingBottom(8).BorderBottom(1).BorderColor(Colors.Grey.Medium).Row(row =>
         {
             row.RelativeItem().Column(col =>
@@ -51,6 +57,7 @@ public static partial class KartaPdf
                 col.Item().PaddingTop(2).AlignCenter().Text(d.Id).FontSize(9);
             });
         });
+    }
 
     /// <summary>
     /// Code 128 rysowany jako wektorowy rząd pasków. ZXing podaje ciąg modułów (ciemny/jasny),
@@ -92,7 +99,8 @@ public static partial class KartaPdf
 
     // ---------- treść ----------
 
-    private static void Tresc(IContainer c, KartaDane d) =>
+    private static void Tresc(IContainer c, KartaDane d)
+    {
         c.Column(col =>
         {
             col.Spacing(16);
@@ -103,14 +111,17 @@ public static partial class KartaPdf
             if (d.Czlonkowie.Count > 0)
                 col.Item().Element(x => Czlonkowie(x, d.Czlonkowie));
         });
+    }
 
     /// <summary>Blok komponentu: gruba linia, numer + kod kreskowy, potem informacje i parametry.</summary>
-
-    private static IContainer Komorka(IContainer c) =>
-        c.BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten1).PaddingVertical(4);
+    private static IContainer Komorka(IContainer c)
+    {
+        return c.BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten1).PaddingVertical(4);
+    }
 
     private static void Sekcja(
-        IContainer c, string tytul, IReadOnlyList<PoleKarty> pola, string? puste = null, float rozmiar = 14) =>
+        IContainer c, string tytul, IReadOnlyList<PoleKarty> pola, string? puste = null, float rozmiar = 14)
+    {
         c.Column(col =>
         {
             col.Item().PaddingBottom(4).Text(tytul).FontSize(rozmiar).Bold();
@@ -136,8 +147,10 @@ public static partial class KartaPdf
                 }
             });
         });
+    }
 
-    private static void Czlonkowie(IContainer c, IReadOnlyList<Urzadzenie> lista) =>
+    private static void Czlonkowie(IContainer c, IReadOnlyList<Urzadzenie> lista)
+    {
         c.Column(col =>
         {
             col.Item().PaddingBottom(4).Text(Loc.T("hdr_devices_in_set")).FontSize(14).Bold();
@@ -154,7 +167,8 @@ public static partial class KartaPdf
 
                 t.Header(h =>
                 {
-                    foreach (var naglowek in new[] { Loc.T("lbl_id"), Loc.T("lbl_name"), Loc.T("lbl_kind"), Loc.T("pdf_col_sn") })
+                    foreach (var naglowek in new[]
+                                 { Loc.T("lbl_id"), Loc.T("lbl_name"), Loc.T("lbl_kind"), Loc.T("pdf_col_sn") })
                         h.Cell().Element(Komorka).Text(naglowek).SemiBold();
                 });
 
@@ -167,8 +181,10 @@ public static partial class KartaPdf
                 }
             });
         });
+    }
 
-    private static void Stopka(IContainer c) =>
+    private static void Stopka(IContainer c)
+    {
         c.Row(row =>
         {
             row.RelativeItem()
@@ -184,4 +200,5 @@ public static partial class KartaPdf
                 t.TotalPages();
             });
         });
+    }
 }

@@ -3,10 +3,21 @@ using EwidencjaHomeLab.Extensions.Contracts;
 
 namespace EwidencjaHomeLab.Extensions.Security;
 
-internal sealed record PolicyResult(bool Allowed, string? Code = null, string? Reason = null, bool NeedsConfirmation = false)
+internal sealed record PolicyResult(
+    bool Allowed,
+    string? Code = null,
+    string? Reason = null,
+    bool NeedsConfirmation = false)
 {
-    public static PolicyResult Allow(bool confirm = false) => new(true, NeedsConfirmation: confirm);
-    public static PolicyResult Deny(string code, string reason) => new(false, code, reason);
+    public static PolicyResult Allow(bool confirm = false)
+    {
+        return new PolicyResult(true, NeedsConfirmation: confirm);
+    }
+
+    public static PolicyResult Deny(string code, string reason)
+    {
+        return new PolicyResult(false, code, reason);
+    }
 }
 
 /// <summary>Biała lista pól i typów dla urządzeń. Nazwy pól NIE trafiają do SQL: mapowanie na kolumny robi host.</summary>
@@ -27,7 +38,8 @@ internal static class DeviceValidation
 
             if (key.Equals("KindId", StringComparison.OrdinalIgnoreCase))
             {
-                var ok = value.ValueKind == JsonValueKind.Null || (value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out _));
+                var ok = value.ValueKind == JsonValueKind.Null ||
+                         (value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out _));
                 if (!ok) return "Invalid value for KindId.";
                 continue;
             }
@@ -37,7 +49,8 @@ internal static class DeviceValidation
             var text = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
             var max = key.Equals("SetId", StringComparison.OrdinalIgnoreCase) ? MaxId : MaxText;
             if (text is not null && text.Length > max) return $"Value of {key} is too long.";
-            if (key.Equals("Name", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(text)) return "Name is required.";
+            if (key.Equals("Name", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(text))
+                return "Name is required.";
         }
 
         return null;
@@ -45,8 +58,10 @@ internal static class DeviceValidation
 
     public static string? ValidateCreate(CreateDeviceRequest r)
     {
-        if (string.IsNullOrWhiteSpace(r.Name) || r.Name.Length > MaxText) return "Name is required (max 200 characters).";
-        if (new[] { r.Manufacturer, r.Model, r.SerialNumber }.Any(t => t is { Length: > MaxText })) return "Value is too long.";
+        if (string.IsNullOrWhiteSpace(r.Name) || r.Name.Length > MaxText)
+            return "Name is required (max 200 characters).";
+        if (new[] { r.Manufacturer, r.Model, r.SerialNumber }.Any(t => t is { Length: > MaxText }))
+            return "Value is too long.";
         if (r.SetId is { Length: > MaxId }) return "SetId is too long.";
         return null;
     }
@@ -60,7 +75,10 @@ internal sealed class PolicyEngine
 {
     private readonly Func<string, bool> _confirmWrites;
 
-    public PolicyEngine(Func<string, bool> confirmWrites) => _confirmWrites = confirmWrites;
+    public PolicyEngine(Func<string, bool> confirmWrites)
+    {
+        _confirmWrites = confirmWrites;
+    }
 
     public PolicyResult Evaluate(string extensionId, string operation, object? request)
     {
@@ -78,8 +96,9 @@ internal sealed class PolicyEngine
 
         return operation switch
         {
-            RpcOperations.DevicesDelete => PolicyResult.Allow(confirm: true),
-            RpcOperations.DevicesCreate or RpcOperations.DevicesUpdate => PolicyResult.Allow(_confirmWrites(extensionId)),
+            RpcOperations.DevicesDelete => PolicyResult.Allow(true),
+            RpcOperations.DevicesCreate or RpcOperations.DevicesUpdate => PolicyResult.Allow(
+                _confirmWrites(extensionId)),
             _ => PolicyResult.Allow()
         };
     }

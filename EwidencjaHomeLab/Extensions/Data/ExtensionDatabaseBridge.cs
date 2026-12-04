@@ -17,7 +17,10 @@ internal sealed class ExtensionDatabaseBridge
     private readonly HostDatabase _db;
     private readonly ExtensionDataStore _store = new();
 
-    public ExtensionDatabaseBridge(HostDatabase db) => _db = db;
+    public ExtensionDatabaseBridge(HostDatabase db)
+    {
+        _db = db;
+    }
 
     public bool HasActive => _db.Active is not null;
 
@@ -25,10 +28,16 @@ internal sealed class ExtensionDatabaseBridge
 
     private ConnectionProfile Active => _db.Active ?? throw new InvalidOperationException("no_database");
 
-    private ExtensionSchemaService Service(ConnectionProfile p) => _db.Lifecycle.CreateExtensionService(p);
+    private ExtensionSchemaService Service(ConnectionProfile p)
+    {
+        return _db.Lifecycle.CreateExtensionService(p);
+    }
 
     /// <summary>Konto runtime, któremu migracje nadają uprawnienia (gdy DDL wykonuje osobne konto migracyjne).</summary>
-    private static string? RuntimeRole(ConnectionProfile p) => p.HasMigrationAccount ? p.Username : null;
+    private static string? RuntimeRole(ConnectionProfile p)
+    {
+        return p.HasMigrationAccount ? p.Username : null;
+    }
 
     private async Task<NpgsqlConnection> OpenRuntimeAsync(CancellationToken ct)
     {
@@ -45,8 +54,11 @@ internal sealed class ExtensionDatabaseBridge
         }
     }
 
-    private Task<T> Locked<T>(Func<NpgsqlConnection, DatabaseCapabilities, Task<T>> action, CancellationToken ct = default) =>
-        _db.Lifecycle.WithMigrationLockAsync(Active, action, ct);
+    private Task<T> Locked<T>(Func<NpgsqlConnection, DatabaseCapabilities, Task<T>> action,
+        CancellationToken ct = default)
+    {
+        return _db.Lifecycle.WithMigrationLockAsync(Active, action, ct);
+    }
 
     // ---------- stan i migracje ----------
 
@@ -54,7 +66,8 @@ internal sealed class ExtensionDatabaseBridge
     {
         var db = pkg.Manifest.Database;
         if (db is null) return new ExtensionSchemaStateDto(null, "0", "0", Array.Empty<string>(), "NoDatabase");
-        if (!HasActive) return new ExtensionSchemaStateDto(db.Schema, "0", db.SchemaVersion, Array.Empty<string>(), "NoDatabase");
+        if (!HasActive)
+            return new ExtensionSchemaStateDto(db.Schema, "0", db.SchemaVersion, Array.Empty<string>(), "NoDatabase");
 
         try
         {
@@ -73,24 +86,31 @@ internal sealed class ExtensionDatabaseBridge
         return await Service(Active).PreviewAsync(c, pkg, RuntimeRole(Active), ct);
     }
 
-    public Task<ExtensionMigrationOutcome> ApplyAsync(ExtensionPackageInfo pkg, string? upToMigrationId, bool allowDestructive, CancellationToken ct = default)
+    public Task<ExtensionMigrationOutcome> ApplyAsync(ExtensionPackageInfo pkg, string? upToMigrationId,
+        bool allowDestructive, CancellationToken ct = default)
     {
         var p = Active;
-        return Locked((c, caps) => Service(p).ApplyAsync(c, caps, pkg, RuntimeRole(p), upToMigrationId, allowDestructive, ct), ct);
+        return Locked(
+            (c, caps) => Service(p).ApplyAsync(c, caps, pkg, RuntimeRole(p), upToMigrationId, allowDestructive, ct),
+            ct);
     }
 
-    public async Task<IReadOnlyList<ExtensionSchemaObjectDto>> OwnedObjectsAsync(string extId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ExtensionSchemaObjectDto>> OwnedObjectsAsync(string extId,
+        CancellationToken ct = default)
     {
         await using var c = await OpenRuntimeAsync(ct);
         if (!await MetaRepository.ExistsAsync(c, ct)) return Array.Empty<ExtensionSchemaObjectDto>();
-        return ExtensionSchemaService.ToDto((await MetaRepository.ReadRegistryAsync(c, extId, ct)).Where(o => o.State != ObjectState.PendingDelete));
+        return ExtensionSchemaService.ToDto(
+            (await MetaRepository.ReadRegistryAsync(c, extId, ct)).Where(o => o.State != ObjectState.PendingDelete));
     }
 
     public async Task<IReadOnlyList<ExtensionInstallation>> InstallationsAsync(CancellationToken ct = default)
     {
         if (!HasActive) return Array.Empty<ExtensionInstallation>();
         await using var c = await OpenRuntimeAsync(ct);
-        return await MetaRepository.ExistsAsync(c, ct) ? await MetaRepository.ReadInstallationsAsync(c, ct) : Array.Empty<ExtensionInstallation>();
+        return await MetaRepository.ExistsAsync(c, ct)
+            ? await MetaRepository.ReadInstallationsAsync(c, ct)
+            : Array.Empty<ExtensionInstallation>();
     }
 
     /// <summary>Historia migracji rozszerzenia w aktywnej bazie (najnowsze najpierw).</summary>
@@ -112,7 +132,8 @@ internal sealed class ExtensionDatabaseBridge
             await Locked(async (c, _) =>
             {
                 var svc = Service(p);
-                if (await ExtensionSchemaService.InstallationAsync(c, m.Id) is null) await svc.RegisterInstallationAsync(c, m, enabled);
+                if (await ExtensionSchemaService.InstallationAsync(c, m.Id) is null)
+                    await svc.RegisterInstallationAsync(c, m, enabled);
                 else await svc.SetEnabledAsync(c, m.Id, enabled);
                 return true;
             });
@@ -139,21 +160,24 @@ internal sealed class ExtensionDatabaseBridge
 
     // ---------- odinstalowanie ----------
 
-    public async Task<UninstallPlan> PlanUninstallAsync(string extId, UninstallPolicy policy, CancellationToken ct = default)
+    public async Task<UninstallPlan> PlanUninstallAsync(string extId, UninstallPolicy policy,
+        CancellationToken ct = default)
     {
         await using var c = await OpenRuntimeAsync(ct);
         return await Service(Active).PlanUninstallAsync(c, extId, policy, ct);
     }
 
     /// <summary>Wykonuje plan pod blokadą; dla DeleteData plan jest liczony ponownie (stan mógł się zmienić od podglądu).</summary>
-    public Task<UninstallOutcome> ExecuteUninstallAsync(string extId, UninstallPolicy policy, bool backup, string backupRoot, CancellationToken ct = default)
+    public Task<UninstallOutcome> ExecuteUninstallAsync(string extId, UninstallPolicy policy, bool backup,
+        string backupRoot, CancellationToken ct = default)
     {
         var p = Active;
         return Locked(async (c, caps) =>
         {
             var svc = Service(p);
             var plan = await svc.PlanUninstallAsync(c, extId, policy, ct);
-            if (!plan.CanExecute) return new UninstallOutcome(false, 0, Array.Empty<string>(), string.Join("; ", plan.Blockers));
+            if (!plan.CanExecute)
+                return new UninstallOutcome(false, 0, Array.Empty<string>(), string.Join("; ", plan.Blockers));
 
             string? backupInfo = null;
             if (backup && policy == UninstallPolicy.DeleteData && plan.RecordCount > 0)
@@ -164,8 +188,9 @@ internal sealed class ExtensionDatabaseBridge
     }
 
     // ---------- dane własne rozszerzenia ----------
-    
-    public async Task<ExtensionRowsDto?> QueryAsync(string extId, ExtensionQueryRequest req, CancellationToken ct = default)
+
+    public async Task<ExtensionRowsDto?> QueryAsync(string extId, ExtensionQueryRequest req,
+        CancellationToken ct = default)
     {
         await using var c = await OpenRuntimeAsync(ct);
         return await _store.QueryAsync(c, extId, req, ct);
@@ -184,9 +209,8 @@ internal sealed class ExtensionDatabaseBridge
         await using var c = await OpenRuntimeAsync(ct);
         return await _store.BatchAsync(c, extId, req, idPrefixes, ct);
     }
-    
-    
-    
+
+
     public async Task<IReadOnlyList<ExtensionSearchHit>?> SearchAsync(
         string extId, ExtensionSearchSource source, string text, int limit, CancellationToken ct = default)
     {
@@ -195,34 +219,38 @@ internal sealed class ExtensionDatabaseBridge
     }
 
     public async Task<IReadOnlyList<ExtensionSearchHit>?> FindAsync(
-        string extId, ExtensionSearchSource source, IReadOnlyList<ExtensionSearchCriterion> criteria, bool all, int limit,
+        string extId, ExtensionSearchSource source, IReadOnlyList<ExtensionSearchCriterion> criteria, bool all,
+        int limit,
         CancellationToken ct = default)
     {
         await using var c = await OpenRuntimeAsync(ct);
         return await _store.FindAsync(c, extId, source, criteria, all, limit, ct);
     }
-    
-    
 
-    public async Task<ExtensionRowsDto?> ListAsync(string extId, ExtensionRowsRequest req, CancellationToken ct = default)
+
+    public async Task<ExtensionRowsDto?> ListAsync(string extId, ExtensionRowsRequest req,
+        CancellationToken ct = default)
     {
         await using var c = await OpenRuntimeAsync(ct);
         return await _store.ListAsync(c, extId, req, ct);
     }
 
-    public async Task<OperationResult> InsertAsync(string extId, ExtensionInsertRequest req, CancellationToken ct = default)
+    public async Task<OperationResult> InsertAsync(string extId, ExtensionInsertRequest req,
+        CancellationToken ct = default)
     {
         await using var c = await OpenRuntimeAsync(ct);
         return await _store.InsertAsync(c, extId, req, ct);
     }
 
-    public async Task<OperationResult> UpdateAsync(string extId, ExtensionUpdateRequest req, CancellationToken ct = default)
+    public async Task<OperationResult> UpdateAsync(string extId, ExtensionUpdateRequest req,
+        CancellationToken ct = default)
     {
         await using var c = await OpenRuntimeAsync(ct);
         return await _store.UpdateAsync(c, extId, req, ct);
     }
 
-    public async Task<OperationResult> DeleteAsync(string extId, ExtensionDeleteRequest req, CancellationToken ct = default)
+    public async Task<OperationResult> DeleteAsync(string extId, ExtensionDeleteRequest req,
+        CancellationToken ct = default)
     {
         await using var c = await OpenRuntimeAsync(ct);
         return await _store.DeleteAsync(c, extId, req, ct);

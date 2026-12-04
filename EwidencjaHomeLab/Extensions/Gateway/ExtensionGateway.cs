@@ -453,6 +453,7 @@ internal sealed class ExtensionGateway
                 return Fail(req, "unknown_operation", "Unknown operation.");
         }
     }
+
     private async Task<RpcResponse> FileCall(RpcRequest req, CallInfo info, Func<Task<object>> run)
     {
         try
@@ -556,7 +557,7 @@ internal sealed class ExtensionGateway
             return Fail(req, "user_rejected", info.Reason);
         }
 
-        var outcome = await _db.ApplyAsync(ext.Package!, r.MigrationId, allowDestructive: false, ct);
+        var outcome = await _db.ApplyAsync(ext.Package!, r.MigrationId, false, ct);
         info.Succeeded = outcome.Success;
         info.Reason = outcome.Error;
         return Ok(req,
@@ -603,9 +604,15 @@ internal sealed class ExtensionGateway
         }
     }
 
-    private static RpcResponse Ok(RpcRequest request, object data) =>
-        new(request.RequestId, true, JsonSerializer.SerializeToElement(data, data.GetType(), RpcJson.Options), null);
+    private static RpcResponse Ok(RpcRequest request, object data)
+    {
+        return new RpcResponse(request.RequestId, true,
+            JsonSerializer.SerializeToElement(data, data.GetType(), RpcJson.Options),
+            null);
+    }
 
-    private static RpcResponse Fail(RpcRequest request, string code, string message) =>
-        new(request.RequestId, false, null, message, code);
+    private static RpcResponse Fail(RpcRequest request, string code, string message)
+    {
+        return new RpcResponse(request.RequestId, false, null, message, code);
+    }
 }

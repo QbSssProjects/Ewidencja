@@ -8,31 +8,38 @@ public sealed partial class InwentarzRepository
 {
     // ---------- urządzenia (z rodzajem; status to zwykły parametr) ----------
 
-    public Task<List<Urzadzenie>> UrzadzeniaAsync(string? zestawId = null) => QueryAsync(
-        """
-        SELECT u.id, u.nazwa, u.producent, u.model, u.numer_seryjny, u.zestaw_id, u.rodzaj_id, r.nazwa
-        FROM urzadzenia u
-        LEFT JOIN rodzaje_urzadzen r ON r.id = u.rodzaj_id
-        WHERE (@z::text IS NULL OR u.zestaw_id = @z)
-        ORDER BY u.utworzono, u.nazwa
-        """,
-        r => new Urzadzenie(
-            r.GetString(0), r.GetString(1), Str(r, 2), Str(r, 3), Str(r, 4), Str(r, 5), Val<long>(r, 6), Str(r, 7)),
-        P("z", zestawId));
+    public Task<List<Urzadzenie>> UrzadzeniaAsync(string? zestawId = null)
+    {
+        return QueryAsync(
+            """
+            SELECT u.id, u.nazwa, u.producent, u.model, u.numer_seryjny, u.zestaw_id, u.rodzaj_id, r.nazwa
+            FROM urzadzenia u
+            LEFT JOIN rodzaje_urzadzen r ON r.id = u.rodzaj_id
+            WHERE (@z::text IS NULL OR u.zestaw_id = @z)
+            ORDER BY u.utworzono, u.nazwa
+            """,
+            r => new Urzadzenie(
+                r.GetString(0), r.GetString(1), Str(r, 2), Str(r, 3), Str(r, 4), Str(r, 5), Val<long>(r, 6), Str(r, 7)),
+            P("z", zestawId));
+    }
 
     public Task<string> DodajUrzadzenieAsync(
-        string nazwa, string? producent, string? model, string? numerSeryjny, string? zestawId, long? rodzajId) =>
-        ScalarAsync<string>(
+        string nazwa, string? producent, string? model, string? numerSeryjny, string? zestawId, long? rodzajId)
+    {
+        return ScalarAsync<string>(
             """
             INSERT INTO urzadzenia (nazwa, producent, model, numer_seryjny, zestaw_id, rodzaj_id)
             VALUES (@n, @p, @m, @s, @z, @r)
             RETURNING id
             """,
             P("n", nazwa), P("p", producent), P("m", model), P("s", numerSeryjny), P("z", zestawId), P("r", rodzajId));
+    }
 
     public Task<int> ZapiszUrzadzenieAsync(
-        string id, string nazwa, string? producent, string? model, string? numerSeryjny, string? zestawId, long? rodzajId) =>
-        ExecAsync(
+        string id, string nazwa, string? producent, string? model, string? numerSeryjny, string? zestawId,
+        long? rodzajId)
+    {
+        return ExecAsync(
             """
             UPDATE urzadzenia
             SET nazwa = @n, producent = @p, model = @m, numer_seryjny = @s, zestaw_id = @z, rodzaj_id = @r
@@ -40,18 +47,22 @@ public sealed partial class InwentarzRepository
             """,
             P("id", id), P("n", nazwa), P("p", producent), P("m", model), P("s", numerSeryjny),
             P("z", zestawId), P("r", rodzajId));
+    }
 
     // ---------- rodzaje urządzeń ----------
 
-    public Task<List<RodzajUrzadzenia>> RodzajeAsync(bool zWbudowanymi = true) => QueryAsync(
-        """
-        SELECT id, nazwa, wbudowany
-        FROM rodzaje_urzadzen
-        WHERE @w OR NOT wbudowany
-        ORDER BY wbudowany DESC, nazwa
-        """,
-        r => new RodzajUrzadzenia(r.GetInt64(0), r.GetString(1), r.GetBoolean(2)),
-        P("w", zWbudowanymi));
+    public Task<List<RodzajUrzadzenia>> RodzajeAsync(bool zWbudowanymi = true)
+    {
+        return QueryAsync(
+            """
+            SELECT id, nazwa, wbudowany
+            FROM rodzaje_urzadzen
+            WHERE @w OR NOT wbudowany
+            ORDER BY wbudowany DESC, nazwa
+            """,
+            r => new RodzajUrzadzenia(r.GetInt64(0), r.GetString(1), r.GetBoolean(2)),
+            P("w", zWbudowanymi));
+    }
 
     /// <summary>Id wbudowanego rodzaju "Zestawy" (jego parametry obowiązują w zestawach).</summary>
     public async Task<long?> RodzajZestawuIdAsync()
@@ -63,19 +74,30 @@ public sealed partial class InwentarzRepository
         return wynik.FirstOrDefault();
     }
 
-    public Task<long> DodajRodzajAsync(string nazwa) => ScalarAsync<long>(
-        "INSERT INTO rodzaje_urzadzen (nazwa) VALUES (@n) RETURNING id", P("n", nazwa));
+    public Task<long> DodajRodzajAsync(string nazwa)
+    {
+        return ScalarAsync<long>(
+            "INSERT INTO rodzaje_urzadzen (nazwa) VALUES (@n) RETURNING id", P("n", nazwa));
+    }
 
-    public Task<int> ZmienRodzajAsync(long id, string nazwa) => ExecAsync(
-        "UPDATE rodzaje_urzadzen SET nazwa = @n WHERE id = @id", P("id", id), P("n", nazwa));
+    public Task<int> ZmienRodzajAsync(long id, string nazwa)
+    {
+        return ExecAsync(
+            "UPDATE rodzaje_urzadzen SET nazwa = @n WHERE id = @id", P("id", id), P("n", nazwa));
+    }
 
-    public Task<int> UsunRodzajAsync(long id) => ExecAsync(
-        "DELETE FROM rodzaje_urzadzen WHERE id = @id", P("id", id));
+    public Task<int> UsunRodzajAsync(long id)
+    {
+        return ExecAsync(
+            "DELETE FROM rodzaje_urzadzen WHERE id = @id", P("id", id));
+    }
 
-    public async Task<HashSet<long>> ParametryRodzajuAsync(long rodzajId) =>
-        (await QueryAsync(
+    public async Task<HashSet<long>> ParametryRodzajuAsync(long rodzajId)
+    {
+        return (await QueryAsync(
             "SELECT parametr_id FROM rodzaje_parametry WHERE rodzaj_id = @r",
             r => r.GetInt64(0), P("r", rodzajId))).ToHashSet();
+    }
 
     public async Task UstawParametryRodzajuAsync(long rodzajId, IReadOnlyList<long> parametry)
     {
@@ -101,34 +123,50 @@ public sealed partial class InwentarzRepository
 
     // ---------- jednostki ----------
 
-    public Task<List<Jednostka>> JednostkiAsync() => QueryAsync(
-        "SELECT id, symbol, nazwa, grupa, mnoznik FROM jednostki ORDER BY grupa NULLS LAST, mnoznik, symbol",
-        r => new Jednostka(r.GetInt64(0), r.GetString(1), Str(r, 2), Str(r, 3), r.GetDecimal(4)));
+    public Task<List<Jednostka>> JednostkiAsync()
+    {
+        return QueryAsync(
+            "SELECT id, symbol, nazwa, grupa, mnoznik FROM jednostki ORDER BY grupa NULLS LAST, mnoznik, symbol",
+            r => new Jednostka(r.GetInt64(0), r.GetString(1), Str(r, 2), Str(r, 3), r.GetDecimal(4)));
+    }
 
-    public Task<int> DodajJednostkeAsync(string symbol, string? nazwa, string? grupa, decimal mnoznik) => ExecAsync(
-        "INSERT INTO jednostki (symbol, nazwa, grupa, mnoznik) VALUES (@s, @n, @g, @m)",
-        P("s", symbol), P("n", nazwa), P("g", grupa), P("m", mnoznik));
+    public Task<int> DodajJednostkeAsync(string symbol, string? nazwa, string? grupa, decimal mnoznik)
+    {
+        return ExecAsync(
+            "INSERT INTO jednostki (symbol, nazwa, grupa, mnoznik) VALUES (@s, @n, @g, @m)",
+            P("s", symbol), P("n", nazwa), P("g", grupa), P("m", mnoznik));
+    }
 
-    public Task<int> UsunJednostkeAsync(long id) => ExecAsync(
-        "DELETE FROM jednostki WHERE id = @id", P("id", id));
+    public Task<int> UsunJednostkeAsync(long id)
+    {
+        return ExecAsync(
+            "DELETE FROM jednostki WHERE id = @id", P("id", id));
+    }
 
-    public Task<List<JednostkaParametru>> JednostkiParametrowAsync() => QueryAsync(
-        """
-        SELECT pj.parametr_id, j.id, j.symbol, j.mnoznik, pj.domyslna
-        FROM parametry_jednostki pj
-        JOIN jednostki j ON j.id = pj.jednostka_id
-        ORDER BY pj.domyslna DESC, j.mnoznik, j.symbol
-        """,
-        r => new JednostkaParametru(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetDecimal(3), r.GetBoolean(4)));
+    public Task<List<JednostkaParametru>> JednostkiParametrowAsync()
+    {
+        return QueryAsync(
+            """
+            SELECT pj.parametr_id, j.id, j.symbol, j.mnoznik, pj.domyslna
+            FROM parametry_jednostki pj
+            JOIN jednostki j ON j.id = pj.jednostka_id
+            ORDER BY pj.domyslna DESC, j.mnoznik, j.symbol
+            """,
+            r => new JednostkaParametru(r.GetInt64(0), r.GetInt64(1), r.GetString(2), r.GetDecimal(3),
+                r.GetBoolean(4)));
+    }
 
     /// <summary>Pierwsza dodana jednostka parametru staje się domyślną.</summary>
-    public Task<int> DodajJednostkeParametruAsync(long parametrId, long jednostkaId) => ExecAsync(
-        """
-        INSERT INTO parametry_jednostki (parametr_id, jednostka_id, domyslna)
-        VALUES (@p, @j, NOT EXISTS (SELECT 1 FROM parametry_jednostki WHERE parametr_id = @p))
-        ON CONFLICT DO NOTHING
-        """,
-        P("p", parametrId), P("j", jednostkaId));
+    public Task<int> DodajJednostkeParametruAsync(long parametrId, long jednostkaId)
+    {
+        return ExecAsync(
+            """
+            INSERT INTO parametry_jednostki (parametr_id, jednostka_id, domyslna)
+            VALUES (@p, @j, NOT EXISTS (SELECT 1 FROM parametry_jednostki WHERE parametr_id = @p))
+            ON CONFLICT DO NOTHING
+            """,
+            P("p", parametrId), P("j", jednostkaId));
+    }
 
     public async Task UsunJednostkeParametruAsync(long parametrId, long jednostkaId)
     {
@@ -147,52 +185,65 @@ public sealed partial class InwentarzRepository
             P("p", parametrId));
     }
 
-    public Task<int> UstawDomyslnaJednostkeAsync(long parametrId, long jednostkaId) => ExecAsync(
-        """
-        UPDATE parametry_jednostki SET domyslna = false WHERE parametr_id = @p AND domyslna;
-        UPDATE parametry_jednostki SET domyslna = true  WHERE parametr_id = @p AND jednostka_id = @j;
-        """,
-        P("p", parametrId), P("j", jednostkaId));
+    public Task<int> UstawDomyslnaJednostkeAsync(long parametrId, long jednostkaId)
+    {
+        return ExecAsync(
+            """
+            UPDATE parametry_jednostki SET domyslna = false WHERE parametr_id = @p AND domyslna;
+            UPDATE parametry_jednostki SET domyslna = true  WHERE parametr_id = @p AND jednostka_id = @j;
+            """,
+            P("p", parametrId), P("j", jednostkaId));
+    }
 
     // ---------- definicje parametrów ----------
 
-    public Task<List<DefinicjaParametru>> DefinicjeAsync() => QueryAsync(
-        """
-        SELECT d.id, d.nazwa, d.typ::text,
-               (SELECT j.symbol FROM parametry_jednostki pj
-                  JOIN jednostki j ON j.id = pj.jednostka_id
-                 WHERE pj.parametr_id = d.id AND pj.domyslna),
-               d.rola, d.wielokrotny
-        FROM definicje_parametrow d
-        ORDER BY d.nazwa
-        """,
-        r => new DefinicjaParametru(r.GetInt64(0), r.GetString(1), TypParametruExt.FromDb(r.GetString(2)), Str(r, 3))
-        {
-            Rola = Str(r, 4),
-            Wielokrotny = r.GetBoolean(5)
-        });
+    public Task<List<DefinicjaParametru>> DefinicjeAsync()
+    {
+        return QueryAsync(
+            """
+            SELECT d.id, d.nazwa, d.typ::text,
+                   (SELECT j.symbol FROM parametry_jednostki pj
+                      JOIN jednostki j ON j.id = pj.jednostka_id
+                     WHERE pj.parametr_id = d.id AND pj.domyslna),
+                   d.rola, d.wielokrotny
+            FROM definicje_parametrow d
+            ORDER BY d.nazwa
+            """,
+            r => new DefinicjaParametru(r.GetInt64(0), r.GetString(1), TypParametruExt.FromDb(r.GetString(2)),
+                Str(r, 3))
+            {
+                Rola = Str(r, 4),
+                Wielokrotny = r.GetBoolean(5)
+            });
+    }
 
     /// <summary>wielokrotny ma sens tylko dla list rozwijanych (typ "wybor").</summary>
-    public Task<int> DodajDefinicjeAsync(string nazwa, TypParametru typ, bool wielokrotny = false) => ExecAsync(
-        "INSERT INTO definicje_parametrow (nazwa, typ, wielokrotny) VALUES (@n, @t::typ_parametru, @w)",
-        P("n", nazwa), P("t", typ.ToDb()), P("w", typ == TypParametru.Wybor && wielokrotny));
+    public Task<int> DodajDefinicjeAsync(string nazwa, TypParametru typ, bool wielokrotny = false)
+    {
+        return ExecAsync(
+            "INSERT INTO definicje_parametrow (nazwa, typ, wielokrotny) VALUES (@n, @t::typ_parametru, @w)",
+            P("n", nazwa), P("t", typ.ToDb()), P("w", typ == TypParametru.Wybor && wielokrotny));
+    }
 
     /// <summary>
     /// Przełącza multi-choice listy. Zwraca 0, gdy się nie da: parametr jest wbudowany (Status),
     /// nie jest listą albo przełączenie na wybór pojedynczy zablokowały obiekty z kilkoma zaznaczonymi opcjami.
     /// </summary>
-    public Task<int> ZmienWielokrotnyAsync(long id, bool wielokrotny) => ExecAsync(
-        """
-        UPDATE definicje_parametrow
-        SET wielokrotny = @w
-        WHERE id = @id AND typ = 'wybor' AND rola IS NULL
-          AND (@w OR NOT EXISTS (
-                SELECT 1 FROM wartosci_parametrow v
-                WHERE v.parametr_id = @id
-                GROUP BY COALESCE(v.urzadzenie_id, v.zestaw_id)
-                HAVING count(*) > 1))
-        """,
-        P("id", id), P("w", wielokrotny));
+    public Task<int> ZmienWielokrotnyAsync(long id, bool wielokrotny)
+    {
+        return ExecAsync(
+            """
+            UPDATE definicje_parametrow
+            SET wielokrotny = @w
+            WHERE id = @id AND typ = 'wybor' AND rola IS NULL
+              AND (@w OR NOT EXISTS (
+                    SELECT 1 FROM wartosci_parametrow v
+                    WHERE v.parametr_id = @id
+                    GROUP BY COALESCE(v.urzadzenie_id, v.zestaw_id)
+                    HAVING count(*) > 1))
+            """,
+            P("id", id), P("w", wielokrotny));
+    }
 
     // ---------- wartości parametrów ----------
 
@@ -204,26 +255,26 @@ public sealed partial class InwentarzRepository
     {
         var kolumna = urzadzenie ? "urzadzenie_id" : "zestaw_id";
         var sql = $"""
-            SELECT d.id, d.nazwa, d.typ::text,
-                   w.w_tekst, w.w_liczba, w.w_bajty, w.w_bool, w.w_data, w.w_opcja_id, w.w_jednostka_id,
-                   d.rola, d.wielokrotny
-            FROM definicje_parametrow d
-            LEFT JOIN wartosci_parametrow w ON w.parametr_id = d.id AND w.{kolumna} = @id
-            WHERE @rodzaj::bigint IS NULL
-               OR w.id IS NOT NULL
-               OR d.rola IS NOT NULL
-               OR EXISTS (SELECT 1 FROM rodzaje_parametry rp WHERE rp.rodzaj_id = @rodzaj AND rp.parametr_id = d.id)
-            ORDER BY (d.rola IS NULL), d.nazwa, w.w_opcja_id
-            """;
+                   SELECT d.id, d.nazwa, d.typ::text,
+                          w.w_tekst, w.w_liczba, w.w_bajty, w.w_bool, w.w_data, w.w_opcja_id, w.w_jednostka_id,
+                          d.rola, d.wielokrotny
+                   FROM definicje_parametrow d
+                   LEFT JOIN wartosci_parametrow w ON w.parametr_id = d.id AND w.{kolumna} = @id
+                   WHERE @rodzaj::bigint IS NULL
+                      OR w.id IS NOT NULL
+                      OR d.rola IS NOT NULL
+                      OR EXISTS (SELECT 1 FROM rodzaje_parametry rp WHERE rp.rodzaj_id = @rodzaj AND rp.parametr_id = d.id)
+                   ORDER BY (d.rola IS NULL), d.nazwa, w.w_opcja_id
+                   """;
 
         var wiersze = await QueryAsync(sql, r => new WartoscRow(
-            r.GetInt64(0), r.GetString(1), TypParametruExt.FromDb(r.GetString(2)),
-            Str(r, 3), Val<decimal>(r, 4), Val<long>(r, 5), Val<bool>(r, 6), Val<DateOnly>(r, 7),
-            Val<long>(r, 8), Val<long>(r, 9))
-        {
-            Rola = Str(r, 10),
-            Wielokrotny = r.GetBoolean(11)
-        },
+                r.GetInt64(0), r.GetString(1), TypParametruExt.FromDb(r.GetString(2)),
+                Str(r, 3), Val<decimal>(r, 4), Val<long>(r, 5), Val<bool>(r, 6), Val<DateOnly>(r, 7),
+                Val<long>(r, 8), Val<long>(r, 9))
+            {
+                Rola = Str(r, 10),
+                Wielokrotny = r.GetBoolean(11)
+            },
             P("id", obiektId), P("rodzaj", rodzajId));
 
         // Lista wielokrotnego wyboru ma w bazie jeden wiersz na zaznaczoną opcję;
@@ -258,17 +309,17 @@ public sealed partial class InwentarzRepository
         foreach (var w in wartosci.Where(x => x.MaWartosc))
         {
             // lista: po jednym wierszu na każdą zaznaczoną opcję; pozostałe typy: jeden wiersz
-            IEnumerable<long?> opcje = w.Typ == TypParametru.Wybor
+            var opcje = w.Typ == TypParametru.Wybor
                 ? w.WybraneOpcje.Select(id => (long?)id)
                 : new long?[] { null };
 
             foreach (var opcjaId in opcje)
             {
                 await using var ins = new NpgsqlCommand($"""
-                    INSERT INTO wartosci_parametrow
-                        ({kolumna}, parametr_id, w_tekst, w_liczba, w_bajty, w_bool, w_data, w_opcja_id, w_jednostka_id)
-                    VALUES (@obj, @p, @t, @l, @b, @bo, @d, @o, @j)
-                    """, conn, tx);
+                                                         INSERT INTO wartosci_parametrow
+                                                             ({kolumna}, parametr_id, w_tekst, w_liczba, w_bajty, w_bool, w_data, w_opcja_id, w_jednostka_id)
+                                                         VALUES (@obj, @p, @t, @l, @b, @bo, @d, @o, @j)
+                                                         """, conn, tx);
 
                 ins.Parameters.AddRange(new[]
                 {
@@ -284,8 +335,10 @@ public sealed partial class InwentarzRepository
 
     // ---------- dane do kart PDF ----------
 
-    private static PoleKarty Pole(string etykieta, string? wartosc) =>
-        new(etykieta, string.IsNullOrWhiteSpace(wartosc) ? "—" : wartosc);
+    private static PoleKarty Pole(string etykieta, string? wartosc)
+    {
+        return new PoleKarty(etykieta, string.IsNullOrWhiteSpace(wartosc) ? "—" : wartosc);
+    }
 
     private async Task<List<PoleKarty>> ParametryKartyAsync(string id, bool urzadzenie, long? rodzajId)
     {

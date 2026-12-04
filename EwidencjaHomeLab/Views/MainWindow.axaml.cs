@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using EwidencjaHomeLab.Database;
 using EwidencjaHomeLab.Models;
 using EwidencjaHomeLab.Pdf;
 using EwidencjaHomeLab.ViewModels;
@@ -30,7 +31,8 @@ public partial class MainWindow : Window
         // Reakcja na zmianę języka aplikacji – odświeżenie nagłówków zakładek rozszerzeń
         Loc.Instance.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == string.Empty) Dispatcher.UIThread.Post(PrzebudujZakladkiRozszerzen); // host zgłasza zmianę trzykrotnie
+            if (e.PropertyName == string.Empty)
+                Dispatcher.UIThread.Post(PrzebudujZakladkiRozszerzen); // host zgłasza zmianę trzykrotnie
         };
 
         // Kontekst danych ustawia się dopiero po konstruktorze, więc na niego czekamy.
@@ -73,17 +75,21 @@ public partial class MainWindow : Window
             Zakladki.Items.Remove(t);
         BudujZakladkiRozszerzen();
         if (wybrana is not null)
-            Zakladki.SelectedItem = Zakladki.Items.OfType<TabItem>().FirstOrDefault(t => Equals(t.Tag, wybrana)) ?? Zakladki.SelectedItem;
+            Zakladki.SelectedItem = Zakladki.Items.OfType<TabItem>().FirstOrDefault(t => Equals(t.Tag, wybrana)) ??
+                                    Zakladki.SelectedItem;
     }
-    
-    private Task<ExtensionFormSubmission?> PokazFormularzAsync(ExtensionFormRequest request) =>
-        Dispatcher.UIThread.InvokeAsync(async () =>
+
+    private Task<ExtensionFormSubmission?> PokazFormularzAsync(ExtensionFormRequest request)
+    {
+        return Dispatcher.UIThread.InvokeAsync(async () =>
             await new ExtensionFormDialog(request).ShowDialog<ExtensionFormSubmission?>(this));
+    }
 
     private async Task<Stream?> OtworzZapisAsync(string sugerowanaNazwa)
     {
         var plik = await Dispatcher.UIThread.InvokeAsync(async () =>
-            await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = sugerowanaNazwa }));
+            await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+                { SuggestedFileName = sugerowanaNazwa }));
         return plik is null ? null : await plik.OpenWriteAsync();
     }
 
@@ -243,14 +249,15 @@ public partial class MainWindow : Window
             {
                 Header = $"{ikona} {ExtensionLoc.Instance.Resolve(reg.OwnerId, reg.Definition.Title)}",
                 Tag = reg,
-                Content = new ExtensionTabView(reg, main.Rozszerzenia.LoadTabRowsAsync, main.Rozszerzenia.RunActionAsync)
+                Content = new ExtensionTabView(reg, main.Rozszerzenia.LoadTabRowsAsync,
+                    main.Rozszerzenia.RunActionAsync)
             };
             ToolTip.SetTip(tab, Loc.T("ext_tab_tip", reg.OwnerName));
             Zakladki.Items.Add(tab);
         }
     }
 
-    
+
     /// <summary>
     /// Wynik wyszukiwania z rozszerzenia: przełącza na zakładkę z jego tabelą i pokazuje znaleziony rekord.
     /// Filtr ustawiamy PRZED przełączeniem, żeby pierwsze wczytanie zakładki od razu miało właściwy zakres.
@@ -268,8 +275,8 @@ public partial class MainWindow : Window
         Zakladki.SelectedItem = zakladka;
         return true;
     }
-    
-    
+
+
     private async Task PokazMenedzerRozszerzenAsync()
     {
         if (DataContext is not MainWindowViewModel main) return;
@@ -277,9 +284,12 @@ public partial class MainWindow : Window
         await new MenedzerRozszerzenWindow(vm).ShowDialog(this);
     }
 
-    private Task<WalidacjaDecyzja> PokazWalidacjeAsync(WalidacjaViewModel vm) =>
-        Dispatcher.UIThread.InvokeAsync(async () =>
-            await new WalidacjaWindow(vm).ShowDialog<WalidacjaDecyzja?>(this) ?? new WalidacjaDecyzja(WalidacjaAkcja.Anuluj, new()));
+    private Task<WalidacjaDecyzja> PokazWalidacjeAsync(WalidacjaViewModel vm)
+    {
+        return Dispatcher.UIThread.InvokeAsync(async () =>
+            await new WalidacjaWindow(vm).ShowDialog<WalidacjaDecyzja?>(this) ??
+            new WalidacjaDecyzja(WalidacjaAkcja.Anuluj, new RepairOptions()));
+    }
 
     private async void WalidujBaze(object? sender, RoutedEventArgs e)
     {
@@ -312,8 +322,10 @@ public partial class MainWindow : Window
         return wynik.Task;
     }
 
-    private void NaPotrzebnyRaport(long raportId) =>
+    private void NaPotrzebnyRaport(long raportId)
+    {
         _ = Dispatcher.UIThread.InvokeAsync(() => PokazRaportAsync(raportId));
+    }
 
     /// <summary>Okno raportu dla szkicu; po wygenerowaniu od razu proponuje zapis PDF-a na dysk.</summary>
     private async Task PokazRaportAsync(long raportId)
@@ -388,11 +400,20 @@ public partial class MainWindow : Window
 
     // ---------- menu, ustawienia, wyszukiwanie ----------
 
-    private async void OtworzUstawienia(object? sender, RoutedEventArgs e) => await PokazUstawieniaAsync();
+    private async void OtworzUstawienia(object? sender, RoutedEventArgs e)
+    {
+        await PokazUstawieniaAsync();
+    }
 
-    private async void OtworzWyszukiwanie(object? sender, RoutedEventArgs e) => await PokazWyszukiwanieAsync();
+    private async void OtworzWyszukiwanie(object? sender, RoutedEventArgs e)
+    {
+        await PokazWyszukiwanieAsync();
+    }
 
-    private void Zakoncz(object? sender, RoutedEventArgs e) => Close();
+    private void Zakoncz(object? sender, RoutedEventArgs e)
+    {
+        Close();
+    }
 
     private void SzukajKeyDown(object? sender, KeyEventArgs e)
     {
@@ -434,8 +455,10 @@ public partial class MainWindow : Window
 
     // ---------- PDF kart urządzenia i zestawu ----------
 
-    private async void PdfUrzadzenia(object? sender, RoutedEventArgs e) =>
-        await ZapiszPdfAsync((DataContext as MainWindowViewModel)?.Urzadzenia.Wybrane?.Id, urzadzenie: true);
+    private async void PdfUrzadzenia(object? sender, RoutedEventArgs e)
+    {
+        await ZapiszPdfAsync((DataContext as MainWindowViewModel)?.Urzadzenia.Wybrane?.Id, true);
+    }
 
     private async void PdfZestaw(object? sender, RoutedEventArgs e)
     {
@@ -453,7 +476,7 @@ public partial class MainWindow : Window
             szczegoly = odpowiedz.Value;
         }
 
-        await ZapiszPdfAsync(main.Zestawy.Wybrany?.Id, urzadzenie: false, szczegoly);
+        await ZapiszPdfAsync(main.Zestawy.Wybrany?.Id, false, szczegoly);
     }
 
     private async Task ZapiszPdfAsync(string? id, bool urzadzenie, bool szczegoly = false)

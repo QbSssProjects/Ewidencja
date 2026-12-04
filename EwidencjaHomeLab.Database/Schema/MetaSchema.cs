@@ -126,7 +126,8 @@ public static class MetaSchema
 
     public static IReadOnlyList<string> Tables { get; } = new[]
     {
-        "schema_info", "schema_migrations", "extension_installations", "extension_schema_objects", "schema_repair_history",
+        "schema_info", "schema_migrations", "extension_installations", "extension_schema_objects",
+        "schema_repair_history",
         "migration_lock"
     };
 
@@ -134,10 +135,13 @@ public static class MetaSchema
     /// Uprawnienia konta runtime do metadanych: odczyt + zapis stanu (rejestracja, baseline, historia, blokada). Bez DDL.
     /// DELETE tylko w rejestrze obiektów (aktualizacja po zweryfikowanym usunięciu).
     /// </summary>
-    public static IReadOnlyList<string> RuntimeGrantStatements(string runtimeRoleIdent) => new[]
+    public static IReadOnlyList<string> RuntimeGrantStatements(string runtimeRoleIdent)
     {
-        $"GRANT USAGE ON SCHEMA ehm_meta TO {runtimeRoleIdent}",
-        $"GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA ehm_meta TO {runtimeRoleIdent}",
-        $"GRANT DELETE ON ehm_meta.extension_schema_objects TO {runtimeRoleIdent}"
-    };
+        return new[]
+        {
+            $"GRANT USAGE ON SCHEMA ehm_meta TO {runtimeRoleIdent}",
+            $"GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA ehm_meta TO {runtimeRoleIdent}",
+            $"GRANT DELETE ON ehm_meta.extension_schema_objects TO {runtimeRoleIdent}"
+        };
+    }
 }

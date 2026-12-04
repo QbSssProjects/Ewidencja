@@ -34,17 +34,17 @@ public sealed record ConnectionTestResult(
 public static class DatabaseCapabilityDetector
 {
     private const string Sql = """
-        SELECT version(),
-               current_setting('server_version_num')::int,
-               current_database(),
-               current_user,
-               COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname = current_user), false),
-               has_database_privilege(current_database(), 'CREATE'),
-               has_schema_privilege('public', 'CREATE'),
-               EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'ehm_meta'),
-               EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'yb_servers'),
-               (SELECT count(*) FROM pg_class) > 0
-        """;
+                               SELECT version(),
+                                      current_setting('server_version_num')::int,
+                                      current_database(),
+                                      current_user,
+                                      COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname = current_user), false),
+                                      has_database_privilege(current_database(), 'CREATE'),
+                                      has_schema_privilege('public', 'CREATE'),
+                                      EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'ehm_meta'),
+                                      EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'yb_servers'),
+                                      (SELECT count(*) FROM pg_class) > 0
+                               """;
 
     public static async Task<DatabaseCapabilities> DetectAsync(NpgsqlConnection conn, CancellationToken ct = default)
     {
@@ -67,7 +67,7 @@ public static class DatabaseCapabilityDetector
             r.GetBoolean(6),
             r.GetBoolean(7),
             // YSQL nie gwarantuje transakcyjnego DDL we wszystkich wersjach: zakładamy bezpieczniejszy wariant
-            SupportsTransactionalDdl: !yugabyte);
+            !yugabyte);
     }
 
     /// <summary>Test połączenia: nie modyfikuje schematu ani danych.</summary>
@@ -77,27 +77,32 @@ public static class DatabaseCapabilityDetector
         DatabaseCapabilities? caps;
         try
         {
-            await using var conn = new NpgsqlConnection(ConnectionFactory.Build(profile, ConnectionPurpose.Runtime, runtimePassword));
+            await using var conn =
+                new NpgsqlConnection(ConnectionFactory.Build(profile, ConnectionPurpose.Runtime, runtimePassword));
             await conn.OpenAsync(ct);
             caps = await DetectAsync(conn, ct);
         }
         catch (Exception ex)
         {
-            return new ConnectionTestResult(false, null, SecretRedactor.Describe(ex, runtimePassword, migrationPassword));
+            return new ConnectionTestResult(false, null,
+                SecretRedactor.Describe(ex, runtimePassword, migrationPassword));
         }
 
         if (!profile.HasMigrationAccount) return new ConnectionTestResult(true, caps, null);
 
         try
         {
-            await using var conn = new NpgsqlConnection(ConnectionFactory.Build(profile, ConnectionPurpose.Migration, migrationPassword));
+            await using var conn =
+                new NpgsqlConnection(ConnectionFactory.Build(profile, ConnectionPurpose.Migration, migrationPassword));
             await conn.OpenAsync(ct);
             var mcaps = await DetectAsync(conn, ct);
-            return new ConnectionTestResult(true, caps, null, mcaps.CanMigrate, mcaps.CanMigrate ? null : "no_ddl_privileges", mcaps);
+            return new ConnectionTestResult(true, caps, null, mcaps.CanMigrate,
+                mcaps.CanMigrate ? null : "no_ddl_privileges", mcaps);
         }
         catch (Exception ex)
         {
-            return new ConnectionTestResult(true, caps, null, false, SecretRedactor.Describe(ex, runtimePassword, migrationPassword));
+            return new ConnectionTestResult(true, caps, null, false,
+                SecretRedactor.Describe(ex, runtimePassword, migrationPassword));
         }
     }
 }

@@ -25,10 +25,12 @@ public sealed class DbSettings
         && !string.IsNullOrWhiteSpace(Database)
         && !string.IsNullOrWhiteSpace(Username);
 
-    [JsonIgnore]
-    public string Opis => $"{Username}@{Host}:{Port}/{Database}";
+    [JsonIgnore] public string Opis => $"{Username}@{Host}:{Port}/{Database}";
 
-    public DbSettings Kopia() => (DbSettings)MemberwiseClone();
+    public DbSettings Kopia()
+    {
+        return (DbSettings)MemberwiseClone();
+    }
 
     public string BuildConnectionString()
     {

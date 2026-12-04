@@ -14,14 +14,14 @@ public partial class SzybkieWyszukiwanieViewModel : ObservableObject
 
     public ObservableCollection<WynikWyszukiwania> Wyniki { get; } = new();
 
-    
+
     /// <summary>
     /// Dodatkowe źródło wyników: dane rozszerzeń. Ustawia widok główny po utworzeniu menedżera rozszerzeń;
     /// bez niego wyszukiwanie obejmuje tylko urządzenia i zestawy.
     /// </summary>
     public Func<string, CancellationToken, Task<List<WynikWyszukiwania>>>? Rozszerzenia { get; set; }
-    
-    
+
+
     /// <summary>Wywoływane po wybraniu wyniku (kliknięcie albo Enter).</summary>
     public event Action<WynikWyszukiwania>? Wybrano;
 
@@ -29,14 +29,16 @@ public partial class SzybkieWyszukiwanieViewModel : ObservableObject
     [ObservableProperty] private bool _otwarte;
     [ObservableProperty] private WynikWyszukiwania? _wybrany;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PokazKomunikat))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(PokazKomunikat))]
     private string _komunikat = "";
 
     public bool PokazKomunikat => !string.IsNullOrEmpty(Komunikat);
 
-    public SzybkieWyszukiwanieViewModel(InwentarzRepository repo) => _repo = repo;
-    
+    public SzybkieWyszukiwanieViewModel(InwentarzRepository repo)
+    {
+        _repo = repo;
+    }
+
     /// <summary>Awaria rozszerzeń nie może zasłonić wyników z rdzenia, więc błąd zamienia się tu w pustą listę.</summary>
     private async Task<List<WynikWyszukiwania>> SzukajWRozszerzeniachAsync(string tekst, CancellationToken ct)
     {
@@ -56,17 +58,22 @@ public partial class SzybkieWyszukiwanieViewModel : ObservableObject
         }
     }
 
-    private static List<WynikWyszukiwania> Polacz(List<WynikWyszukiwania> rdzen, List<WynikWyszukiwania> rozszerzenia) =>
-        rozszerzenia.Count == 0
+    private static List<WynikWyszukiwania> Polacz(List<WynikWyszukiwania> rdzen, List<WynikWyszukiwania> rozszerzenia)
+    {
+        return rozszerzenia.Count == 0
             ? rdzen
             : rdzen.Concat(rozszerzenia)
                 .OrderBy(w => w.Ranga)
                 .ThenBy(w => w.Nazwa, StringComparer.CurrentCultureIgnoreCase)
                 .Take(50)
                 .ToList();
-    
+    }
 
-    partial void OnTekstChanged(string value) => _ = SzukajAsync(value);
+
+    partial void OnTekstChanged(string value)
+    {
+        _ = SzukajAsync(value);
+    }
 
     partial void OnWybranyChanged(WynikWyszukiwania? value)
     {
@@ -82,7 +89,10 @@ public partial class SzybkieWyszukiwanieViewModel : ObservableObject
         if (Wyniki.Count > 0) Wybrany = Wyniki[0];
     }
 
-    public void Zamknij() => Otwarte = false;
+    public void Zamknij()
+    {
+        Otwarte = false;
+    }
 
     private async Task SzukajAsync(string tekst)
     {

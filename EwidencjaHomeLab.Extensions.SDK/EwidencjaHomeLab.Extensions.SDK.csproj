@@ -7,6 +7,6 @@
         <PackageId>EwidencjaHomeLab.Extensions.SDK</PackageId>
     </PropertyGroup>
     <ItemGroup>
-        <ProjectReference Include="..\EwidencjaHomeLab.Extensions.Contracts\EwidencjaHomeLab.Extensions.Contracts.csproj" />
+        <ProjectReference Include="..\EwidencjaHomeLab.Extensions.Contracts\EwidencjaHomeLab.Extensions.Contracts.csproj"/>
     </ItemGroup>
 </Project>

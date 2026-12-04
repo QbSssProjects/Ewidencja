@@ -15,7 +15,10 @@ public sealed record Zmiana(string Pole, string? Stara, string? Nowa);
 public sealed record Pozycja(string Kod, string Nazwa)
 {
     /// <summary>Zwraca nazwę prezentacyjną pozycji.</summary>
-    public override string ToString() => Nazwa;
+    public override string ToString()
+    {
+        return Nazwa;
+    }
 }
 
 /// <summary>Kody, etykiety i reguły priorytetu typów raportów.</summary>
@@ -31,7 +34,10 @@ public static class TypyRaportu
     public static Pozycja[] DlaStatusu =>
         new[] { Poz("naprawa"), Poz("scrap"), Poz("status") };
 
-    private static Pozycja Poz(string kod) => new(kod, Nazwa(kod));
+    private static Pozycja Poz(string kod)
+    {
+        return new Pozycja(kod, Nazwa(kod));
+    }
 
     private static readonly string[] Priorytet = { "zmiana", "status", "naprawa", "scrap" };
 
@@ -50,8 +56,10 @@ public static class TypyRaportu
     /// <param name="b">Drugi kod typu raportu.</param>
     /// <returns>Kod typu o wyższym priorytecie w kolejności zdefiniowanej przez klasę.</returns>
     /// <example><code>string typ = TypyRaportu.Wyzszy("status", "naprawa"); // "naprawa"</code></example>
-    public static string Wyzszy(string a, string b) =>
-        Array.IndexOf(Priorytet, a) >= Array.IndexOf(Priorytet, b) ? a : b;
+    public static string Wyzszy(string a, string b)
+    {
+        return Array.IndexOf(Priorytet, a) >= Array.IndexOf(Priorytet, b) ? a : b;
+    }
 }
 
 /// <summary>Rezultat obsługi raportu przez użytkownika.</summary>
@@ -59,8 +67,10 @@ public enum RaportWynik
 {
     /// <summary>Raport pozostawiono jako szkic do późniejszego uzupełnienia.</summary>
     Przelozono,
+
     /// <summary>Szkic raportu został odrzucony.</summary>
     Odrzucono,
+
     /// <summary>Raport został wygenerowany.</summary>
     Wygenerowano
 }
@@ -81,9 +91,20 @@ public enum RaportWynik
 /// <param name="Wygasa">Termin wygaśnięcia raportu albo <see langword="null"/>.</param>
 /// <param name="LiczbaZmian">Liczba wpisów historii zmian w raporcie.</param>
 public sealed record Raport(
-    long Id, string? Numer, string ObiektId, string? ObiektNazwa, string Typ, string Stan,
-    string Tytul, string? Opis, string? Wykonawca, string? Uwagi,
-    DateTime Utworzono, DateTime? Wygenerowano, DateTime? Wygasa, long LiczbaZmian)
+    long Id,
+    string? Numer,
+    string ObiektId,
+    string? ObiektNazwa,
+    string Typ,
+    string Stan,
+    string Tytul,
+    string? Opis,
+    string? Wykonawca,
+    string? Uwagi,
+    DateTime Utworzono,
+    DateTime? Wygenerowano,
+    DateTime? Wygasa,
+    long LiczbaZmian)
 {
     /// <summary>Określa, czy raport został wygenerowany i jest gotowy.</summary>
     public bool Gotowy => Stan == "gotowy";

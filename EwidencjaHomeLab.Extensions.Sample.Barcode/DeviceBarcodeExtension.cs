@@ -19,12 +19,12 @@ public sealed class DeviceBarcodeExtension : IExtension
         context.Logger.Information($"Retrieved {devices.Count} devices.");
 
         await context.UI.Grid.RegisterColumnAsync(new GridColumnDefinition(
-                Id: "device-barcode",
-                Header: "Kod kreskowy",
-                Position: "first",
-                Width: 220,
-                Source: new ColumnSource("property", "Id"),
-                Renderer: new ColumnRenderer(CellRenderer.Barcode, "CODE_128", Height: 48, ShowText: true)),
+                "device-barcode",
+                "Kod kreskowy",
+                "first",
+                220,
+                new ColumnSource("property", "Id"),
+                new ColumnRenderer(CellRenderer.Barcode, "CODE_128", 48, true)),
             cancellationToken);
 
         // Schemat: host zna migracje z manifestu; rozszerzenie może jedynie poprosić o ich wykonanie (użytkownik decyduje).
@@ -40,18 +40,20 @@ public sealed class DeviceBarcodeExtension : IExtension
         }
 
         await context.UI.Tabs.RegisterTabAsync(new ExtensionTabDefinition(
-            "device-barcode.history", "Etykiety", "barcode", 100, "data-table", "table:label_prints"), cancellationToken);
+                "device-barcode.history", "Etykiety", "barcode", 100, "data-table", "table:label_prints"),
+            cancellationToken);
 
         var rows = await context.Storage.ListAsync("label_prints", 1, 0, cancellationToken);
         if (rows.Rows.Count == 0 && devices.Count > 0)
-        {
             await context.Storage.InsertAsync("label_prints", new Dictionary<string, JsonElement>
             {
                 ["device_id"] = JsonSerializer.SerializeToElement(devices[0].Id),
                 ["note"] = JsonSerializer.SerializeToElement("Pierwsze uruchomienie rozszerzenia")
             }, cancellationToken);
-        }
     }
 
-    public Task ShutdownAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task ShutdownAsync(CancellationToken cancellationToken)
+    {
+        return Task.CompletedTask;
+    }
 }

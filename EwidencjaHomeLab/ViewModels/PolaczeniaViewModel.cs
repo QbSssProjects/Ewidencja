@@ -28,15 +28,13 @@ public partial class PolaczeniaViewModel : ViewModelBase
 
     public event Action? Zamknij;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MoznaEdytowac), nameof(OpisWybranego))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(MoznaEdytowac), nameof(OpisWybranego))]
     private ConnectionProfile? _wybrany;
 
     [ObservableProperty] private string _hasloSesji = "";
 
     // ---------- formularz ----------
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NieEdycja))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(NieEdycja))]
     private bool _edycja;
 
     [ObservableProperty] private string _nazwa = "";
@@ -50,12 +48,10 @@ public partial class PolaczeniaViewModel : ViewModelBase
     [ObservableProperty] private string _uzytkownikMigracji = "";
     [ObservableProperty] private string _hasloMigracji = "";
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TrybSslPozycja))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(TrybSslPozycja))]
     private SslMode _trybSsl = SslMode.Prefer;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Wolny))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Wolny))]
     private bool _zajety;
 
     [ObservableProperty] private string _wynikTestu = "";
@@ -118,7 +114,8 @@ public partial class PolaczeniaViewModel : ViewModelBase
     private void Odswiez(string? zaznacz)
     {
         Profile.Clear();
-        foreach (var p in _db.Document.Profiles.OrderByDescending(p => p.IsDefault).ThenBy(p => p.DisplayName, StringComparer.CurrentCultureIgnoreCase))
+        foreach (var p in _db.Document.Profiles.OrderByDescending(p => p.IsDefault)
+                     .ThenBy(p => p.DisplayName, StringComparer.CurrentCultureIgnoreCase))
             Profile.Add(p);
         Wybrany = Profile.FirstOrDefault(p => p.Id == zaznacz) ?? Profile.FirstOrDefault();
         OnPropertyChanged(nameof(AktywnyOpis));
@@ -198,7 +195,8 @@ public partial class PolaczeniaViewModel : ViewModelBase
             return;
         }
 
-        if (_db.Document.Profiles.Any(x => x.Id != p.Id && string.Equals(x.DisplayName, p.DisplayName, StringComparison.CurrentCultureIgnoreCase)))
+        if (_db.Document.Profiles.Any(x =>
+                x.Id != p.Id && string.Equals(x.DisplayName, p.DisplayName, StringComparison.CurrentCultureIgnoreCase)))
         {
             Status = Loc.T("val_profile_name_taken");
             return;
@@ -208,13 +206,18 @@ public partial class PolaczeniaViewModel : ViewModelBase
         if (Haslo.Length > 0 || !ZapamietajHaslo)
         {
             if (Haslo.Length > 0)
-                p.SecretReference = _db.Profiles.StoreSecret(ConnectionProfile.RuntimeSecretKey(p.Id), Haslo, ZapamietajHaslo, out var w1);
+            {
+                p.SecretReference = _db.Profiles.StoreSecret(ConnectionProfile.RuntimeSecretKey(p.Id), Haslo,
+                    ZapamietajHaslo, out var w1);
+            }
             else
             {
                 _db.Profiles.Secrets.Delete(ConnectionProfile.RuntimeSecretKey(p.Id));
                 p.SecretReference = null;
             }
-            if (Haslo.Length > 0 && ZapamietajHaslo && p.SecretReference is null) uwagi.Add(Loc.T("conn_secret_not_saved"));
+
+            if (Haslo.Length > 0 && ZapamietajHaslo && p.SecretReference is null)
+                uwagi.Add(Loc.T("conn_secret_not_saved"));
         }
 
         if (!p.HasMigrationAccount)
@@ -223,7 +226,10 @@ public partial class PolaczeniaViewModel : ViewModelBase
             p.MigrationSecretReference = null;
         }
         else if (HasloMigracji.Length > 0)
-            p.MigrationSecretReference = _db.Profiles.StoreSecret(ConnectionProfile.MigrationSecretKey(p.Id), HasloMigracji, ZapamietajHaslo, out _);
+        {
+            p.MigrationSecretReference = _db.Profiles.StoreSecret(ConnectionProfile.MigrationSecretKey(p.Id),
+                HasloMigracji, ZapamietajHaslo, out _);
+        }
 
         if (bazowy is null)
         {
@@ -232,13 +238,15 @@ public partial class PolaczeniaViewModel : ViewModelBase
         }
         else
         {
-            if (_db.Active?.Id == p.Id && (bazowy.Host != p.Host || bazowy.Port != p.Port || bazowy.DatabaseName != p.DatabaseName || bazowy.Username != p.Username))
+            if (_db.Active?.Id == p.Id && (bazowy.Host != p.Host || bazowy.Port != p.Port ||
+                                           bazowy.DatabaseName != p.DatabaseName || bazowy.Username != p.Username))
                 uwagi.Add(Loc.T("conn_reconnect_to_apply"));
             _db.Document.Profiles[_db.Document.Profiles.IndexOf(bazowy)] = p;
         }
 
         _db.Save();
-        _db.Audit.Record(bazowy is null ? "connection.profile.add" : "connection.profile.edit", true, null, p.Description, p.Id);
+        _db.Audit.Record(bazowy is null ? "connection.profile.add" : "connection.profile.edit", true, null,
+            p.Description, p.Id);
         Haslo = HasloMigracji = "";
         Edycja = false;
         Odswiez(p.Id);
@@ -286,9 +294,16 @@ public partial class PolaczeniaViewModel : ViewModelBase
         if (Edycja)
         {
             p = ZFormularza(_db.Find(_edytowanyId));
-            if (p.Validate() is { Count: > 0 } bledy) { Status = string.Join(" ", bledy.Select(Loc.T)); return; }
+            if (p.Validate() is { Count: > 0 } bledy)
+            {
+                Status = string.Join(" ", bledy.Select(Loc.T));
+                return;
+            }
+
             haslo = Haslo.Length > 0 ? Haslo : _db.Factory.ResolvePassword(p, ConnectionPurpose.Runtime);
-            hasloMigracji = HasloMigracji.Length > 0 ? HasloMigracji : _db.Factory.ResolvePassword(p, ConnectionPurpose.Migration);
+            hasloMigracji = HasloMigracji.Length > 0
+                ? HasloMigracji
+                : _db.Factory.ResolvePassword(p, ConnectionPurpose.Migration);
         }
         else if (Wybrany is { } w)
         {
@@ -296,7 +311,10 @@ public partial class PolaczeniaViewModel : ViewModelBase
             haslo = HasloSesji.Length > 0 ? HasloSesji : _db.Factory.ResolvePassword(p, ConnectionPurpose.Runtime);
             hasloMigracji = _db.Factory.ResolvePassword(p, ConnectionPurpose.Migration);
         }
-        else return;
+        else
+        {
+            return;
+        }
 
         Zajety = true;
         Status = Loc.T("st_testing");
@@ -372,7 +390,10 @@ public partial class PolaczeniaViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void Zamknijokno() => Zamknij?.Invoke();
+    private void Zamknijokno()
+    {
+        Zamknij?.Invoke();
+    }
 
     /// <summary>Eksport konfiguracji profili – bez haseł i odwołań do magazynu sekretów.</summary>
     public string Eksport()

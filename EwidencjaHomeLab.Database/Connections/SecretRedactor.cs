@@ -12,7 +12,8 @@ public static class SecretRedactor
         @"(?i)\b(password|pwd|passfile|sslpassword|sslkey|token|secret|api[_-]?key)\s*=\s*('[^']*'|""[^""]*""|[^;\s]*)",
         RegexOptions.Compiled);
 
-    private static readonly Regex UriCredentials = new(@"(?i)(postgres(?:ql)?://[^:/@\s]+):[^@\s]+@", RegexOptions.Compiled);
+    private static readonly Regex UriCredentials =
+        new(@"(?i)(postgres(?:ql)?://[^:/@\s]+):[^@\s]+@", RegexOptions.Compiled);
 
     public static string Redact(string? text, params string?[] knownSecrets)
     {

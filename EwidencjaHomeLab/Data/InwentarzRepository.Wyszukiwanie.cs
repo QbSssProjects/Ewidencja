@@ -15,14 +15,19 @@ public sealed partial class InwentarzRepository
     /// <summary>Buduje wzorzec wyszukiwania LIKE i ucieka znaki będące symbolami wieloznacznymi.</summary>
     /// <param name="s">Tekst użytkownika traktowany dosłownie.</param>
     /// <returns>Wzorzec dopasowania zawierający tekst otoczony znakami procentu.</returns>
-    private static string Like(string s) =>
-        "%" + s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+    private static string Like(string s)
+    {
+        return "%" + s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+    }
 
     /// <summary>Mapuje bieżący wiersz wyniku wyszukiwania na model <see cref="WynikWyszukiwania"/>.</summary>
     /// <param name="r">Czytnik ustawiony na wierszu w układzie: ID, typ, nazwa, dopasowanie.</param>
     /// <returns>Zmapowany wynik wyszukiwania.</returns>
-    private static WynikWyszukiwania MapWynik(NpgsqlDataReader r) =>
-        new(r.GetString(0), r.GetString(1), r.GetString(2), Str(r, 3), r.FieldCount > 4 ? r.GetInt32(4) : 2);
+    private static WynikWyszukiwania MapWynik(NpgsqlDataReader r)
+    {
+        return new WynikWyszukiwania(r.GetString(0), r.GetString(1), r.GetString(2), Str(r, 3),
+            r.FieldCount > 4 ? r.GetInt32(4) : 2);
+    }
 
     /// <summary>Wykonuje zapytanie z obsługą anulowania i mapuje jego wiersze do listy.</summary>
     /// <typeparam name="T">Typ elementów wyniku.</typeparam>
@@ -59,44 +64,44 @@ public sealed partial class InwentarzRepository
         tekst = tekst.Trim();
 
         const string sql = """
-            (SELECT u.id, 'U'::text AS typ, u.nazwa,
-                    COALESCE(
-                        CASE WHEN u.id ILIKE @qid OR u.id ILIKE @q THEN @l_id END,
-                        CASE WHEN u.nazwa ILIKE @q THEN @l_name END,
-                        CASE WHEN u.numer_seryjny ILIKE @q THEN @l_sn || u.numer_seryjny END,
-                        CASE WHEN u.producent ILIKE @q THEN @l_vendor || u.producent END,
-                        CASE WHEN u.model ILIKE @q THEN @l_model || u.model END,
-                        (SELECT p.parametr || ' = ' || p.wartosc FROM v_parametry p
-                          WHERE p.obiekt_id = u.id AND p.wartosc ILIKE @q LIMIT 1)
-                    ) AS dopasowanie,
-                    CASE WHEN lower(u.id) = lower(@raw)
-                           OR lower(coalesce(u.numer_seryjny, '')) = lower(@raw) THEN 0
-                         WHEN u.nazwa ILIKE @q THEN 1
-                         ELSE 2 END AS ranga
-             FROM urzadzenia u
-             WHERE u.id ILIKE @qid OR u.id ILIKE @q OR u.nazwa ILIKE @q
-                OR u.numer_seryjny ILIKE @q OR u.producent ILIKE @q OR u.model ILIKE @q
-                OR EXISTS (SELECT 1 FROM v_parametry p
-                            WHERE p.obiekt_id = u.id AND p.wartosc ILIKE @q))
-            UNION ALL
-            (SELECT z.id, 'Z'::text, z.nazwa,
-                    COALESCE(
-                        CASE WHEN z.id ILIKE @qid OR z.id ILIKE @q THEN @l_id END,
-                        CASE WHEN z.nazwa ILIKE @q THEN @l_name END,
-                        CASE WHEN z.opis ILIKE @q THEN @l_desc END,
-                        (SELECT p.parametr || ' = ' || p.wartosc FROM v_parametry p
-                          WHERE p.obiekt_id = z.id AND p.wartosc ILIKE @q LIMIT 1)
-                    ),
-                    CASE WHEN lower(z.id) = lower(@raw) THEN 0
-                         WHEN z.nazwa ILIKE @q THEN 1
-                         ELSE 2 END
-             FROM zestawy z
-             WHERE z.id ILIKE @qid OR z.id ILIKE @q OR z.nazwa ILIKE @q OR z.opis ILIKE @q
-                OR EXISTS (SELECT 1 FROM v_parametry p
-                            WHERE p.obiekt_id = z.id AND p.wartosc ILIKE @q))
-            ORDER BY ranga, nazwa
-            LIMIT 50
-            """;
+                           (SELECT u.id, 'U'::text AS typ, u.nazwa,
+                                   COALESCE(
+                                       CASE WHEN u.id ILIKE @qid OR u.id ILIKE @q THEN @l_id END,
+                                       CASE WHEN u.nazwa ILIKE @q THEN @l_name END,
+                                       CASE WHEN u.numer_seryjny ILIKE @q THEN @l_sn || u.numer_seryjny END,
+                                       CASE WHEN u.producent ILIKE @q THEN @l_vendor || u.producent END,
+                                       CASE WHEN u.model ILIKE @q THEN @l_model || u.model END,
+                                       (SELECT p.parametr || ' = ' || p.wartosc FROM v_parametry p
+                                         WHERE p.obiekt_id = u.id AND p.wartosc ILIKE @q LIMIT 1)
+                                   ) AS dopasowanie,
+                                   CASE WHEN lower(u.id) = lower(@raw)
+                                          OR lower(coalesce(u.numer_seryjny, '')) = lower(@raw) THEN 0
+                                        WHEN u.nazwa ILIKE @q THEN 1
+                                        ELSE 2 END AS ranga
+                            FROM urzadzenia u
+                            WHERE u.id ILIKE @qid OR u.id ILIKE @q OR u.nazwa ILIKE @q
+                               OR u.numer_seryjny ILIKE @q OR u.producent ILIKE @q OR u.model ILIKE @q
+                               OR EXISTS (SELECT 1 FROM v_parametry p
+                                           WHERE p.obiekt_id = u.id AND p.wartosc ILIKE @q))
+                           UNION ALL
+                           (SELECT z.id, 'Z'::text, z.nazwa,
+                                   COALESCE(
+                                       CASE WHEN z.id ILIKE @qid OR z.id ILIKE @q THEN @l_id END,
+                                       CASE WHEN z.nazwa ILIKE @q THEN @l_name END,
+                                       CASE WHEN z.opis ILIKE @q THEN @l_desc END,
+                                       (SELECT p.parametr || ' = ' || p.wartosc FROM v_parametry p
+                                         WHERE p.obiekt_id = z.id AND p.wartosc ILIKE @q LIMIT 1)
+                                   ),
+                                   CASE WHEN lower(z.id) = lower(@raw) THEN 0
+                                        WHEN z.nazwa ILIKE @q THEN 1
+                                        ELSE 2 END
+                            FROM zestawy z
+                            WHERE z.id ILIKE @qid OR z.id ILIKE @q OR z.nazwa ILIKE @q OR z.opis ILIKE @q
+                               OR EXISTS (SELECT 1 FROM v_parametry p
+                                           WHERE p.obiekt_id = z.id AND p.wartosc ILIKE @q))
+                           ORDER BY ranga, nazwa
+                           LIMIT 50
+                           """;
 
         var ps = new[]
         {
@@ -126,12 +131,10 @@ public sealed partial class InwentarzRepository
     /// <example><code>var wyniki = await repo.SzukajAsync(definicja, cancellationToken);</code></example>
     public Task<List<WynikWyszukiwania>> SzukajAsync(DefinicjaWyszukiwania def, CancellationToken ct)
     {
-        
         var ps = new List<NpgsqlParameter>();
         var czesci = new List<string>();
 
-        
-        
+
         if (def.Zakres is ZakresWyszukiwania.Wszystko or ZakresWyszukiwania.Urzadzenia)
             czesci.Add(Zapytanie(def, "urzadzenia", "u", "urzadzenie_id", ps));
         if (def.Zakres is ZakresWyszukiwania.Wszystko or ZakresWyszukiwania.Zestawy)
@@ -139,7 +142,7 @@ public sealed partial class InwentarzRepository
 
         // zakres „tylko rozszerzenia”: rdzeń niczego nie szuka, wyniki dokłada ViewModel
         if (czesci.Count == 0) return Task.FromResult(new List<WynikWyszukiwania>());
-        
+
         if (def.Zakres != ZakresWyszukiwania.Zestawy)
             czesci.Add(Zapytanie(def, "urzadzenia", "u", "urzadzenie_id", ps));
         if (def.Zakres != ZakresWyszukiwania.Urzadzenia)
@@ -164,7 +167,8 @@ public sealed partial class InwentarzRepository
         var spoj = def.Wszystkie ? " AND " : " OR ";
         var where = warunki.Count == 0 ? "TRUE" : string.Join(spoj, warunki.Select(w => $"({w})"));
 
-        return $"(SELECT {a}.id, '{typ}'::text AS typ, {a}.nazwa, NULL::text AS dopasowanie FROM {tabela} {a} WHERE {where})";
+        return
+            $"(SELECT {a}.id, '{typ}'::text AS typ, {a}.nazwa, NULL::text AS dopasowanie FROM {tabela} {a} WHERE {where})";
     }
 
     /// <summary>
@@ -256,52 +260,67 @@ public sealed partial class InwentarzRepository
     /// <param name="pole">Pole wskazane w kryterium wyszukiwania.</param>
     /// <param name="tabela">Tabela obiektu, dla której szukana jest kolumna.</param>
     /// <returns>Nazwa kolumny albo <see langword="null"/>, jeśli pole nie występuje w danej tabeli.</returns>
-    private static string? Kolumna(PoleWyszukiwania pole, string tabela) => (pole, tabela) switch
+    private static string? Kolumna(PoleWyszukiwania pole, string tabela)
     {
-        (PoleWyszukiwania.Id, _) => "id",
-        (PoleWyszukiwania.Nazwa, _) => "nazwa",
-        (PoleWyszukiwania.Producent, "urzadzenia") => "producent",
-        (PoleWyszukiwania.Model, "urzadzenia") => "model",
-        (PoleWyszukiwania.NumerSeryjny, "urzadzenia") => "numer_seryjny",
-        (PoleWyszukiwania.Opis, "zestawy") => "opis",
-        _ => null
-    };
+        return (pole, tabela) switch
+        {
+            (PoleWyszukiwania.Id, _) => "id",
+            (PoleWyszukiwania.Nazwa, _) => "nazwa",
+            (PoleWyszukiwania.Producent, "urzadzenia") => "producent",
+            (PoleWyszukiwania.Model, "urzadzenia") => "model",
+            (PoleWyszukiwania.NumerSeryjny, "urzadzenia") => "numer_seryjny",
+            (PoleWyszukiwania.Opis, "zestawy") => "opis",
+            _ => null
+        };
+    }
 
     /// <summary>Mapuje operator porównania kryterium na dozwolony operator SQL.</summary>
     /// <param name="o">Operator wybrany w definicji wyszukiwania.</param>
     /// <returns>Operator SQL.</returns>
-    private static string Op(OperatorWyszukiwania o) => o switch
+    private static string Op(OperatorWyszukiwania o)
     {
-        OperatorWyszukiwania.Wieksze => ">",
-        OperatorWyszukiwania.WiekszeRowne => ">=",
-        OperatorWyszukiwania.Mniejsze => "<",
-        OperatorWyszukiwania.MniejszeRowne => "<=",
-        _ => "="
-    };
+        return o switch
+        {
+            OperatorWyszukiwania.Wieksze => ">",
+            OperatorWyszukiwania.WiekszeRowne => ">=",
+            OperatorWyszukiwania.Mniejsze => "<",
+            OperatorWyszukiwania.MniejszeRowne => "<=",
+            _ => "="
+        };
+    }
 
     // ---------- zapisane wyszukiwania ----------
 
     /// <summary>Pobiera zapisane definicje wyszukiwania.</summary>
     /// <returns>Zapisane wyszukiwania uporządkowane według nazwy.</returns>
-    public Task<List<ZapisaneWyszukiwanie>> ZapisaneAsync() => QueryAsync(
-        "SELECT id, nazwa, definicja::text FROM zapisane_wyszukiwania ORDER BY nazwa",
-        r => new ZapisaneWyszukiwanie(r.GetInt64(0), r.GetString(1), r.GetString(2)));
+    public Task<List<ZapisaneWyszukiwanie>> ZapisaneAsync()
+    {
+        return QueryAsync(
+            "SELECT id, nazwa, definicja::text FROM zapisane_wyszukiwania ORDER BY nazwa",
+            r => new ZapisaneWyszukiwanie(r.GetInt64(0), r.GetString(1), r.GetString(2)));
+    }
 
     /// <summary>Dodaje definicję wyszukiwania lub zastępuje definicję o tej samej nazwie.</summary>
     /// <param name="nazwa">Nazwa zapisanego wyszukiwania; stanowi klucz konfliktu.</param>
     /// <param name="json">Serializowana definicja kryteriów, zapisywana jako JSONB.</param>
     /// <returns>Liczba wierszy wstawionych lub zmienionych.</returns>
     /// <example><code>await repo.ZapiszWyszukiwanieAsync("Nowe urządzenia", json);</code></example>
-    public Task<int> ZapiszWyszukiwanieAsync(string nazwa, string json) => ExecAsync(
-        """
-        INSERT INTO zapisane_wyszukiwania (nazwa, definicja) VALUES (@n, @d::jsonb)
-        ON CONFLICT (nazwa) DO UPDATE SET definicja = EXCLUDED.definicja
-        """,
-        P("n", nazwa), P("d", json));
+    public Task<int> ZapiszWyszukiwanieAsync(string nazwa, string json)
+    {
+        return ExecAsync(
+            """
+            INSERT INTO zapisane_wyszukiwania (nazwa, definicja) VALUES (@n, @d::jsonb)
+            ON CONFLICT (nazwa) DO UPDATE SET definicja = EXCLUDED.definicja
+            """,
+            P("n", nazwa), P("d", json));
+    }
 
     /// <summary>Usuwa zapisane wyszukiwanie o podanym identyfikatorze.</summary>
     /// <param name="id">Identyfikator definicji wyszukiwania.</param>
     /// <returns>Liczba usuniętych wierszy.</returns>
-    public Task<int> UsunWyszukiwanieAsync(long id) => ExecAsync(
-        "DELETE FROM zapisane_wyszukiwania WHERE id = @id", P("id", id));
+    public Task<int> UsunWyszukiwanieAsync(long id)
+    {
+        return ExecAsync(
+            "DELETE FROM zapisane_wyszukiwania WHERE id = @id", P("id", id));
+    }
 }

@@ -37,7 +37,7 @@ public abstract partial class ViewModelBase : ObservableObject
     /// <summary>Typ wyjątku i pierwsze miejsce w naszym kodzie (plik:linia, gdy są symbole debugowania).</summary>
     private static string Lokalizacja(Exception ex)
     {
-        var ramki = new StackTrace(ex, fNeedFileInfo: true).GetFrames() ?? Array.Empty<StackFrame>();
+        var ramki = new StackTrace(ex, true).GetFrames() ?? Array.Empty<StackFrame>();
 
         var ramka = ramki.FirstOrDefault(f =>
             f.GetMethod()?.DeclaringType?.Namespace?.StartsWith(KorzenNamespace) == true);
@@ -51,5 +51,8 @@ public abstract partial class ViewModelBase : ObservableObject
     }
 
     /// <summary>Pusty/biały tekst -> null (do kolumn opcjonalnych).</summary>
-    protected static string? Nz(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+    protected static string? Nz(string? s)
+    {
+        return string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+    }
 }

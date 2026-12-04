@@ -10,14 +10,18 @@ namespace EwidencjaHomeLab.Views;
 public partial class PolaczeniaWindow : Window
 {
     /// <summary>Konstruktor dla loadera/previewera Avalonii.</summary>
-    public PolaczeniaWindow() => InitializeComponent();
+    public PolaczeniaWindow()
+    {
+        InitializeComponent();
+    }
 
     /// <summary>Okno dla podanego modelu widoku.</summary>
     public PolaczeniaWindow(PolaczeniaViewModel vm) : this()
     {
         DataContext = vm;
         vm.Zamknij += Close;
-        vm.Potwierdz = async tresc => await new PytanieWindow(Loc.T("win_conn_title"), tresc).ShowDialog<bool?>(this) == true;
+        vm.Potwierdz = async tresc =>
+            await new PytanieWindow(Loc.T("win_conn_title"), tresc).ShowDialog<bool?>(this) == true;
     }
 
     private async void Eksportuj(object? sender, RoutedEventArgs e)

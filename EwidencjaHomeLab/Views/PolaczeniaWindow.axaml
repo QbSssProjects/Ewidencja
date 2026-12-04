@@ -6,93 +6,110 @@
         Title="{Binding L[win_conn_title]}"
         Width="640" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner">
-  <StackPanel Margin="20" Spacing="12">
-    <TextBlock Text="{Binding L[hdr_conn]}" FontSize="18" FontWeight="SemiBold" />
+    <StackPanel Margin="20" Spacing="12">
+        <TextBlock Text="{Binding L[hdr_conn]}" FontSize="18" FontWeight="SemiBold" />
 
-    <!-- wybór zapisanego profilu -->
-    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsEnabled="{Binding Wolny}">
-      <TextBlock Text="{Binding L[lbl_profile]}" VerticalAlignment="Center" />
-      <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Profile}" SelectedItem="{Binding Wybrany}"
-                IsEnabled="{Binding NieEdycja}" />
-      <Button Grid.Column="2" Content="{Binding L[btn_connect]}" Command="{Binding PolaczCommand}" IsDefault="True"
-              IsEnabled="{Binding NieEdycja}" />
-    </Grid>
-
-    <TextBlock Text="{Binding OpisWybranego}" TextWrapping="Wrap" Opacity="0.75" IsVisible="{Binding NieEdycja}" />
-
-    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding NieEdycja}">
-      <TextBlock Text="{Binding L[lbl_session_password]}" VerticalAlignment="Center" />
-      <TextBox Grid.Column="1" Text="{Binding HasloSesji}" PasswordChar="●" PlaceholderText="{Binding L[ph_session_password]}" />
-    </Grid>
-
-    <WrapPanel IsVisible="{Binding NieEdycja}" IsEnabled="{Binding Wolny}">
-      <Button Margin="0,0,8,8" Content="{Binding L[btn_test_conn]}" Command="{Binding TestujCommand}" IsEnabled="{Binding MoznaEdytowac}" />
-      <Button Margin="0,0,8,8" Content="{Binding L[btn_add]}" Command="{Binding DodajCommand}" />
-      <Button Margin="0,0,8,8" Content="{Binding L[btn_edit]}" Command="{Binding EdytujCommand}" IsEnabled="{Binding MoznaEdytowac}" />
-      <Button Margin="0,0,8,8" Content="{Binding L[btn_delete]}" Command="{Binding UsunCommand}" IsEnabled="{Binding MoznaEdytowac}" />
-      <Button Margin="0,0,8,8" Content="{Binding L[btn_set_default_profile]}" Command="{Binding UstawDomyslnyCommand}" IsEnabled="{Binding MoznaEdytowac}" />
-      <Button Margin="0,0,8,8" Content="{Binding L[btn_disconnect]}" Command="{Binding RozlaczCommand}" />
-    </WrapPanel>
-
-    <!-- formularz dodawania / edycji profilu -->
-    <Border IsVisible="{Binding Edycja}" BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="12">
-      <StackPanel Spacing="8" IsEnabled="{Binding Wolny}">
-        <Grid ColumnDefinitions="170,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="6">
-          <TextBlock Grid.Row="0" Text="{Binding L[lbl_profile_name]}" VerticalAlignment="Center" />
-          <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Nazwa}" PlaceholderText="{Binding L[ph_profile_name]}" />
-
-          <TextBlock Grid.Row="1" Text="{Binding L[lbl_provider]}" VerticalAlignment="Center" />
-          <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Dostawcy}" SelectedItem="{Binding Dostawca}" />
-
-          <TextBlock Grid.Row="2" Text="{Binding L[lbl_host]}" VerticalAlignment="Center" />
-          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Host}" PlaceholderText="localhost" />
-
-          <TextBlock Grid.Row="3" Text="{Binding L[lbl_port]}" VerticalAlignment="Center" />
-          <NumericUpDown Grid.Row="3" Grid.Column="1" Value="{Binding Port}" Minimum="1" Maximum="65535" FormatString="0" />
-
-          <TextBlock Grid.Row="4" Text="{Binding L[lbl_database]}" VerticalAlignment="Center" />
-          <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Baza}" />
-
-          <TextBlock Grid.Row="5" Text="{Binding L[lbl_user]}" VerticalAlignment="Center" />
-          <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Uzytkownik}" />
-
-          <TextBlock Grid.Row="6" Text="{Binding L[lbl_password]}" VerticalAlignment="Center" />
-          <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Haslo}" PasswordChar="●" PlaceholderText="{Binding L[ph_password_keep]}" />
-
-          <TextBlock Grid.Row="7" Text="{Binding L[lbl_ssl]}" VerticalAlignment="Center" />
-          <ComboBox Grid.Row="7" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding TrybySsl}" SelectedItem="{Binding TrybSslPozycja}" />
-
-          <TextBlock Grid.Row="8" Text="{Binding L[lbl_migration_user]}" VerticalAlignment="Center" TextWrapping="Wrap" />
-          <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding UzytkownikMigracji}" PlaceholderText="{Binding L[ph_migration_user]}" />
-
-          <TextBlock Grid.Row="9" Text="{Binding L[lbl_migration_password]}" VerticalAlignment="Center" />
-          <TextBox Grid.Row="9" Grid.Column="1" Text="{Binding HasloMigracji}" PasswordChar="●" PlaceholderText="{Binding L[ph_password_keep]}" />
+        <!-- wybór zapisanego profilu -->
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsEnabled="{Binding Wolny}">
+            <TextBlock Text="{Binding L[lbl_profile]}" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Profile}"
+                      SelectedItem="{Binding Wybrany}"
+                      IsEnabled="{Binding NieEdycja}" />
+            <Button Grid.Column="2" Content="{Binding L[btn_connect]}" Command="{Binding PolaczCommand}"
+                    IsDefault="True"
+                    IsEnabled="{Binding NieEdycja}" />
         </Grid>
 
-        <CheckBox Content="{Binding L[chk_remember_pwd_secure]}" IsChecked="{Binding ZapamietajHaslo}" />
-        <TextBlock Text="{Binding SekretyInfo}" TextWrapping="Wrap" FontSize="12" Opacity="0.7" />
+        <TextBlock Text="{Binding OpisWybranego}" TextWrapping="Wrap" Opacity="0.75" IsVisible="{Binding NieEdycja}" />
+
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding NieEdycja}">
+            <TextBlock Text="{Binding L[lbl_session_password]}" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding HasloSesji}" PasswordChar="●"
+                     PlaceholderText="{Binding L[ph_session_password]}" />
+        </Grid>
+
+        <WrapPanel IsVisible="{Binding NieEdycja}" IsEnabled="{Binding Wolny}">
+            <Button Margin="0,0,8,8" Content="{Binding L[btn_test_conn]}" Command="{Binding TestujCommand}"
+                    IsEnabled="{Binding MoznaEdytowac}" />
+            <Button Margin="0,0,8,8" Content="{Binding L[btn_add]}" Command="{Binding DodajCommand}" />
+            <Button Margin="0,0,8,8" Content="{Binding L[btn_edit]}" Command="{Binding EdytujCommand}"
+                    IsEnabled="{Binding MoznaEdytowac}" />
+            <Button Margin="0,0,8,8" Content="{Binding L[btn_delete]}" Command="{Binding UsunCommand}"
+                    IsEnabled="{Binding MoznaEdytowac}" />
+            <Button Margin="0,0,8,8" Content="{Binding L[btn_set_default_profile]}"
+                    Command="{Binding UstawDomyslnyCommand}" IsEnabled="{Binding MoznaEdytowac}" />
+            <Button Margin="0,0,8,8" Content="{Binding L[btn_disconnect]}" Command="{Binding RozlaczCommand}" />
+        </WrapPanel>
+
+        <!-- formularz dodawania / edycji profilu -->
+        <Border IsVisible="{Binding Edycja}" BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="12">
+            <StackPanel Spacing="8" IsEnabled="{Binding Wolny}">
+                <Grid ColumnDefinitions="170,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                      ColumnSpacing="10" RowSpacing="6">
+                    <TextBlock Grid.Row="0" Text="{Binding L[lbl_profile_name]}" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding Nazwa}"
+                             PlaceholderText="{Binding L[ph_profile_name]}" />
+
+                    <TextBlock Grid.Row="1" Text="{Binding L[lbl_provider]}" VerticalAlignment="Center" />
+                    <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding Dostawcy}" SelectedItem="{Binding Dostawca}" />
+
+                    <TextBlock Grid.Row="2" Text="{Binding L[lbl_host]}" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Host}" PlaceholderText="localhost" />
+
+                    <TextBlock Grid.Row="3" Text="{Binding L[lbl_port]}" VerticalAlignment="Center" />
+                    <NumericUpDown Grid.Row="3" Grid.Column="1" Value="{Binding Port}" Minimum="1" Maximum="65535"
+                                   FormatString="0" />
+
+                    <TextBlock Grid.Row="4" Text="{Binding L[lbl_database]}" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Baza}" />
+
+                    <TextBlock Grid.Row="5" Text="{Binding L[lbl_user]}" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Uzytkownik}" />
+
+                    <TextBlock Grid.Row="6" Text="{Binding L[lbl_password]}" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Haslo}" PasswordChar="●"
+                             PlaceholderText="{Binding L[ph_password_keep]}" />
+
+                    <TextBlock Grid.Row="7" Text="{Binding L[lbl_ssl]}" VerticalAlignment="Center" />
+                    <ComboBox Grid.Row="7" Grid.Column="1" HorizontalAlignment="Stretch"
+                              ItemsSource="{Binding TrybySsl}" SelectedItem="{Binding TrybSslPozycja}" />
+
+                    <TextBlock Grid.Row="8" Text="{Binding L[lbl_migration_user]}" VerticalAlignment="Center"
+                               TextWrapping="Wrap" />
+                    <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding UzytkownikMigracji}"
+                             PlaceholderText="{Binding L[ph_migration_user]}" />
+
+                    <TextBlock Grid.Row="9" Text="{Binding L[lbl_migration_password]}" VerticalAlignment="Center" />
+                    <TextBox Grid.Row="9" Grid.Column="1" Text="{Binding HasloMigracji}" PasswordChar="●"
+                             PlaceholderText="{Binding L[ph_password_keep]}" />
+                </Grid>
+
+                <CheckBox Content="{Binding L[chk_remember_pwd_secure]}" IsChecked="{Binding ZapamietajHaslo}" />
+                <TextBlock Text="{Binding SekretyInfo}" TextWrapping="Wrap" FontSize="12" Opacity="0.7" />
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                    <Button Content="{Binding L[btn_test_conn]}" Command="{Binding TestujCommand}" />
+                    <Button Content="{Binding L[btn_save_profile]}" Command="{Binding ZapiszProfilCommand}" />
+                    <Button Content="{Binding L[btn_cancel]}" Command="{Binding AnulujEdycjeCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="{Binding WynikTestu}" TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace"
+                   FontSize="12" />
+
+        <Border BorderThickness="0,1,0,0" BorderBrush="Gray" Padding="0,8,0,0">
+            <StackPanel Spacing="6">
+                <TextBlock Text="{Binding AktywnyOpis}" TextWrapping="Wrap" />
+                <CheckBox Content="{Binding L[chk_auto_connect]}" IsChecked="{Binding AutoPolaczenie}" />
+                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-          <Button Content="{Binding L[btn_test_conn]}" Command="{Binding TestujCommand}" />
-          <Button Content="{Binding L[btn_save_profile]}" Command="{Binding ZapiszProfilCommand}" />
-          <Button Content="{Binding L[btn_cancel]}" Command="{Binding AnulujEdycjeCommand}" />
+            <Button Content="{Binding L[btn_export_profiles]}" Click="Eksportuj" />
+            <Button Content="{Binding L[btn_close]}" Command="{Binding ZamknijoknoCommand}" IsCancel="True" />
         </StackPanel>
-      </StackPanel>
-    </Border>
-
-    <TextBlock Text="{Binding WynikTestu}" TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace" FontSize="12" />
-
-    <Border BorderThickness="0,1,0,0" BorderBrush="Gray" Padding="0,8,0,0">
-      <StackPanel Spacing="6">
-        <TextBlock Text="{Binding AktywnyOpis}" TextWrapping="Wrap" />
-        <CheckBox Content="{Binding L[chk_auto_connect]}" IsChecked="{Binding AutoPolaczenie}" />
-        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
-      </StackPanel>
-    </Border>
-
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button Content="{Binding L[btn_export_profiles]}" Click="Eksportuj" />
-      <Button Content="{Binding L[btn_close]}" Command="{Binding ZamknijoknoCommand}" IsCancel="True" />
     </StackPanel>
-  </StackPanel>
 </Window>

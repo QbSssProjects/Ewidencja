@@ -9,10 +9,13 @@ public enum ZakresWyszukiwania
 {
     /// <summary>Przeszukuj jednocześnie urządzenia i zestawy.</summary>
     Wszystko,
+
     /// <summary>Przeszukuj wyłącznie urządzenia.</summary>
     Urzadzenia,
+
     /// <summary>Przeszukuj wyłącznie zestawy.</summary>
     Zestawy,
+
     /// <summary>Przeszukuj wyłącznie dane rozszerzeń (identyfikator i nazwa). Wartość dopisana na końcu, żeby zapisane wyszukiwania działały dalej.</summary>
     Rozszerzenia
 }
@@ -22,16 +25,22 @@ public enum PoleWyszukiwania
 {
     /// <summary>Identyfikator urządzenia lub zestawu.</summary>
     Id,
+
     /// <summary>Nazwa urządzenia lub zestawu.</summary>
     Nazwa,
+
     /// <summary>Producent urządzenia.</summary>
     Producent,
+
     /// <summary>Model urządzenia.</summary>
     Model,
+
     /// <summary>Numer seryjny urządzenia.</summary>
     NumerSeryjny,
+
     /// <summary>Opis zestawu.</summary>
     Opis,
+
     /// <summary>Wartość wskazanego parametru urządzenia lub zestawu.</summary>
     Parametr
 }
@@ -41,14 +50,19 @@ public enum OperatorWyszukiwania
 {
     /// <summary>Wartość tekstowa zawiera podany fragment.</summary>
     Zawiera,
+
     /// <summary>Wartości są równe.</summary>
     Rowna,
+
     /// <summary>Wartość jest większa od podanej.</summary>
     Wieksze,
+
     /// <summary>Wartość jest większa lub równa podanej.</summary>
     WiekszeRowne,
+
     /// <summary>Wartość jest mniejsza od podanej.</summary>
     Mniejsze,
+
     /// <summary>Wartość jest mniejsza lub równa podanej.</summary>
     MniejszeRowne
 }
@@ -122,15 +136,20 @@ public sealed class DefinicjaWyszukiwania
     /// <summary>Serializuje definicję wyszukiwania do JSON.</summary>
     /// <returns>Tekst JSON zawierający zakres, sposób łączenia i kryteria.</returns>
     /// <example><code>string json = definicja.ToJson();</code></example>
-    public string ToJson() => JsonSerializer.Serialize(this, Opcje);
+    public string ToJson()
+    {
+        return JsonSerializer.Serialize(this, Opcje);
+    }
 
     /// <summary>Odtwarza definicję wyszukiwania z jej zapisu JSON.</summary>
     /// <param name="json">Tekst JSON wcześniej utworzony dla definicji wyszukiwania.</param>
     /// <returns>Odczytana definicja; dla poprawnego JSON reprezentującego null zwraca pustą definicję domyślną.</returns>
     /// <exception cref="JsonException">Tekst nie jest poprawnym JSON-em lub nie pasuje do modelu.</exception>
     /// <example><code>var definicja = DefinicjaWyszukiwania.FromJson(json);</code></example>
-    public static DefinicjaWyszukiwania FromJson(string json) =>
-        JsonSerializer.Deserialize<DefinicjaWyszukiwania>(json, Opcje) ?? new DefinicjaWyszukiwania();
+    public static DefinicjaWyszukiwania FromJson(string json)
+    {
+        return JsonSerializer.Deserialize<DefinicjaWyszukiwania>(json, Opcje) ?? new DefinicjaWyszukiwania();
+    }
 }
 
 /// <summary>Pojedynczy obiekt pasujący do wyszukiwania.</summary>
@@ -147,6 +166,7 @@ public sealed record WynikWyszukiwania(
 {
     /// <summary>Nazwa typu obiektu w postaci czytelnej dla użytkownika.</summary>
     public string Rodzaj => Zrodlo?.Etykieta ?? (Typ == "U" ? Loc.T("kind_device") : Loc.T("kind_set"));
+
     public bool MaDopasowanie => !string.IsNullOrEmpty(Dopasowanie);
 }
 
@@ -157,7 +177,6 @@ public sealed record WynikWyszukiwania(
 /// <param name="Etykieta">Rodzaj obiektu w języku interfejsu, np. „Szpula”.</param>
 public sealed record ZrodloRozszerzenia(string RozszerzenieId, string Tabela, string KolumnaId, string Etykieta);
 
-
 /// <summary>Definicja wyszukiwania zapisana pod nazwą użytkownika.</summary>
 /// <param name="Id">Identyfikator zapisanego wyszukiwania.</param>
 /// <param name="Nazwa">Nazwa widoczna na liście zapisanych wyszukiwań.</param>
@@ -165,5 +184,8 @@ public sealed record ZrodloRozszerzenia(string RozszerzenieId, string Tabela, st
 public sealed record ZapisaneWyszukiwanie(long Id, string Nazwa, string Json)
 {
     /// <summary>Zwraca nazwę wyszukiwania do prezentacji na liście.</summary>
-    public override string ToString() => Nazwa;
+    public override string ToString()
+    {
+        return Nazwa;
+    }
 }

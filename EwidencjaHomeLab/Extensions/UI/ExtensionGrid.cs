@@ -11,20 +11,25 @@ namespace EwidencjaHomeLab.Extensions.UI;
 /// <summary>Niezmienny wiersz siatki (migawka urządzenia). Klucze pól są wewnętrzne; rozszerzenia widzą nazwy z DTO.</summary>
 public sealed record GridRow(string Id, IReadOnlyDictionary<string, object?> Pola)
 {
-    public string Tekst(string klucz) =>
-        Pola.TryGetValue(klucz, out var v) ? Convert.ToString(v, CultureInfo.InvariantCulture) ?? "" : "";
+    public string Tekst(string klucz)
+    {
+        return Pola.TryGetValue(klucz, out var v) ? Convert.ToString(v, CultureInfo.InvariantCulture) ?? "" : "";
+    }
 
-    internal static GridRow FromDevice(Urzadzenie u) => new(u.Id, new ReadOnlyDictionary<string, object?>(
-        new Dictionary<string, object?>
-        {
-            ["id"] = u.Id,
-            ["nazwa"] = u.Nazwa,
-            ["producent"] = u.Producent,
-            ["model"] = u.Model,
-            ["numer_seryjny"] = u.NumerSeryjny,
-            ["zestaw_id"] = u.ZestawId,
-            ["rodzaj_nazwa"] = u.RodzajNazwa
-        }));
+    internal static GridRow FromDevice(Urzadzenie u)
+    {
+        return new GridRow(u.Id, new ReadOnlyDictionary<string, object?>(
+            new Dictionary<string, object?>
+            {
+                ["id"] = u.Id,
+                ["nazwa"] = u.Nazwa,
+                ["producent"] = u.Producent,
+                ["model"] = u.Model,
+                ["numer_seryjny"] = u.NumerSeryjny,
+                ["zestaw_id"] = u.ZestawId,
+                ["rodzaj_nazwa"] = u.RodzajNazwa
+            }));
+    }
 }
 
 /// <summary>Kolumna siatki: aplikacji (Owner = null) albo rozszerzenia (deklaratywna, bez kodu rozszerzenia).</summary>
@@ -54,17 +59,21 @@ public sealed class ExtensionGrid
     private static readonly Regex IdRegex = new("^[a-z0-9][a-z0-9-]{1,39}$", RegexOptions.Compiled);
 
     // nazwy z DTO -> klucze pól wiersza (to jedyne źródła, jakie rozszerzenie może wskazać)
-    private static readonly IReadOnlyDictionary<string, string> Sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Id"] = "id", ["Name"] = "nazwa", ["Manufacturer"] = "producent", ["Model"] = "model",
-        ["SerialNumber"] = "numer_seryjny", ["SetId"] = "zestaw_id", ["KindName"] = "rodzaj_nazwa"
-    };
+    private static readonly IReadOnlyDictionary<string, string> Sources =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Id"] = "id", ["Name"] = "nazwa", ["Manufacturer"] = "producent", ["Model"] = "model",
+            ["SerialNumber"] = "numer_seryjny", ["SetId"] = "zestaw_id", ["KindName"] = "rodzaj_nazwa"
+        };
 
     private readonly object _lock = new();
     private IReadOnlyList<GridColumn> _columns = Array.Empty<GridColumn>();
     private volatile IReadOnlyList<GridRow> _rows = Array.Empty<GridRow>();
 
-    internal ExtensionGrid(string id) => Id = id;
+    internal ExtensionGrid(string id)
+    {
+        Id = id;
+    }
 
     public string Id { get; }
     public IReadOnlyList<GridColumn> Columns => _columns;
@@ -73,13 +82,18 @@ public sealed class ExtensionGrid
     /// <summary>Zmiana kolumn; zgłaszana w wątku UI.</summary>
     public event Action? ColumnsChanged;
 
-    internal void SetRows(IReadOnlyList<GridRow> rows) => _rows = rows;
+    internal void SetRows(IReadOnlyList<GridRow> rows)
+    {
+        _rows = rows;
+    }
 
-    internal void AddAppColumn(string id, string headerKey, double width, int position, Func<GridRow, string> text) =>
+    internal void AddAppColumn(string id, string headerKey, double width, int position, Func<GridRow, string> text)
+    {
         Change(list => list.Add(new GridColumn
         {
             Id = id, Header = () => Loc.T(headerKey), TextOf = text, Width = width, Position = position
         }));
+    }
 
     /// <returns>Komunikat błędu albo null, gdy kolumna została zarejestrowana.</returns>
     internal string? Register(string ownerId, GridColumnDefinition def, int maxPerOwner)
@@ -95,7 +109,7 @@ public sealed class ExtensionGrid
         int position;
         switch (def.Position?.ToLowerInvariant())
         {
-            case "first": position = 0; break;          // kolumny aplikacji mają pozycje od 1000
+            case "first": position = 0; break; // kolumny aplikacji mają pozycje od 1000
             case "last": position = 100_000; break;
             default: return "Position must be \"first\" or \"last\".";
         }
@@ -108,7 +122,8 @@ public sealed class ExtensionGrid
         switch (def.Renderer.Type)
         {
             case CellRenderer.Barcode:
-                if (def.Renderer.Format is not null && !def.Renderer.Format.Equals("CODE_128", StringComparison.OrdinalIgnoreCase))
+                if (def.Renderer.Format is not null &&
+                    !def.Renderer.Format.Equals("CODE_128", StringComparison.OrdinalIgnoreCase))
                     return "Only CODE_128 is supported.";
                 if (height < MinBarcodeHeight || height > MaxBarcodeHeight) return "Invalid barcode height.";
                 break;
@@ -126,8 +141,10 @@ public sealed class ExtensionGrid
             else
                 list.Add(new GridColumn
                 {
-                    Id = def.Id, Header = () => def.Header, TextOf = r => r.Tekst(key), Width = def.Width, Position = position,
-                    Owner = ownerId, Renderer = def.Renderer.Type, BarcodeHeight = height, ShowText = def.Renderer.ShowText
+                    Id = def.Id, Header = () => def.Header, TextOf = r => r.Tekst(key), Width = def.Width,
+                    Position = position,
+                    Owner = ownerId, Renderer = def.Renderer.Type, BarcodeHeight = height,
+                    ShowText = def.Renderer.ShowText
                 });
         });
 
@@ -141,14 +158,20 @@ public sealed class ExtensionGrid
         return removed;
     }
 
-    internal void RemoveOwner(string ownerId) => Change(list => list.RemoveAll(c => c.Owner == ownerId));
+    internal void RemoveOwner(string ownerId)
+    {
+        Change(list => list.RemoveAll(c => c.Owner == ownerId));
+    }
 
-    internal GridSnapshot Snapshot() => new(
-        Id,
-        Columns.Select(c => new GridColumnInfo(c.Id, c.Header(), c.Width, c.Position, c.Owner)).ToList(),
-        Rows.Select(r => new GridRowDto(
-            r.Id,
-            Sources.ToDictionary(s => s.Key, s => (string?)r.Tekst(s.Value)))).ToList());
+    internal GridSnapshot Snapshot()
+    {
+        return new GridSnapshot(
+            Id,
+            Columns.Select(c => new GridColumnInfo(c.Id, c.Header(), c.Width, c.Position, c.Owner)).ToList(),
+            Rows.Select(r => new GridRowDto(
+                r.Id,
+                Sources.ToDictionary(s => s.Key, s => (string?)r.Tekst(s.Value)))).ToList());
+    }
 
     /// <summary>Tekst komórki; błąd obliczenia daje napis zamiast wyjątku w interfejsie.</summary>
     public string CellText(GridColumn column, GridRow row)
@@ -170,7 +193,8 @@ public sealed class ExtensionGrid
         {
             var copy = _columns.ToList();
             change(copy);
-            _columns = copy.OrderBy(c => c.Position).ToList(); // stabilne: równe pozycje zostają w kolejności rejestracji
+            _columns = copy.OrderBy(c => c.Position)
+                .ToList(); // stabilne: równe pozycje zostają w kolejności rejestracji
         }
 
         Dispatcher.UIThread.Post(() => ColumnsChanged?.Invoke());

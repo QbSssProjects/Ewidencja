@@ -9,12 +9,12 @@
     </PropertyGroup>
     <ItemGroup>
         <!-- Rozszerzenie zna wyłącznie SDK (i kontrakty przez SDK), nigdy projekt aplikacji -->
-        <ProjectReference Include="..\EwidencjaHomeLab.Extensions.SDK\EwidencjaHomeLab.Extensions.SDK.csproj" />
-        <None Include="manifest.json" CopyToOutputDirectory="PreserveNewest" />
+        <ProjectReference Include="..\EwidencjaHomeLab.Extensions.SDK\EwidencjaHomeLab.Extensions.SDK.csproj"/>
+        <None Include="manifest.json" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
 
     <ItemGroup>
-        <None Include="migrations\**" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="migrations\**" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
 
 </Project>

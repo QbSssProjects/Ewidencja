@@ -43,19 +43,29 @@ public sealed class SessionSecretStore : ISecretStore
 
     public bool TrySave(string reference, string secret, out string? error)
     {
-        lock (_lock) _items[reference] = secret;
+        lock (_lock)
+        {
+            _items[reference] = secret;
+        }
+
         error = null;
         return true;
     }
 
     public string? TryRead(string reference)
     {
-        lock (_lock) return _items.TryGetValue(reference, out var s) ? s : null;
+        lock (_lock)
+        {
+            return _items.TryGetValue(reference, out var s) ? s : null;
+        }
     }
 
     public bool Delete(string reference)
     {
-        lock (_lock) return _items.Remove(reference);
+        lock (_lock)
+        {
+            return _items.Remove(reference);
+        }
     }
 }
 
@@ -72,7 +82,11 @@ public sealed class WindowsCredentialStore : ISecretStore
     public bool TrySave(string reference, string secret, out string? error)
     {
         error = null;
-        if (!OperatingSystem.IsWindows()) { error = "not windows"; return false; }
+        if (!OperatingSystem.IsWindows())
+        {
+            error = "not windows";
+            return false;
+        }
 
         var blob = Encoding.Unicode.GetBytes(secret);
         var ptr = Marshal.AllocHGlobal(blob.Length);
@@ -119,7 +133,10 @@ public sealed class WindowsCredentialStore : ISecretStore
         }
     }
 
-    public bool Delete(string reference) => OperatingSystem.IsWindows() && CredDelete(Prefix + reference, CredTypeGeneric, 0);
+    public bool Delete(string reference)
+    {
+        return OperatingSystem.IsWindows() && CredDelete(Prefix + reference, CredTypeGeneric, 0);
+    }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct Credential
@@ -174,7 +191,9 @@ public sealed class SecretToolStore : ISecretStore
 
     public bool TrySave(string reference, string secret, out string? error)
     {
-        var (code, output) = Run(new[] { "store", "--label", $"EwidencjaHomeLab {reference}", "service", Service, "key", reference }, secret);
+        var (code, output) =
+            Run(new[] { "store", "--label", $"EwidencjaHomeLab {reference}", "service", Service, "key", reference },
+                secret);
         error = code == 0 ? null : SecretRedactor.Redact(output, secret);
         return code == 0;
     }
@@ -185,7 +204,10 @@ public sealed class SecretToolStore : ISecretStore
         return code == 0 ? output.TrimEnd('\n') : null;
     }
 
-    public bool Delete(string reference) => Run(new[] { "clear", "service", Service, "key", reference }, null).Code == 0;
+    public bool Delete(string reference)
+    {
+        return Run(new[] { "clear", "service", Service, "key", reference }, null).Code == 0;
+    }
 
     private static (int Code, string Output) Run(IEnumerable<string> args, string? stdin)
     {
@@ -204,7 +226,19 @@ public sealed class SecretToolStore : ISecretStore
 
         var output = p.StandardOutput.ReadToEnd();
         var err = p.StandardError.ReadToEnd();
-        if (!p.WaitForExit(10_000)) { try { p.Kill(); } catch { } return (-1, "timeout"); }
+        if (!p.WaitForExit(10_000))
+        {
+            try
+            {
+                p.Kill();
+            }
+            catch
+            {
+            }
+
+            return (-1, "timeout");
+        }
+
         return (p.ExitCode, p.ExitCode == 0 ? output : err);
     }
 }

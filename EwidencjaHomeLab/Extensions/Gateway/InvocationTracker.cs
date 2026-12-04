@@ -32,8 +32,15 @@ internal sealed class InvocationTracker
     }
 
     /// <summary>Tylko akcja należąca do tego rozszerzenia (cudzy identyfikator = null).</summary>
-    public Invocation? Get(string extensionId, string invocationId) =>
-        invocationId is not null && _active.TryGetValue(invocationId, out var i) && i.ExtensionId == extensionId ? i : null;
+    public Invocation? Get(string extensionId, string invocationId)
+    {
+        return invocationId is not null && _active.TryGetValue(invocationId, out var i) && i.ExtensionId == extensionId
+            ? i
+            : null;
+    }
 
-    public void End(string invocationId) => _active.TryRemove(invocationId, out _);
+    public void End(string invocationId)
+    {
+        _active.TryRemove(invocationId, out _);
+    }
 }

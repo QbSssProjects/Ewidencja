@@ -10,7 +10,10 @@ public sealed class KodKreskowyControl : Control
     private const double QuietZone = 4;
     private readonly bool[] _modules;
 
-    public KodKreskowyControl(bool[] modules) => _modules = modules;
+    public KodKreskowyControl(bool[] modules)
+    {
+        _modules = modules;
+    }
 
     public override void Render(DrawingContext context)
     {
@@ -27,7 +30,8 @@ public sealed class KodKreskowyControl : Control
             while (j < _modules.Length && _modules[j] == dark) j++;
 
             if (dark)
-                context.DrawRectangle(Brushes.Black, null, new Rect(QuietZone + i * module, 0, (j - i) * module, Bounds.Height));
+                context.DrawRectangle(Brushes.Black, null,
+                    new Rect(QuietZone + i * module, 0, (j - i) * module, Bounds.Height));
 
             i = j;
         }

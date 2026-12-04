@@ -22,11 +22,14 @@ public sealed partial class OdinstalowanieViewModel : ViewModelBase
 
         var plan = preview.Delete;
         Obiekty = Loc.T("uninst_objects",
-            plan.CountOf(SchemaObjectType.Table), plan.CountOf(SchemaObjectType.Column), plan.CountOf(SchemaObjectType.Index),
-            plan.CountOf(SchemaObjectType.View) + plan.CountOf(SchemaObjectType.Function) + plan.CountOf(SchemaObjectType.Trigger) +
+            plan.CountOf(SchemaObjectType.Table), plan.CountOf(SchemaObjectType.Column),
+            plan.CountOf(SchemaObjectType.Index),
+            plan.CountOf(SchemaObjectType.View) + plan.CountOf(SchemaObjectType.Function) +
+            plan.CountOf(SchemaObjectType.Trigger) +
             plan.CountOf(SchemaObjectType.Sequence) + plan.CountOf(SchemaObjectType.Type), plan.RecordCount);
 
-        ListaObiektow = string.Join("\n", plan.ToDrop.Take(40).Select(o => $"• {o.ObjectType} {o.Path}")) + (plan.ToDrop.Count > 40 ? "\n…" : "");
+        ListaObiektow = string.Join("\n", plan.ToDrop.Take(40).Select(o => $"• {o.ObjectType} {o.Path}")) +
+                        (plan.ToDrop.Count > 40 ? "\n…" : "");
         Polecenia = string.Join("\n", plan.Statements);
         Blokady = string.Join("\n", plan.Blockers.Select(b => "• " + b));
         Ostrzezenia = string.Join("\n", plan.Warnings.Concat(preview.Keep.Warnings).Distinct().Select(w => "• " + w));
@@ -44,18 +47,15 @@ public sealed partial class OdinstalowanieViewModel : ViewModelBase
     public bool MaOstrzezenia => Ostrzezenia.Length > 0;
     public bool MoznaUsunac => _p.Delete.CanExecute;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MoznaOdinstalowac))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(MoznaOdinstalowac))]
     private bool _zachowaj = true;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MoznaOdinstalowac), nameof(PokazOpcjeUsuwania))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(MoznaOdinstalowac), nameof(PokazOpcjeUsuwania))]
     private bool _usun;
 
     [ObservableProperty] private bool _kopia = true;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MoznaOdinstalowac))]
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(MoznaOdinstalowac))]
     private bool _potwierdzone;
 
     public bool PokazOpcjeUsuwania => Usun;
@@ -68,9 +68,14 @@ public sealed partial class OdinstalowanieViewModel : ViewModelBase
     private void Odinstaluj()
     {
         if (!MoznaOdinstalowac) return;
-        Zamknij?.Invoke(Usun ? new UninstallChoice(UninstallPolicy.DeleteData, Kopia) : new UninstallChoice(UninstallPolicy.KeepData, false));
+        Zamknij?.Invoke(Usun
+            ? new UninstallChoice(UninstallPolicy.DeleteData, Kopia)
+            : new UninstallChoice(UninstallPolicy.KeepData, false));
     }
 
     [RelayCommand]
-    private void Anuluj() => Zamknij?.Invoke(null);
+    private void Anuluj()
+    {
+        Zamknij?.Invoke(null);
+    }
 }

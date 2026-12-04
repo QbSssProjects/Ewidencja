@@ -8,6 +8,6 @@
     </PropertyGroup>
     <ItemGroup>
         <!-- Worker NIE referencjonuje projektu aplikacji: zna tylko SDK i kontrakty -->
-        <ProjectReference Include="..\EwidencjaHomeLab.Extensions.SDK\EwidencjaHomeLab.Extensions.SDK.csproj" />
+        <ProjectReference Include="..\EwidencjaHomeLab.Extensions.SDK\EwidencjaHomeLab.Extensions.SDK.csproj"/>
     </ItemGroup>
 </Project>

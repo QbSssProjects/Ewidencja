@@ -7,23 +7,35 @@ public enum DifferenceClass
 {
     /// <summary>Brak wymaganego obiektu – utworzenie przez migrację, jeśli zależności są spełnione.</summary>
     Missing,
+
     /// <summary>Dodatkowy element, który nie koliduje z aplikacją – ostrzeżenie/akceptacja.</summary>
     CompatibleDrift,
+
     /// <summary>Brak obiektu o znanej definicji (indeks, grant, trigger…) – automatyczne odtworzenie.</summary>
     SafeRepair,
+
     /// <summary>Zmiana wymagająca jawnej migracji/konwersji (np. NOT NULL, kolumna do przeglądu).</summary>
     MigrationRequired,
+
     /// <summary>Zmiana grożąca utratą danych – backup, plan, potwierdzenie; nigdy automatyczny DROP.</summary>
     DestructiveChange,
+
     /// <summary>Obiekt pozostawiony po odinstalowanym rozszerzeniu – celowo zachowany, nie jest błędem.</summary>
     Retained,
+
     /// <summary>Obiekt bez wpisu własności i bez definicji w manifeście – nie modyfikować automatycznie.</summary>
     Unknown,
+
     /// <summary>Inna definicja niż oczekiwana albo wielu właścicieli – wstrzymać naprawę, raport.</summary>
     Conflict
 }
 
-public enum FindingSeverity { Info, Warning, Error }
+public enum FindingSeverity
+{
+    Info,
+    Warning,
+    Error
+}
 
 /// <summary>Akcja naprawcza z wersjonowanego manifestu (nie losowy DDL wyliczony z nazw).</summary>
 /// <param name="Automatic">Bezpieczna i jednoznaczna: Repair Engine może ją wykonać bez dodatkowych pytań.</param>
@@ -54,7 +66,10 @@ public sealed record SchemaFinding(
 {
     public string Path => Parent is null ? $"{Schema}.{ObjectName}" : $"{Schema}.{Parent}.{ObjectName}";
 
-    public override string ToString() => $"[{Severity}/{Class}] {ObjectType} {Path}: {Message}";
+    public override string ToString()
+    {
+        return $"[{Severity}/{Class}] {ObjectType} {Path}: {Message}";
+    }
 }
 
 public sealed class ValidationReport
@@ -65,6 +80,7 @@ public sealed class ValidationReport
 
     /// <summary>Czy istnieje rejestr ehm_meta (bez niego: tryb diagnostyczny, tylko odczyt katalogów).</summary>
     public bool MetaAvailable { get; set; }
+
     public string? CoreSchemaVersion { get; set; }
     public bool CoreTablesPresent { get; set; }
 
@@ -73,7 +89,11 @@ public sealed class ValidationReport
 
     public IEnumerable<SchemaFinding> Problems => Findings.Where(f => f.Severity != FindingSeverity.Info);
     public bool HasErrors => Findings.Any(f => f.Severity == FindingSeverity.Error);
-    public int Count(DifferenceClass c) => Findings.Count(f => f.Class == c);
+
+    public int Count(DifferenceClass c)
+    {
+        return Findings.Count(f => f.Class == c);
+    }
 
     public IReadOnlyList<SchemaFinding> AutomaticRepairs =>
         Findings.Where(f => f.Repair is { Automatic: true }).OrderBy(f => f.Repair!.Order).ToList();

@@ -12,6 +12,7 @@ public sealed class MigrationLock : IAsyncDisposable
 {
     /// <summary>"EHM_LOCK" jako liczba – stały klucz blokady doradczej w obrębie bazy.</summary>
     public const long AdvisoryKey = 0x45484D5F4C4F434B;
+
     public static readonly TimeSpan LeaseTime = TimeSpan.FromMinutes(2);
 
     private readonly NpgsqlConnection _conn;
@@ -20,7 +21,8 @@ public sealed class MigrationLock : IAsyncDisposable
     private readonly CancellationTokenSource _heartbeat = new();
     private Task? _heartbeatTask;
 
-    private MigrationLock(NpgsqlConnection conn, string mode, string instance, string? heartbeatCs, ILifecycleAudit? audit)
+    private MigrationLock(NpgsqlConnection conn, string mode, string instance, string? heartbeatCs,
+        ILifecycleAudit? audit)
     {
         _conn = conn;
         Mode = mode;
@@ -31,6 +33,7 @@ public sealed class MigrationLock : IAsyncDisposable
 
     /// <summary>"advisory" albo "table".</summary>
     public string Mode { get; }
+
     public string Instance { get; }
 
     public static string NewInstanceId()
@@ -42,7 +45,8 @@ public sealed class MigrationLock : IAsyncDisposable
     /// <param name="conn">Połączenie, na którym będą wykonywane migracje (advisory lock jest sesyjny).</param>
     /// <param name="heartbeatConnectionString">Osobne połączenie do odświeżania blokady tabelowej (Npgsql nie pozwala na równoległe polecenia na jednym połączeniu).</param>
     public static async Task<(MigrationLock? Lock, string? Error)> AcquireAsync(
-        NpgsqlConnection conn, string heartbeatConnectionString, TimeSpan wait, ILifecycleAudit? audit = null, CancellationToken ct = default)
+        NpgsqlConnection conn, string heartbeatConnectionString, TimeSpan wait, ILifecycleAudit? audit = null,
+        CancellationToken ct = default)
     {
         var instance = NewInstanceId();
         var deadline = DateTime.UtcNow + wait;
@@ -71,14 +75,15 @@ public sealed class MigrationLock : IAsyncDisposable
             else
             {
                 if (!await MetaRepository.ExistsAsync(conn, ct))
-                    return (null, "lock_unavailable: advisory locks unsupported and ehm_meta.migration_lock does not exist");
+                    return (null,
+                        "lock_unavailable: advisory locks unsupported and ehm_meta.migration_lock does not exist");
 
                 await using var cmd = new NpgsqlCommand($"""
-                    UPDATE ehm_meta.migration_lock
-                    SET holder_application = 'EwidencjaHomeLab', holder_instance = @i, acquired_at = now(), refreshed_at = now(),
-                        expires_at = now() + interval '{(int)LeaseTime.TotalSeconds} seconds'
-                    WHERE lock_name = 'migrations' AND (holder_instance IS NULL OR expires_at < now() OR holder_instance = @i)
-                    """, conn);
+                                                         UPDATE ehm_meta.migration_lock
+                                                         SET holder_application = 'EwidencjaHomeLab', holder_instance = @i, acquired_at = now(), refreshed_at = now(),
+                                                             expires_at = now() + interval '{(int)LeaseTime.TotalSeconds} seconds'
+                                                         WHERE lock_name = 'migrations' AND (holder_instance IS NULL OR expires_at < now() OR holder_instance = @i)
+                                                         """, conn);
                 cmd.Parameters.AddWithValue("i", instance);
                 if (await cmd.ExecuteNonQueryAsync(ct) == 1)
                 {
@@ -111,9 +116,9 @@ public sealed class MigrationLock : IAsyncDisposable
                     await using var c = new NpgsqlConnection(_heartbeatConnectionString);
                     await c.OpenAsync(_heartbeat.Token);
                     await using var cmd = new NpgsqlCommand($"""
-                        UPDATE ehm_meta.migration_lock SET refreshed_at = now(), expires_at = now() + interval '{(int)LeaseTime.TotalSeconds} seconds'
-                        WHERE lock_name = 'migrations' AND holder_instance = @i
-                        """, c);
+                                                             UPDATE ehm_meta.migration_lock SET refreshed_at = now(), expires_at = now() + interval '{(int)LeaseTime.TotalSeconds} seconds'
+                                                             WHERE lock_name = 'migrations' AND holder_instance = @i
+                                                             """, c);
                     cmd.Parameters.AddWithValue("i", Instance);
                     await cmd.ExecuteNonQueryAsync(_heartbeat.Token);
                 }
@@ -128,7 +133,13 @@ public sealed class MigrationLock : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _heartbeat.Cancel();
-        try { if (_heartbeatTask is not null) await _heartbeatTask; } catch { }
+        try
+        {
+            if (_heartbeatTask is not null) await _heartbeatTask;
+        }
+        catch
+        {
+        }
 
         try
         {
@@ -141,7 +152,8 @@ public sealed class MigrationLock : IAsyncDisposable
             else
             {
                 await using var cmd = new NpgsqlCommand(
-                    "UPDATE ehm_meta.migration_lock SET holder_instance = NULL, expires_at = NULL WHERE lock_name = 'migrations' AND holder_instance = @i", _conn);
+                    "UPDATE ehm_meta.migration_lock SET holder_instance = NULL, expires_at = NULL WHERE lock_name = 'migrations' AND holder_instance = @i",
+                    _conn);
                 cmd.Parameters.AddWithValue("i", Instance);
                 await cmd.ExecuteNonQueryAsync();
             }

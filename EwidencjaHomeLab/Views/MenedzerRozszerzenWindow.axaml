@@ -6,78 +6,87 @@
         Title="{Binding L[win_extmgr_title]}"
         Width="1000" Height="680"
         WindowStartupLocation="CenterOwner">
-  <DockPanel Margin="16">
-    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" IsEnabled="{Binding Wolny}">
-        <Button Content="{Binding L[btn_install_from_file]}" Command="{Binding ZainstalujCommand}" />
-        <Button Content="{Binding L[btn_refresh]}" Command="{Binding OdswiezCommand}" />
-      </StackPanel>
-      <StackPanel>
-        <TextBlock Text="{Binding L[hdr_extmgr]}" FontSize="18" FontWeight="SemiBold" />
-        <TextBlock Text="{Binding BazaOpis}" Opacity="0.75" />
-      </StackPanel>
-    </DockPanel>
-
-    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
-      <StackPanel IsVisible="{Binding MaPozostawione}" Spacing="6">
-        <TextBlock Text="{Binding L[extmgr_retained]}" FontWeight="SemiBold" />
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-          <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Pozostawione}" SelectedItem="{Binding WybranePozostawione}" />
-          <Button Grid.Column="1" Content="{Binding L[btn_delete_retained]}" Command="{Binding UsunPozostawioneCommand}" IsEnabled="{Binding Wolny}" />
-        </Grid>
-      </StackPanel>
-      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
-    </StackPanel>
-
-    <Grid ColumnDefinitions="380,16,*">
-      <ListBox ItemsSource="{Binding Lista}" SelectedItem="{Binding Wybrany}">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:RozszerzenieWiersz">
-            <StackPanel Spacing="2">
-              <TextBlock Text="{Binding Nazwa}" FontWeight="SemiBold" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{Binding Wersja}" Opacity="0.75" />
-                <TextBlock Text="{Binding Zrodlo}" Opacity="0.75" />
-                <TextBlock Text="{Binding Stan}" />
-              </StackPanel>
+    <DockPanel Margin="16">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" IsEnabled="{Binding Wolny}">
+                <Button Content="{Binding L[btn_install_from_file]}" Command="{Binding ZainstalujCommand}" />
+                <Button Content="{Binding L[btn_refresh]}" Command="{Binding OdswiezCommand}" />
             </StackPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+            <StackPanel>
+                <TextBlock Text="{Binding L[hdr_extmgr]}" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding BazaOpis}" Opacity="0.75" />
+            </StackPanel>
+        </DockPanel>
 
-      <ScrollViewer Grid.Column="2" IsVisible="{Binding JestWybrany}">
-        <StackPanel Spacing="10">
-          <TextBlock Text="{Binding Szczegoly}" TextWrapping="Wrap" />
-
-          <WrapPanel IsEnabled="{Binding Wolny}">
-            <Button Margin="0,0,8,8" Content="{Binding TekstWlacz}" Command="{Binding WlaczWylaczCommand}" IsVisible="{Binding MoznaWlaczyc}" />
-            <Button Margin="0,0,8,8" Content="{Binding L[btn_update_schema]}" Command="{Binding AktualizujSchematCommand}" IsVisible="{Binding MoznaAktualizowacSchemat}" />
-            <Button Margin="0,0,8,8" Content="{Binding L[btn_uninstall]}" Command="{Binding OdinstalujCommand}" IsVisible="{Binding MoznaWlaczyc}" />
-            <Button Margin="0,0,8,8" Content="{Binding L[btn_restore]}" Command="{Binding PrzywrocCommand}" IsVisible="{Binding MoznaPrzywrocic}" />
-          </WrapPanel>
-
-          <TextBlock Text="{Binding L[extmgr_database]}" FontWeight="SemiBold" />
-          <TextBlock Text="{Binding Schemat}" TextWrapping="Wrap" />
-
-          <Expander Header="{Binding L[extmgr_history]}">
-            <TextBlock Text="{Binding Historia}" TextWrapping="Wrap" FontFamily="Consolas, Menlo, monospace" FontSize="12" />
-          </Expander>
-
-          <TextBlock Text="{Binding L[extmgr_permissions]}" FontWeight="SemiBold" />
-          <ItemsControl ItemsSource="{Binding Uprawnienia}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:UprawnienieWiersz">
-                <CheckBox IsChecked="{Binding Przyznane}" IsEnabled="{Binding Dozwolone}" Margin="0,2">
-                  <StackPanel>
-                    <TextBlock Text="{Binding Nazwa}" FontFamily="Consolas, Menlo, monospace" />
-                    <TextBlock Text="{Binding Opis}" TextWrapping="Wrap" FontSize="12" Opacity="0.75" />
-                  </StackPanel>
-                </CheckBox>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
+            <StackPanel IsVisible="{Binding MaPozostawione}" Spacing="6">
+                <TextBlock Text="{Binding L[extmgr_retained]}" FontWeight="SemiBold" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Pozostawione}"
+                              SelectedItem="{Binding WybranePozostawione}" />
+                    <Button Grid.Column="1" Content="{Binding L[btn_delete_retained]}"
+                            Command="{Binding UsunPozostawioneCommand}" IsEnabled="{Binding Wolny}" />
+                </Grid>
+            </StackPanel>
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
         </StackPanel>
-      </ScrollViewer>
-    </Grid>
-  </DockPanel>
+
+        <Grid ColumnDefinitions="380,16,*">
+            <ListBox ItemsSource="{Binding Lista}" SelectedItem="{Binding Wybrany}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RozszerzenieWiersz">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{Binding Nazwa}" FontWeight="SemiBold" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{Binding Wersja}" Opacity="0.75" />
+                                <TextBlock Text="{Binding Zrodlo}" Opacity="0.75" />
+                                <TextBlock Text="{Binding Stan}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <ScrollViewer Grid.Column="2" IsVisible="{Binding JestWybrany}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="{Binding Szczegoly}" TextWrapping="Wrap" />
+
+                    <WrapPanel IsEnabled="{Binding Wolny}">
+                        <Button Margin="0,0,8,8" Content="{Binding TekstWlacz}" Command="{Binding WlaczWylaczCommand}"
+                                IsVisible="{Binding MoznaWlaczyc}" />
+                        <Button Margin="0,0,8,8" Content="{Binding L[btn_update_schema]}"
+                                Command="{Binding AktualizujSchematCommand}"
+                                IsVisible="{Binding MoznaAktualizowacSchemat}" />
+                        <Button Margin="0,0,8,8" Content="{Binding L[btn_uninstall]}"
+                                Command="{Binding OdinstalujCommand}" IsVisible="{Binding MoznaWlaczyc}" />
+                        <Button Margin="0,0,8,8" Content="{Binding L[btn_restore]}" Command="{Binding PrzywrocCommand}"
+                                IsVisible="{Binding MoznaPrzywrocic}" />
+                    </WrapPanel>
+
+                    <TextBlock Text="{Binding L[extmgr_database]}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Schemat}" TextWrapping="Wrap" />
+
+                    <Expander Header="{Binding L[extmgr_history]}">
+                        <TextBlock Text="{Binding Historia}" TextWrapping="Wrap"
+                                   FontFamily="Consolas, Menlo, monospace" FontSize="12" />
+                    </Expander>
+
+                    <TextBlock Text="{Binding L[extmgr_permissions]}" FontWeight="SemiBold" />
+                    <ItemsControl ItemsSource="{Binding Uprawnienia}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:UprawnienieWiersz">
+                                <CheckBox IsChecked="{Binding Przyznane}" IsEnabled="{Binding Dozwolone}" Margin="0,2">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Nazwa}" FontFamily="Consolas, Menlo, monospace" />
+                                        <TextBlock Text="{Binding Opis}" TextWrapping="Wrap" FontSize="12"
+                                                   Opacity="0.75" />
+                                    </StackPanel>
+                                </CheckBox>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
 </Window>

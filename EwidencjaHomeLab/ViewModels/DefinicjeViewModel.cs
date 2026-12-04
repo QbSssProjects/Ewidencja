@@ -94,174 +94,216 @@ public partial class DefinicjeViewModel : ViewModelBase
         OnPropertyChanged(nameof(PrzelacznikWyboruTekst));
     }
 
-    partial void OnWybranaChanged(DefinicjaParametru? value) => _ = LadujSzczegolyAsync();
-
-    private Task LadujSzczegolyAsync() => RunAsync(async () =>
+    partial void OnWybranaChanged(DefinicjaParametru? value)
     {
-        var def = Wybrana;
+        _ = LadujSzczegolyAsync();
+    }
 
-        var opcje = def is null
-            ? new List<OpcjaParametru>()
-            : (await _repo.OpcjeAsync()).Where(o => o.ParametrId == def.Id).ToList();
-
-        var jednostki = def is null
-            ? new List<JednostkaParametru>()
-            : (await _repo.JednostkiParametrowAsync()).Where(j => j.ParametrId == def.Id).ToList();
-
-        Opcje.Clear();
-        foreach (var o in opcje) Opcje.Add(o);
-
-        JednostkiParametru.Clear();
-        foreach (var j in jednostki) JednostkiParametru.Add(j);
-    });
-
-    public Task OdswiezAsync(long? wybierzId = null) => RunAsync(async () =>
+    private Task LadujSzczegolyAsync()
     {
-        var definicje = await _repo.DefinicjeAsync();
-        var katalog = await _repo.JednostkiAsync();
+        return RunAsync(async () =>
+        {
+            var def = Wybrana;
 
-        Lista.Clear();
-        foreach (var d in definicje) Lista.Add(d);
+            var opcje = def is null
+                ? new List<OpcjaParametru>()
+                : (await _repo.OpcjeAsync()).Where(o => o.ParametrId == def.Id).ToList();
 
-        Katalog.Clear();
-        foreach (var j in katalog) Katalog.Add(j);
+            var jednostki = def is null
+                ? new List<JednostkaParametru>()
+                : (await _repo.JednostkiParametrowAsync()).Where(j => j.ParametrId == def.Id).ToList();
 
-        Wybrana = wybierzId is null ? null : Lista.FirstOrDefault(d => d.Id == wybierzId);
-        await LadujSzczegolyAsync();
-    });
+            Opcje.Clear();
+            foreach (var o in opcje) Opcje.Add(o);
+
+            JednostkiParametru.Clear();
+            foreach (var j in jednostki) JednostkiParametru.Add(j);
+        });
+    }
+
+    public Task OdswiezAsync(long? wybierzId = null)
+    {
+        return RunAsync(async () =>
+        {
+            var definicje = await _repo.DefinicjeAsync();
+            var katalog = await _repo.JednostkiAsync();
+
+            Lista.Clear();
+            foreach (var d in definicje) Lista.Add(d);
+
+            Katalog.Clear();
+            foreach (var j in katalog) Katalog.Add(j);
+
+            Wybrana = wybierzId is null ? null : Lista.FirstOrDefault(d => d.Id == wybierzId);
+            await LadujSzczegolyAsync();
+        });
+    }
 
     /// <summary>Po zmianie katalogu jednostek (zakładka Jednostki).</summary>
-    public Task OdswiezKatalogAsync() => RunAsync(async () =>
+    public Task OdswiezKatalogAsync()
     {
-        var katalog = await _repo.JednostkiAsync();
-
-        Katalog.Clear();
-        foreach (var j in katalog) Katalog.Add(j);
-    });
-
-    [RelayCommand]
-    private Task Odswiez() => OdswiezAsync(Wybrana?.Id);
-
-    [RelayCommand]
-    private Task Dodaj() => RunAsync(async () =>
-    {
-        if (string.IsNullOrWhiteSpace(NowaNazwa))
+        return RunAsync(async () =>
         {
-            Status = Loc.T("st_enter_param_name");
-            return;
-        }
+            var katalog = await _repo.JednostkiAsync();
 
-        await _repo.DodajDefinicjeAsync(NowaNazwa.Trim(), NowyTyp, NowyWielokrotny);
-        NowaNazwa = "";
-        await OdswiezAsync();
-        Zmieniono?.Invoke();
-        Status = Loc.T("st_param_added");
-    });
+            Katalog.Clear();
+            foreach (var j in katalog) Katalog.Add(j);
+        });
+    }
 
     [RelayCommand]
-    private Task Usun() => RunAsync(async () =>
+    private Task Odswiez()
     {
-        if (Wybrana is null) return;
+        return OdswiezAsync(Wybrana?.Id);
+    }
 
-        if (Wybrana.Rola is not null)
+    [RelayCommand]
+    private Task Dodaj()
+    {
+        return RunAsync(async () =>
         {
-            Status = Loc.T("st_builtin_nodelete");
-            return;
-        }
+            if (string.IsNullOrWhiteSpace(NowaNazwa))
+            {
+                Status = Loc.T("st_enter_param_name");
+                return;
+            }
 
-        // ON DELETE RESTRICT: baza nie pozwoli usunąć parametru, który ma wartości.
-        await _repo.UsunDefinicjeAsync(Wybrana.Id);
-        await OdswiezAsync();
-        Zmieniono?.Invoke();
-        Status = Loc.T("st_def_deleted");
-    });
+            await _repo.DodajDefinicjeAsync(NowaNazwa.Trim(), NowyTyp, NowyWielokrotny);
+            NowaNazwa = "";
+            await OdswiezAsync();
+            Zmieniono?.Invoke();
+            Status = Loc.T("st_param_added");
+        });
+    }
+
+    [RelayCommand]
+    private Task Usun()
+    {
+        return RunAsync(async () =>
+        {
+            if (Wybrana is null) return;
+
+            if (Wybrana.Rola is not null)
+            {
+                Status = Loc.T("st_builtin_nodelete");
+                return;
+            }
+
+            // ON DELETE RESTRICT: baza nie pozwoli usunąć parametru, który ma wartości.
+            await _repo.UsunDefinicjeAsync(Wybrana.Id);
+            await OdswiezAsync();
+            Zmieniono?.Invoke();
+            Status = Loc.T("st_def_deleted");
+        });
+    }
 
     // ----- opcje list rozwijanych -----
 
     [RelayCommand]
-    private Task DodajOpcje() => RunAsync(async () =>
+    private Task DodajOpcje()
     {
-        if (Wybrana is null || Wybrana.Typ != TypParametru.Wybor || string.IsNullOrWhiteSpace(NowaOpcja)) return;
+        return RunAsync(async () =>
+        {
+            if (Wybrana is null || Wybrana.Typ != TypParametru.Wybor || string.IsNullOrWhiteSpace(NowaOpcja)) return;
 
-        // typ raportu ma sens tylko dla opcji parametru Status
-        var typRaportu = Wybrana.Rola == "status" ? TypRaportuOpcji?.Kod ?? "status" : null;
+            // typ raportu ma sens tylko dla opcji parametru Status
+            var typRaportu = Wybrana.Rola == "status" ? TypRaportuOpcji?.Kod ?? "status" : null;
 
-        await _repo.DodajOpcjeAsync(Wybrana.Id, NowaOpcja.Trim(), typRaportu);
-        NowaOpcja = "";
-        await LadujSzczegolyAsync();
-        Zmieniono?.Invoke();
-    });
+            await _repo.DodajOpcjeAsync(Wybrana.Id, NowaOpcja.Trim(), typRaportu);
+            NowaOpcja = "";
+            await LadujSzczegolyAsync();
+            Zmieniono?.Invoke();
+        });
+    }
 
     [RelayCommand]
-    private Task UsunOpcje() => RunAsync(async () =>
+    private Task UsunOpcje()
     {
-        if (WybranaOpcja is null) return;
+        return RunAsync(async () =>
+        {
+            if (WybranaOpcja is null) return;
 
-        await _repo.UsunOpcjeAsync(WybranaOpcja.Id);
-        await LadujSzczegolyAsync();
-        Zmieniono?.Invoke();
-    });
+            await _repo.UsunOpcjeAsync(WybranaOpcja.Id);
+            await LadujSzczegolyAsync();
+            Zmieniono?.Invoke();
+        });
+    }
 
     /// <summary>Przełącza listę między wyborem pojedynczym a wielokrotnym (multi-choice).</summary>
     [RelayCommand]
-    private Task PrzelaczWielokrotny() => RunAsync(async () =>
+    private Task PrzelaczWielokrotny()
     {
-        if (Wybrana is not { Typ: TypParametru.Wybor, Rola: null } def) return;
-
-        var zmieniono = await _repo.ZmienWielokrotnyAsync(def.Id, !def.Wielokrotny);
-        if (zmieniono == 0)
+        return RunAsync(async () =>
         {
-            Status = Loc.T("st_cant_single");
-            return;
-        }
+            if (Wybrana is not { Typ: TypParametru.Wybor, Rola: null } def) return;
 
-        await OdswiezAsync(def.Id);
-        Zmieniono?.Invoke();
-        Status = def.Wielokrotny ? Loc.T("st_list_single") : Loc.T("st_list_multi");
-    });
+            var zmieniono = await _repo.ZmienWielokrotnyAsync(def.Id, !def.Wielokrotny);
+            if (zmieniono == 0)
+            {
+                Status = Loc.T("st_cant_single");
+                return;
+            }
+
+            await OdswiezAsync(def.Id);
+            Zmieniono?.Invoke();
+            Status = def.Wielokrotny ? Loc.T("st_list_single") : Loc.T("st_list_multi");
+        });
+    }
 
     /// <summary>Zmienia, jaki raport wywołuje zmiana statusu na zaznaczoną opcję.</summary>
     [RelayCommand]
-    private Task UstawTypOpcji() => RunAsync(async () =>
+    private Task UstawTypOpcji()
     {
-        if (Wybrana is not { Rola: "status" } || WybranaOpcja is null || TypRaportuOpcji is null) return;
+        return RunAsync(async () =>
+        {
+            if (Wybrana is not { Rola: "status" } || WybranaOpcja is null || TypRaportuOpcji is null) return;
 
-        await _repo.UstawTypOpcjiAsync(WybranaOpcja.Id, TypRaportuOpcji.Kod);
-        await LadujSzczegolyAsync();
-        Zmieniono?.Invoke();
-    });
+            await _repo.UstawTypOpcjiAsync(WybranaOpcja.Id, TypRaportuOpcji.Kod);
+            await LadujSzczegolyAsync();
+            Zmieniono?.Invoke();
+        });
+    }
 
     // ----- jednostki parametru -----
 
     [RelayCommand]
-    private Task DodajJednostke() => RunAsync(async () =>
+    private Task DodajJednostke()
     {
-        if (Wybrana is not { Typ: TypParametru.Liczba } def || WybranaZKatalogu is null) return;
+        return RunAsync(async () =>
+        {
+            if (Wybrana is not { Typ: TypParametru.Liczba } def || WybranaZKatalogu is null) return;
 
-        await _repo.DodajJednostkeParametruAsync(def.Id, WybranaZKatalogu.Id);
-        await OdswiezAsync(def.Id);
-        Zmieniono?.Invoke();
-    });
+            await _repo.DodajJednostkeParametruAsync(def.Id, WybranaZKatalogu.Id);
+            await OdswiezAsync(def.Id);
+            Zmieniono?.Invoke();
+        });
+    }
 
     [RelayCommand]
-    private Task UsunJednostke() => RunAsync(async () =>
+    private Task UsunJednostke()
     {
-        if (Wybrana is null || WybranaJednostkaParametru is null) return;
+        return RunAsync(async () =>
+        {
+            if (Wybrana is null || WybranaJednostkaParametru is null) return;
 
-        var id = Wybrana.Id;
-        await _repo.UsunJednostkeParametruAsync(id, WybranaJednostkaParametru.JednostkaId);
-        await OdswiezAsync(id);
-        Zmieniono?.Invoke();
-    });
+            var id = Wybrana.Id;
+            await _repo.UsunJednostkeParametruAsync(id, WybranaJednostkaParametru.JednostkaId);
+            await OdswiezAsync(id);
+            Zmieniono?.Invoke();
+        });
+    }
 
     [RelayCommand]
-    private Task UstawDomyslna() => RunAsync(async () =>
+    private Task UstawDomyslna()
     {
-        if (Wybrana is null || WybranaJednostkaParametru is null) return;
+        return RunAsync(async () =>
+        {
+            if (Wybrana is null || WybranaJednostkaParametru is null) return;
 
-        var id = Wybrana.Id;
-        await _repo.UstawDomyslnaJednostkeAsync(id, WybranaJednostkaParametru.JednostkaId);
-        await OdswiezAsync(id);
-        Zmieniono?.Invoke();
-    });
+            var id = Wybrana.Id;
+            await _repo.UstawDomyslnaJednostkeAsync(id, WybranaJednostkaParametru.JednostkaId);
+            await OdswiezAsync(id);
+            Zmieniono?.Invoke();
+        });
+    }
 }

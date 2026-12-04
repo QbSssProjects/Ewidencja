@@ -5,6 +5,7 @@ public enum ExtensionSearchField
 {
     /// <summary>Kolumna identyfikatora (<c>idColumn</c> z manifestu).</summary>
     Id,
+
     /// <summary>Kolumna nazwy (<c>titleColumn</c> z manifestu).</summary>
     Title
 }

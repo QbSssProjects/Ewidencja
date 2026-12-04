@@ -7,7 +7,10 @@ namespace EwidencjaHomeLab.Views;
 
 public partial class WyszukiwanieWindow : Window
 {
-    public WyszukiwanieWindow() => InitializeComponent();
+    public WyszukiwanieWindow()
+    {
+        InitializeComponent();
+    }
 
     public WyszukiwanieWindow(WyszukiwanieViewModel vm) : this()
     {

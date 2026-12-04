@@ -14,14 +14,12 @@ internal static class Program
     {
         string? pipe = null, entry = null, id = null;
         for (var i = 0; i + 1 < args.Length; i += 2)
-        {
             switch (args[i])
             {
                 case "--pipe": pipe = args[i + 1]; break;
                 case "--entry": entry = args[i + 1]; break;
                 case "--id": id = args[i + 1]; break;
             }
-        }
 
         var token = Environment.GetEnvironmentVariable("EWIDENCJA_EXT_TOKEN");
         Environment.SetEnvironmentVariable("EWIDENCJA_EXT_TOKEN", null);
@@ -43,7 +41,7 @@ internal sealed class WorkerHost
     private readonly RpcPeer _peer;
     private readonly TaskCompletionSource _exit = new();
     private IExtension? _extension;
-    
+
 
     public WorkerHost(Stream stream, string entry, string id)
     {
@@ -56,7 +54,8 @@ internal sealed class WorkerHost
     {
         _peer.Start();
 
-        var hello = await _peer.CallAsync(_id, RpcOperations.SessionHello, new HelloPayload(token), TimeSpan.FromSeconds(10));
+        var hello = await _peer.CallAsync(_id, RpcOperations.SessionHello, new HelloPayload(token),
+            TimeSpan.FromSeconds(10));
         if (!hello.Success) return 2;
 
         // kod rozszerzenia wykona się dopiero po lifecycle.initialize, czyli po tym, jak host ustawi limity procesu
@@ -74,21 +73,29 @@ internal sealed class WorkerHost
                     _extension = Load();
                     var context = new WorkerContext(_peer, _id, Path.GetDirectoryName(_entry) ?? "");
                     _context = context;
-                    await _extension.InitializeAsync(context, ct);return new RpcResponse(request.RequestId, true, null, null);
+                    await _extension.InitializeAsync(context, ct);
+                    return new RpcResponse(request.RequestId, true, null, null);
 
                 case RpcOperations.LifecycleShutdown:
                     if (_extension is not null) await _extension.ShutdownAsync(ct);
-                    _ = Task.Run(async () => { await Task.Delay(200); _exit.TrySetResult(); });
+                    _ = Task.Run(async () =>
+                    {
+                        await Task.Delay(200);
+                        _exit.TrySetResult();
+                    });
                     return new RpcResponse(request.RequestId, true, null, null);
                 case RpcOperations.ActionInvoke:
                 {
-                    if (_context is null) return new RpcResponse(request.RequestId, false, null, "Not initialized.", "unavailable");
+                    if (_context is null)
+                        return new RpcResponse(request.RequestId, false, null, "Not initialized.", "unavailable");
 
                     var invocation = request.Payload?.Deserialize<ActionInvocation>(RpcJson.Options);
-                    if (invocation is null) return new RpcResponse(request.RequestId, false, null, "Invalid payload.", "invalid");
+                    if (invocation is null)
+                        return new RpcResponse(request.RequestId, false, null, "Invalid payload.", "invalid");
 
                     var result = await _context.ActionRegistry.InvokeAsync(invocation, ct);
-                    return new RpcResponse(request.RequestId, true, JsonSerializer.SerializeToElement(result, RpcJson.Options), null);
+                    return new RpcResponse(request.RequestId, true,
+                        JsonSerializer.SerializeToElement(result, RpcJson.Options), null);
                 }
 
                 default:
@@ -106,10 +113,12 @@ internal sealed class WorkerHost
         var assembly = new ExtensionLoadContext(_entry).LoadFromAssemblyPath(_entry);
 
         var types = assembly.GetTypes()
-            .Where(t => !t.IsAbstract && typeof(IExtension).IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) is not null)
+            .Where(t => !t.IsAbstract && typeof(IExtension).IsAssignableFrom(t) &&
+                        t.GetConstructor(Type.EmptyTypes) is not null)
             .ToList();
 
-        if (types.Count != 1) throw new InvalidOperationException("The package must contain exactly one IExtension implementation.");
+        if (types.Count != 1)
+            throw new InvalidOperationException("The package must contain exactly one IExtension implementation.");
 
         var extension = (IExtension)Activator.CreateInstance(types[0])!;
         if (extension.Id != _id) throw new InvalidOperationException("IExtension.Id does not match the manifest id.");
@@ -122,8 +131,10 @@ internal sealed class WorkerHost
     {
         private readonly AssemblyDependencyResolver _resolver;
 
-        public ExtensionLoadContext(string entry) : base("extension", isCollectible: false) =>
+        public ExtensionLoadContext(string entry) : base("extension", false)
+        {
             _resolver = new AssemblyDependencyResolver(entry);
+        }
 
         protected override Assembly? Load(AssemblyName name)
         {

@@ -10,13 +10,21 @@ namespace EwidencjaHomeLab.ViewModels;
 public sealed record PoleItem(PoleWyszukiwania Pole, string Klucz)
 {
     public string Etykieta => Loc.T(Klucz);
-    public override string ToString() => Etykieta;
+
+    public override string ToString()
+    {
+        return Etykieta;
+    }
 }
 
 public sealed record OperatorItem(OperatorWyszukiwania Wartosc, string Klucz)
 {
     public string Etykieta => Loc.T(Klucz);
-    public override string ToString() => Etykieta;
+
+    public override string ToString()
+    {
+        return Etykieta;
+    }
 }
 
 /// <summary>Jeden wiersz kryterium. Edytor wartości i lista operatorów zależą od typu wybranego pola/parametru.</summary>
@@ -90,7 +98,9 @@ public partial class KryteriumViewModel : ObservableObject
         {
             case TypParametru.Liczba:
             case TypParametru.Pojemnosc:
-                Liczba = decimal.TryParse(k.Wartosc, NumberStyles.Any, CultureInfo.InvariantCulture, out var d) ? d : null;
+                Liczba = decimal.TryParse(k.Wartosc, NumberStyles.Any, CultureInfo.InvariantCulture, out var d)
+                    ? d
+                    : null;
                 break;
             case TypParametru.Wybor:
                 Opcja = Opcje.FirstOrDefault(o => o.Id.ToString() == k.Wartosc);
@@ -100,7 +110,9 @@ public partial class KryteriumViewModel : ObservableObject
                 break;
             case TypParametru.Data:
                 Data = DateTime.TryParseExact(k.Wartosc, "yyyy-MM-dd", CultureInfo.InvariantCulture,
-                    DateTimeStyles.None, out var dt) ? dt : null;
+                    DateTimeStyles.None, out var dt)
+                    ? dt
+                    : null;
                 break;
             default:
                 Tekst = k.Wartosc;
@@ -108,9 +120,15 @@ public partial class KryteriumViewModel : ObservableObject
         }
     }
 
-    partial void OnPoleChanged(PoleItem value) => ZmienionoTyp();
+    partial void OnPoleChanged(PoleItem value)
+    {
+        ZmienionoTyp();
+    }
 
-    partial void OnParametrChanged(DefinicjaParametru? value) => ZmienionoTyp();
+    partial void OnParametrChanged(DefinicjaParametru? value)
+    {
+        ZmienionoTyp();
+    }
 
     private void ZmienionoTyp()
     {
@@ -134,34 +152,40 @@ public partial class KryteriumViewModel : ObservableObject
         Opcja = Opcje.FirstOrDefault();
     }
 
-    private static OperatorItem Op(OperatorWyszukiwania o, string klucz) => new(o, klucz);
-
-    private static OperatorItem[] OperatoryDla(TypParametru typ) => typ switch
+    private static OperatorItem Op(OperatorWyszukiwania o, string klucz)
     {
-        TypParametru.Liczba or TypParametru.Pojemnosc => new[]
+        return new OperatorItem(o, klucz);
+    }
+
+    private static OperatorItem[] OperatoryDla(TypParametru typ)
+    {
+        return typ switch
         {
-            Op(OperatorWyszukiwania.Rowna, "op_eq"),
-            Op(OperatorWyszukiwania.Wieksze, "op_gt"),
-            Op(OperatorWyszukiwania.WiekszeRowne, "op_ge"),
-            Op(OperatorWyszukiwania.Mniejsze, "op_lt"),
-            Op(OperatorWyszukiwania.MniejszeRowne, "op_le")
-        },
-        TypParametru.Data => new[]
-        {
-            Op(OperatorWyszukiwania.Rowna, "op_exact"),
-            Op(OperatorWyszukiwania.Wieksze, "op_after"),
-            Op(OperatorWyszukiwania.Mniejsze, "op_before")
-        },
-        TypParametru.Wybor or TypParametru.TakNie => new[]
-        {
-            Op(OperatorWyszukiwania.Rowna, "op_is")
-        },
-        _ => new[]
-        {
-            Op(OperatorWyszukiwania.Zawiera, "op_contains"),
-            Op(OperatorWyszukiwania.Rowna, "op_equals")
-        }
-    };
+            TypParametru.Liczba or TypParametru.Pojemnosc => new[]
+            {
+                Op(OperatorWyszukiwania.Rowna, "op_eq"),
+                Op(OperatorWyszukiwania.Wieksze, "op_gt"),
+                Op(OperatorWyszukiwania.WiekszeRowne, "op_ge"),
+                Op(OperatorWyszukiwania.Mniejsze, "op_lt"),
+                Op(OperatorWyszukiwania.MniejszeRowne, "op_le")
+            },
+            TypParametru.Data => new[]
+            {
+                Op(OperatorWyszukiwania.Rowna, "op_exact"),
+                Op(OperatorWyszukiwania.Wieksze, "op_after"),
+                Op(OperatorWyszukiwania.Mniejsze, "op_before")
+            },
+            TypParametru.Wybor or TypParametru.TakNie => new[]
+            {
+                Op(OperatorWyszukiwania.Rowna, "op_is")
+            },
+            _ => new[]
+            {
+                Op(OperatorWyszukiwania.Zawiera, "op_contains"),
+                Op(OperatorWyszukiwania.Rowna, "op_equals")
+            }
+        };
+    }
 
     public Kryterium DoModelu()
     {

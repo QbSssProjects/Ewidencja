@@ -16,7 +16,10 @@ internal sealed class JobObject : IDisposable
 
     private IntPtr _handle;
 
-    private JobObject(IntPtr handle) => _handle = handle;
+    private JobObject(IntPtr handle)
+    {
+        _handle = handle;
+    }
 
     public static JobObject? TryCreate(int memoryLimitMb)
     {
@@ -57,7 +60,10 @@ internal sealed class JobObject : IDisposable
         }
     }
 
-    public bool Assign(Process process) => _handle != IntPtr.Zero && AssignProcessToJobObject(_handle, process.Handle);
+    public bool Assign(Process process)
+    {
+        return _handle != IntPtr.Zero && AssignProcessToJobObject(_handle, process.Handle);
+    }
 
     public void Dispose()
     {

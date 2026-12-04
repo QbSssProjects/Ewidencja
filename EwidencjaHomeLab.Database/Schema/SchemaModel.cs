@@ -4,12 +4,32 @@ using System.Text.RegularExpressions;
 
 namespace EwidencjaHomeLab.Database.Schema;
 
-public enum SchemaObjectType { Schema, Table, Column, Index, Constraint, Sequence, View, Function, Trigger, Type, Privilege, Migration }
+public enum SchemaObjectType
+{
+    Schema,
+    Table,
+    Column,
+    Index,
+    Constraint,
+    Sequence,
+    View,
+    Function,
+    Trigger,
+    Type,
+    Privilege,
+    Migration
+}
 
 /// <summary>Oczekiwana kolumna. Typ w postaci zwracanej przez format_type(), domyślna wartość jak z pg_get_expr().</summary>
 /// <param name="Identity">'a' = GENERATED ALWAYS, 'd' = BY DEFAULT, '\0' = brak, '?' = dowolny mechanizm autonumeracji (identity albo serial).</param>
 /// <param name="ReviewNote">Kolumna wymaga przeglądu człowieka: nawet bezpieczna operacja nie jest wykonywana automatycznie.</param>
-public sealed record ExpectedColumn(string Name, string Type, bool NotNull, string? Default = null, char Identity = '\0', string? ReviewNote = null);
+public sealed record ExpectedColumn(
+    string Name,
+    string Type,
+    bool NotNull,
+    string? Default = null,
+    char Identity = '\0',
+    string? ReviewNote = null);
 
 /// <param name="Kind">p = PRIMARY KEY, u = UNIQUE, f = FOREIGN KEY, c = CHECK.</param>
 /// <param name="Definition">Definicja w stylu pg_get_constraintdef().</param>
@@ -31,12 +51,20 @@ public sealed record ExpectedIndex(string Name, string Table, string Definition,
 
 public sealed record ExpectedEnum(string Name, IReadOnlyList<string> Labels)
 {
-    public string CreateSql(string schema) =>
-        $"CREATE TYPE {schema}.{Name} AS ENUM ({string.Join(", ", Labels.Select(l => "'" + l.Replace("'", "''") + "'"))})";
+    public string CreateSql(string schema)
+    {
+        return
+            $"CREATE TYPE {schema}.{Name} AS ENUM ({string.Join(", ", Labels.Select(l => "'" + l.Replace("'", "''") + "'"))})";
+    }
 }
 
 public sealed record ExpectedFunction(
-    string Name, string IdentityArgs, string ArgsDeclaration, string Result, string Language, string Body,
+    string Name,
+    string IdentityArgs,
+    string ArgsDeclaration,
+    string Result,
+    string Language,
+    string Body,
     string Volatility = "VOLATILE")
 {
     /// <summary>Funkcja potrzebna już przy tworzeniu tabel (np. DEFAULT generuj_id(...)).</summary>
@@ -44,16 +72,27 @@ public sealed record ExpectedFunction(
 
     public string Signature => $"{Name}({IdentityArgs})";
 
-    public string CreateSql(string schema) =>
-        $"CREATE FUNCTION {schema}.{Name}({ArgsDeclaration}) RETURNS {Result}\n    {(Volatility == "VOLATILE" ? "" : Volatility + "\n    ")}LANGUAGE {Language}\nAS\n$ehm${Body}$ehm$";
+    public string CreateSql(string schema)
+    {
+        return
+            $"CREATE FUNCTION {schema}.{Name}({ArgsDeclaration}) RETURNS {Result}\n    {(Volatility == "VOLATILE" ? "" : Volatility + "\n    ")}LANGUAGE {Language}\nAS\n$ehm${Body}$ehm$";
+    }
 }
 
 /// <param name="Timing">BEFORE / AFTER.</param>
 /// <param name="Events">INSERT / UPDATE / DELETE.</param>
-public sealed record ExpectedTrigger(string Name, string Table, string Function, string Timing, IReadOnlyList<string> Events)
+public sealed record ExpectedTrigger(
+    string Name,
+    string Table,
+    string Function,
+    string Timing,
+    IReadOnlyList<string> Events)
 {
-    public string CreateSql(string schema) =>
-        $"CREATE TRIGGER {Name} {Timing} {string.Join(" OR ", Events)} ON {schema}.{Table} FOR EACH ROW EXECUTE PROCEDURE {schema}.{Function}()";
+    public string CreateSql(string schema)
+    {
+        return
+            $"CREATE TRIGGER {Name} {Timing} {string.Join(" OR ", Events)} ON {schema}.{Table} FOR EACH ROW EXECUTE PROCEDURE {schema}.{Function}()";
+    }
 }
 
 public sealed record ExpectedView(string Name, IReadOnlyList<string> Columns, string CreateSql);
@@ -93,11 +132,17 @@ public sealed class SchemaManifest
         return list;
     }
 
-    public string QualifyIndex(string definition) =>
-        Regex.Replace(definition, @"\bON\s+(?!" + Regex.Escape(Schema) + @"\.)([a-z_][a-z0-9_]*)", "ON " + Schema + ".$1");
+    public string QualifyIndex(string definition)
+    {
+        return Regex.Replace(definition, @"\bON\s+(?!" + Regex.Escape(Schema) + @"\.)([a-z_][a-z0-9_]*)",
+            "ON " + Schema + ".$1");
+    }
 
     /// <summary>Odcisk manifestu: zmienia się przy każdej zmianie definicji.</summary>
-    public string Fingerprint() => SqlText.Sha256(string.Join("\n", CreationStatements()));
+    public string Fingerprint()
+    {
+        return SqlText.Sha256(string.Join("\n", CreationStatements()));
+    }
 
     public IEnumerable<string> ObjectKeys()
     {
@@ -109,8 +154,10 @@ public sealed class SchemaManifest
         foreach (var t in Triggers) yield return Key(SchemaObjectType.Trigger, t.Name);
     }
 
-    public string Key(SchemaObjectType type, string name, string? parent = null) =>
-        parent is null ? $"{type}:{Schema}.{name}" : $"{type}:{Schema}.{parent}.{name}";
+    public string Key(SchemaObjectType type, string name, string? parent = null)
+    {
+        return parent is null ? $"{type}:{Schema}.{name}" : $"{type}:{Schema}.{parent}.{name}";
+    }
 }
 
 /// <summary>Normalizacja tekstów SQL z katalogu do porównań semantycznych (bez zależności od formatowania wersji silnika).</summary>
@@ -118,7 +165,10 @@ public static class SqlText
 {
     private static readonly Regex Spaces = new(@"\s+", RegexOptions.Compiled);
     private static readonly Regex Casts = new(@"::[a-z_0-9]+(\[\])?", RegexOptions.Compiled);
-    private static readonly Regex Using = new(@"\s+USING\s+(btree|lsm)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    private static readonly Regex Using = new(@"\s+USING\s+(btree|lsm)\b",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
     private static readonly Regex YbSortTokens = new(@"\s(HASH|ASC)\b", RegexOptions.Compiled);
 
     /// <summary>Usuwa: wielkość liter, białe znaki, prefiks public., rzutowania (::text), nawiasy, cudzysłowy identyfikatorów, USING btree/lsm, HASH/ASC (YSQL).</summary>
@@ -133,12 +183,20 @@ public static class SqlText
         return s.Replace("(", "").Replace(")", "").Replace("\"", "");
     }
 
-    public static string NormalizeType(string type) => Spaces.Replace(type.Trim().ToLowerInvariant(), " ");
+    public static string NormalizeType(string type)
+    {
+        return Spaces.Replace(type.Trim().ToLowerInvariant(), " ");
+    }
 
-    public static string NormalizeBody(string? body) => Spaces.Replace((body ?? "").Trim(), " ");
+    public static string NormalizeBody(string? body)
+    {
+        return Spaces.Replace((body ?? "").Trim(), " ");
+    }
 
-    public static string Sha256(string text) =>
-        "SHA256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+    public static string Sha256(string text)
+    {
+        return "SHA256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+    }
 
     /// <summary>Bezpieczny identyfikator SQL (cudzysłów, jeśli potrzeba). Nazwy pochodzą z manifestów, ale i tak je cytujemy.</summary>
     public static string Ident(string name)
@@ -147,7 +205,10 @@ public static class SqlText
         return "\"" + name.Replace("\"", "\"\"") + "\"";
     }
 
-    public static string Literal(string value) => "'" + value.Replace("'", "''") + "'";
+    public static string Literal(string value)
+    {
+        return "'" + value.Replace("'", "''") + "'";
+    }
 
     private static readonly HashSet<string> Reserved = new(StringComparer.Ordinal)
     {

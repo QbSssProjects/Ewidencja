@@ -2,31 +2,45 @@ using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.Models;
 
-public enum TypParametru { Tekst, Liczba, Wybor, Pojemnosc, TakNie, Data }
+public enum TypParametru
+{
+    Tekst,
+    Liczba,
+    Wybor,
+    Pojemnosc,
+    TakNie,
+    Data
+}
 
 public static class TypParametruExt
 {
-    public static string ToDb(this TypParametru t) => t switch
+    public static string ToDb(this TypParametru t)
     {
-        TypParametru.Tekst => "tekst",
-        TypParametru.Liczba => "liczba",
-        TypParametru.Wybor => "wybor",
-        TypParametru.Pojemnosc => "pojemnosc",
-        TypParametru.TakNie => "tak_nie",
-        TypParametru.Data => "data",
-        _ => throw new ArgumentOutOfRangeException(nameof(t))
-    };
+        return t switch
+        {
+            TypParametru.Tekst => "tekst",
+            TypParametru.Liczba => "liczba",
+            TypParametru.Wybor => "wybor",
+            TypParametru.Pojemnosc => "pojemnosc",
+            TypParametru.TakNie => "tak_nie",
+            TypParametru.Data => "data",
+            _ => throw new ArgumentOutOfRangeException(nameof(t))
+        };
+    }
 
-    public static TypParametru FromDb(string s) => s switch
+    public static TypParametru FromDb(string s)
     {
-        "tekst" => TypParametru.Tekst,
-        "liczba" => TypParametru.Liczba,
-        "wybor" => TypParametru.Wybor,
-        "pojemnosc" => TypParametru.Pojemnosc,
-        "tak_nie" => TypParametru.TakNie,
-        "data" => TypParametru.Data,
-        _ => throw new ArgumentOutOfRangeException(nameof(s), s, "Nieznany typ parametru")
-    };
+        return s switch
+        {
+            "tekst" => TypParametru.Tekst,
+            "liczba" => TypParametru.Liczba,
+            "wybor" => TypParametru.Wybor,
+            "pojemnosc" => TypParametru.Pojemnosc,
+            "tak_nie" => TypParametru.TakNie,
+            "data" => TypParametru.Data,
+            _ => throw new ArgumentOutOfRangeException(nameof(s), s, "Nieznany typ parametru")
+        };
+    }
 }
 
 public sealed record Zestaw(string Id, string Nazwa, string? Opis)
@@ -35,7 +49,11 @@ public sealed record Zestaw(string Id, string Nazwa, string? Opis)
     public static Zestaw Brak => new("", Loc.T("none_set"), null);
 
     public string Etykieta => Id.Length == 0 ? Nazwa : $"{Id}  {Nazwa}";
-    public override string ToString() => Etykieta;
+
+    public override string ToString()
+    {
+        return Etykieta;
+    }
 }
 
 public sealed record RodzajUrzadzenia(long Id, string Nazwa, bool Wbudowany = false)
@@ -43,15 +61,26 @@ public sealed record RodzajUrzadzenia(long Id, string Nazwa, bool Wbudowany = fa
     /// <summary>Pozycja "bez rodzaju" w liście rozwijanej (Id 0 = NULL w bazie).</summary>
     public static RodzajUrzadzenia Brak => new(0, Loc.T("none_kind"));
 
-    public override string ToString() => Wbudowany ? $"{Nazwa} ({Loc.T("builtin")})" : Nazwa;
+    public override string ToString()
+    {
+        return Wbudowany ? $"{Nazwa} ({Loc.T("builtin")})" : Nazwa;
+    }
 }
 
 public sealed record Urzadzenie(
-    string Id, string Nazwa, string? Producent, string? Model, string? NumerSeryjny,
-    string? ZestawId, long? RodzajId, string? RodzajNazwa)
+    string Id,
+    string Nazwa,
+    string? Producent,
+    string? Model,
+    string? NumerSeryjny,
+    string? ZestawId,
+    long? RodzajId,
+    string? RodzajNazwa)
 {
-    public override string ToString() =>
-        RodzajNazwa is null ? $"{Id}  {Nazwa}" : $"{Id}  {Nazwa} ({RodzajNazwa})";
+    public override string ToString()
+    {
+        return RodzajNazwa is null ? $"{Id}  {Nazwa}" : $"{Id}  {Nazwa} ({RodzajNazwa})";
+    }
 }
 
 public sealed record DefinicjaParametru(long Id, string Nazwa, TypParametru Typ, string? JednostkaDomyslna)
@@ -84,7 +113,10 @@ public sealed record OpcjaParametru(long Id, long ParametrId, string Wartosc)
         ? Wartosc
         : $"{Wartosc}   →   {TypyRaportu.Nazwa(TypRaportu)}";
 
-    public override string ToString() => Wartosc;
+    public override string ToString()
+    {
+        return Wartosc;
+    }
 }
 
 /// <summary>Jednostka z katalogu. Mnożnik przelicza ją na jednostkę bazową swojej grupy.</summary>
@@ -95,20 +127,40 @@ public sealed record Jednostka(long Id, string Symbol, string? Nazwa, string? Gr
         + (Nazwa is null ? "" : $" — {Nazwa}")
         + (Grupa is null ? "" : $"   [{Grupa}, ×{Mnoznik:G29}]");
 
-    public override string ToString() => Etykieta;
+    public override string ToString()
+    {
+        return Etykieta;
+    }
 }
 
 /// <summary>Jednostka dozwolona dla konkretnego parametru.</summary>
-public sealed record JednostkaParametru(long ParametrId, long JednostkaId, string Symbol, decimal Mnoznik, bool Domyslna)
+public sealed record JednostkaParametru(
+    long ParametrId,
+    long JednostkaId,
+    string Symbol,
+    decimal Mnoznik,
+    bool Domyslna)
 {
     public string Etykieta => Domyslna ? $"{Symbol}  ({Loc.T("default_word")})" : Symbol;
-    public override string ToString() => Symbol;
+
+    public override string ToString()
+    {
+        return Symbol;
+    }
 }
 
 /// <summary>Wiersz "definicja + aktualna wartość" dla jednego obiektu (urządzenia lub zestawu).</summary>
 public sealed record WartoscRow(
-    long ParametrId, string Nazwa, TypParametru Typ,
-    string? Tekst, decimal? Liczba, long? Bajty, bool? Bool, DateOnly? Data, long? OpcjaId, long? JednostkaId)
+    long ParametrId,
+    string Nazwa,
+    TypParametru Typ,
+    string? Tekst,
+    decimal? Liczba,
+    long? Bajty,
+    bool? Bool,
+    DateOnly? Data,
+    long? OpcjaId,
+    long? JednostkaId)
 {
     /// <summary>Rola definicji (np. "status"); null dla zwykłych parametrów.</summary>
     public string? Rola { get; init; }

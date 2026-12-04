@@ -138,7 +138,10 @@ public partial class RodzajeViewModel : ViewModelBase
     /// await viewModel.OdswiezAsync();
     /// </code>
     /// </example>
-    public RodzajeViewModel(InwentarzRepository repo) => _repo = repo;
+    public RodzajeViewModel(InwentarzRepository repo)
+    {
+        _repo = repo;
+    }
 
     /// <summary>
     /// Callback generowany przez CommunityToolkit.Mvvm, uruchamiany po zmianie właściwości
@@ -159,7 +162,10 @@ public partial class RodzajeViewModel : ViewModelBase
     /// <example>
     /// <code>await viewModel.PrzeladujParametryAsync();</code>
     /// </example>
-    public Task PrzeladujParametryAsync() => LadujParametryAsync(Wybrany?.Id);
+    public Task PrzeladujParametryAsync()
+    {
+        return LadujParametryAsync(Wybrany?.Id);
+    }
 
     /// <summary>
     /// Pobiera definicje parametrów i przypisania wskazanego rodzaju, a następnie odtwarza
@@ -168,20 +174,23 @@ public partial class RodzajeViewModel : ViewModelBase
     /// </summary>
     /// <param name="rodzajId">Identyfikator rodzaju do odczytu albo <see langword="null"/> dla pustego wyboru.</param>
     /// <returns>Zadanie reprezentujące odczyt; błędy obsługuje <see cref="ViewModelBase.RunAsync(Func{Task}, string?)"/>.</returns>
-    private Task LadujParametryAsync(long? rodzajId) => RunAsync(async () =>
+    private Task LadujParametryAsync(long? rodzajId)
     {
-        var wersja = ++_wersja;
-        var definicje = await _repo.DefinicjeAsync();
-        var przypisane = rodzajId is { } id ? await _repo.ParametryRodzajuAsync(id) : new HashSet<long>();
+        return RunAsync(async () =>
+        {
+            var wersja = ++_wersja;
+            var definicje = await _repo.DefinicjeAsync();
+            var przypisane = rodzajId is { } id ? await _repo.ParametryRodzajuAsync(id) : new HashSet<long>();
 
-        if (wersja != _wersja) return;
+            if (wersja != _wersja) return;
 
-        Parametry.Clear();
+            Parametry.Clear();
 
-        // parametr wbudowany (Status) jest zawsze włączony, więc nie ma go na liście zaznaczeń
-        foreach (var d in definicje.Where(d => d.Rola is null))
-            Parametry.Add(new ParametrPrzypisanieViewModel(d.Id, d.Etykieta, przypisane.Contains(d.Id)));
-    });
+            // parametr wbudowany (Status) jest zawsze włączony, więc nie ma go na liście zaznaczeń
+            foreach (var d in definicje.Where(d => d.Rola is null))
+                Parametry.Add(new ParametrPrzypisanieViewModel(d.Id, d.Etykieta, przypisane.Contains(d.Id)));
+        });
+    }
 
     /// <summary>
     /// Pobiera rodzaje z repozytorium, odtwarza <see cref="Lista"/>, opcjonalnie zaznacza
@@ -195,16 +204,19 @@ public partial class RodzajeViewModel : ViewModelBase
     /// await viewModel.OdswiezAsync(rodzajId);    // wczytaj i zaznacz wskazany rodzaj
     /// </code>
     /// </example>
-    public Task OdswiezAsync(long? wybierzId = null) => RunAsync(async () =>
+    public Task OdswiezAsync(long? wybierzId = null)
     {
-        var rodzaje = await _repo.RodzajeAsync();
+        return RunAsync(async () =>
+        {
+            var rodzaje = await _repo.RodzajeAsync();
 
-        Lista.Clear();
-        foreach (var r in rodzaje) Lista.Add(r);
+            Lista.Clear();
+            foreach (var r in rodzaje) Lista.Add(r);
 
-        Wybrany = wybierzId is null ? null : Lista.FirstOrDefault(r => r.Id == wybierzId);
-        await LadujParametryAsync(Wybrany?.Id);
-    });
+            Wybrany = wybierzId is null ? null : Lista.FirstOrDefault(r => r.Id == wybierzId);
+            await LadujParametryAsync(Wybrany?.Id);
+        });
+    }
 
     /// <summary>
     /// Implementacja polecenia <c>OdswiezCommand</c>. Odświeża dane i próbuje zachować
@@ -212,7 +224,10 @@ public partial class RodzajeViewModel : ViewModelBase
     /// </summary>
     /// <returns>Zadanie wykonania odświeżenia.</returns>
     [RelayCommand]
-    private Task Odswiez() => OdswiezAsync(Wybrany?.Id);
+    private Task Odswiez()
+    {
+        return OdswiezAsync(Wybrany?.Id);
+    }
 
     /// <summary>
     /// Implementacja polecenia <c>NowyCommand</c>. Czyści wybór, nazwę i komunikat statusu
@@ -242,34 +257,38 @@ public partial class RodzajeViewModel : ViewModelBase
     /// </code>
     /// </example>
     [RelayCommand]
-    private Task Zapisz() => RunAsync(async () =>
+    private Task Zapisz()
     {
-        var wbudowany = Wybrany is { Wbudowany: true };
-        var nazwa = wbudowany ? Wybrany!.Nazwa : Nazwa.Trim();
-
-        if (nazwa.Length == 0)
+        return RunAsync(async () =>
         {
-            Status = Loc.T("st_enter_kind_name");
-            return;
-        }
-        long id;
-        if (Wybrany is null)
-        {
-            id = await _repo.DodajRodzajAsync(nazwa);
-        }
-        else
-        {
-            id = Wybrany.Id;
-            if (!wbudowany) await _repo.ZmienRodzajAsync(id, nazwa); // wbudowanemu zmieniamy tylko parametry
-        }
+            var wbudowany = Wybrany is { Wbudowany: true };
+            var nazwa = wbudowany ? Wybrany!.Nazwa : Nazwa.Trim();
 
-        var zaznaczone = Parametry.Where(p => p.Przypisany).Select(p => p.ParametrId).ToList();
-        await _repo.UstawParametryRodzajuAsync(id, zaznaczone);
+            if (nazwa.Length == 0)
+            {
+                Status = Loc.T("st_enter_kind_name");
+                return;
+            }
 
-        await OdswiezAsync(id);
-        Zmieniono?.Invoke();
-        Status = Loc.T("st_kind_saved", nazwa);
-    });
+            long id;
+            if (Wybrany is null)
+            {
+                id = await _repo.DodajRodzajAsync(nazwa);
+            }
+            else
+            {
+                id = Wybrany.Id;
+                if (!wbudowany) await _repo.ZmienRodzajAsync(id, nazwa); // wbudowanemu zmieniamy tylko parametry
+            }
+
+            var zaznaczone = Parametry.Where(p => p.Przypisany).Select(p => p.ParametrId).ToList();
+            await _repo.UstawParametryRodzajuAsync(id, zaznaczone);
+
+            await OdswiezAsync(id);
+            Zmieniono?.Invoke();
+            Status = Loc.T("st_kind_saved", nazwa);
+        });
+    }
 
     /// <summary>
     /// Implementacja polecenia <c>UsunCommand</c>. Usuwa wyłącznie wybrany rodzaj niebędący
@@ -281,13 +300,16 @@ public partial class RodzajeViewModel : ViewModelBase
     /// <code>await viewModel.UsunCommand.ExecuteAsync(null);</code>
     /// </example>
     [RelayCommand]
-    private Task Usun() => RunAsync(async () =>
+    private Task Usun()
     {
-        if (Wybrany is not { Wbudowany: false } rodzaj) return;
+        return RunAsync(async () =>
+        {
+            if (Wybrany is not { Wbudowany: false } rodzaj) return;
 
-        await _repo.UsunRodzajAsync(rodzaj.Id); // urządzenia zostają, tracą tylko rodzaj
-        await OdswiezAsync();
-        Zmieniono?.Invoke();
-        Status = Loc.T("st_kind_deleted", rodzaj.Nazwa);
-    });
+            await _repo.UsunRodzajAsync(rodzaj.Id); // urządzenia zostają, tracą tylko rodzaj
+            await OdswiezAsync();
+            Zmieniono?.Invoke();
+            Status = Loc.T("st_kind_deleted", rodzaj.Nazwa);
+        });
+    }
 }
