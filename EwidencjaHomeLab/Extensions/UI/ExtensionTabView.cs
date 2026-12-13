@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using EwidencjaHomeLab.Extensions.Contracts;
+using EwidencjaHomeLab.Extensions.Manager;
 using EwidencjaHomeLab.Localization;
 
 namespace EwidencjaHomeLab.Extensions.UI;
@@ -84,7 +85,7 @@ public sealed class ExtensionTabView : UserControl
         foreach (var action in tab.Actions)
         {
             var captured = action;
-            var button = new Button { Content = action.Title };
+            var button = new Button { Content = ExtensionLoc.Instance.Resolve(_tab.OwnerId, action.Title) };
             button.Click += async (_, _) => await RunAsync(captured);
             _actions.Add((action, button));
             AddToBar(button);
@@ -257,7 +258,7 @@ public sealed class ExtensionTabView : UserControl
         {
             var header = new TextBlock
             {
-                Text = shown[c].Header ?? shown[c].Column, FontWeight = FontWeight.SemiBold,
+                Text = ExtensionLoc.Instance.Resolve(_tab.OwnerId, shown[c].Header ?? shown[c].Column),
                 Margin = new Thickness(6, 3), IsHitTestVisible = false
             };
             Grid.SetRow(header, 0);
